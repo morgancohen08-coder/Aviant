@@ -22,3 +22,4 @@ export { inferClass, classWeight, scoringDay, seasonKey, sustainedCruiseKt, airb
 export { parseCsv, parseCsvObjects } from './csv.ts';
 export { parseOurAirports, groundStops, nearestAirport, type Airport, type GroundStop } from './airports.ts';
 export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMaster, type RegistryAircraft, type FaaRef } from './registry.ts';
+export { regionCells, crownTitle, weekStart, type Region, type TitleStyle } from './regions.ts';

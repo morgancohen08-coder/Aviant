@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.3',
+  version: '2026-12-13.4',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -123,6 +123,34 @@ export const gameConfig = {
   classWindAllowanceKt: 40,
   /** Ground speed must be held this long to move a flight up a class (s). */
   classSustainSec: 300,
+
+  /**
+   * Regions: named areas whose hexes are crowned weekly and monthly. Drawn by
+   * hand as circles for now; the centres and sizes below are first guesses
+   * to be adjusted by local pilots, not official airspace boundaries.
+   */
+  regions: {
+    areas: [
+      { id: 'nw-practice', name: 'NW Practice Area', lat: 51.25, lon: -114.62, radiusKm: 12 },
+      { id: 'carstairs', name: 'Carstairs', lat: 51.565, lon: -114.1, radiusKm: 10 },
+      { id: 'longview', name: 'Longview', lat: 50.53, lon: -114.24, radiusKm: 10 },
+    ] as readonly { id: string; name: string; lat: number; lon: number; radiusKm: number }[],
+    /** Bonus points on the crowns board for 1st, 2nd and 3rd in each region each week (Monday 00:00Z start). */
+    weeklyBonus: [3, 2, 1] as readonly number[],
+    /**
+     * Airports are regions too, crowned by distinct Zulu days with a landing
+     * (never by circuits flown). A weekly crown earns the bonus only if at
+     * least this many pilots competed in that region or airport that week, so
+     * nobody farms empty strips or quiet corners.
+     */
+    minContenders: 2,
+    /** Titles for 1st, 2nd and 3rd; each pilot picks a form. */
+    titles: {
+      king: ['King', 'Prince', 'Duke'],
+      queen: ['Queen', 'Princess', 'Duchess'],
+      neutral: ['Monarch', 'Heir', 'Noble'],
+    },
+  },
 } as const;
 
 export type GameConfig = typeof gameConfig;

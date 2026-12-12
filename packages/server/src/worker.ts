@@ -5,6 +5,7 @@ import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
 import { daysBetween, rescoreDays } from './competitive.ts';
 import { processFlight, retryAdsb, type ProcessDeps } from './process-flight.ts';
 import { supabaseStorage } from './storage.ts';
+import { syncRegions } from './regions.ts';
 
 /** Run one job if there is one. Returns what happened, for tests and logs. */
 export async function runOnce(deps: ProcessDeps): Promise<{ job: Job; outcome: string } | null> {
@@ -64,6 +65,7 @@ export async function main(adsb?: AdsbProvider) {
   const need = (k: string) => process.env[k] ?? (() => { throw new Error(`Missing env ${k}`); })();
   const db = new pg.Pool({ connectionString: need('DATABASE_URL') });
   const deps: ProcessDeps = { db, storage: supabaseStorage(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')), adsb };
+  await syncRegions(db);
   console.log(`Worker started${adsb ? ` with ADS-B provider ${adsb.name}` : ' (no ADS-B provider configured)'}`);
   for (;;) {
     const r = await runOnce(deps);
