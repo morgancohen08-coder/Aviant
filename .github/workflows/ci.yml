@@ -10,3 +10,15 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+  backend:
+    # Same suite with a local Supabase running, so the database tests execute.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:start
+        env: { DO_NOT_TRACK: '1' }
+      - run: npx vitest run packages/server --testTimeout 60000
+        env: { DO_NOT_TRACK: '1' }

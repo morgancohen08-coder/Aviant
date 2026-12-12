@@ -5,6 +5,7 @@ export { validateTrack, isSuspicious } from './validate.ts';
 export { trackToCells, cellsToGeoJSON, type CellCrossing } from './hex.ts';
 export { fileHash, trackFingerprint, sameFlightScore } from './dedupe.ts';
 export { distanceKm, speedKt } from './geo.ts';
+export { compareWithAdsb, type AdsbProvider, type AdsbComparison, type AdsbResult } from './adsb.ts';
 
 import { parseTrackFile } from './parse/index.ts';
 import { validateTrack, type ValidateOptions } from './validate.ts';

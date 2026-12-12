@@ -1,0 +1,69 @@
+import type { AdsbProvider } from '@airspace/core';
+import pg from 'pg';
+import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
+import { processFlight, retryAdsb, type ProcessDeps } from './process-flight.ts';
+import { supabaseStorage } from './storage.ts';
+
+/** Run one job if there is one. Returns what happened, for tests and logs. */
+export async function runOnce(deps: ProcessDeps): Promise<{ job: Job; outcome: string } | null> {
+  const job = await claimJob(deps.db);
+  if (!job) return null;
+  try {
+    const outcome = await handle(deps, job);
+    await completeJob(deps.db, job.id);
+    return { job, outcome };
+  } catch (e) {
+    await failJob(deps.db, job, e);
+    if (job.kind === 'process_flight') {
+      await deps.db.query(`update public.flights set status = 'error' where id = $1 and status = 'processing'`, [job.payload.flight_id]);
+    }
+    return { job, outcome: `error: ${e instanceof Error ? e.message : e}` };
+  }
+}
+
+/** Drain the queue (tests and one-off runs). */
+export async function runUntilEmpty(deps: ProcessDeps, max = 1000) {
+  const results = [];
+  for (let i = 0; i < max; i++) {
+    const r = await runOnce(deps);
+    if (!r) break;
+    results.push(r);
+  }
+  return results;
+}
+
+async function handle(deps: ProcessDeps, job: Job): Promise<string> {
+  switch (job.kind) {
+    case 'process_flight':
+      return processFlight(deps, job.payload.flight_id!);
+    case 'verify_adsb':
+      return retryAdsb(deps, job.payload.flight_id!);
+    case 'delete_file':
+      await deps.storage.remove([job.payload.path!]);
+      return 'file deleted';
+    case 'delete_account': {
+      const userId = job.payload.user_id!;
+      await deps.storage.remove(await deps.storage.list(userId));
+      // Cascades to profile, aircraft, flights, cells, checks.
+      await deps.storage.deleteUser(userId);
+      return 'account deleted';
+    }
+  }
+}
+
+/** Long-running worker. Env: DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. */
+export async function main(adsb?: AdsbProvider) {
+  const need = (k: string) => process.env[k] ?? (() => { throw new Error(`Missing env ${k}`); })();
+  const db = new pg.Pool({ connectionString: need('DATABASE_URL') });
+  const deps: ProcessDeps = { db, storage: supabaseStorage(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')), adsb };
+  console.log(`Worker started${adsb ? ` with ADS-B provider ${adsb.name}` : ' (no ADS-B provider configured)'}`);
+  for (;;) {
+    const r = await runOnce(deps);
+    if (r) console.log(`${r.job.kind} #${r.job.id}: ${r.outcome}`);
+    else await new Promise((res) => setTimeout(res, 2000));
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

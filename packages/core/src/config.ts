@@ -48,6 +48,19 @@ export const gameConfig = {
     minSpeedVariation: 0.01,
   },
 
+  adsb: {
+    /** Upload and ADS-B fixes are paired if within this many seconds. */
+    pairWindowSec: 30,
+    /** A paired fix "matches" if the positions are within this distance (km). */
+    matchKm: 1.0,
+    /** Share of the upload's airborne minutes that ADS-B must cover to judge at all. */
+    minCoverageShare: 0.1,
+    /** Coverage needed for a pass (low because ADS-B coverage near the ground is patchy). */
+    passCoverageShare: 0.3,
+    /** Share of paired fixes that must match for a pass. */
+    passMatchShare: 0.9,
+  },
+
   airports: {
     visitRadiusNm: 2,
   },

@@ -4,34 +4,39 @@ A territory game for general aviation pilots: upload a flight, fill in a hex
 map, collect airports, compete at your home airport. A game only: not for
 navigation and not a logbook.
 
-## Status: milestone 1, the track pipeline
+## Status
 
-Works today, with tests:
+**Milestone 1, track pipeline (done):** parse GPX and KML, validate (GPS spikes removed, gaps split; driving, airline flights and bad signal rejected; fabricated-looking tracks flagged), turn airborne segments into H3 hexes (resolution 7), spot duplicates, plain debug map.
 
-- Parse GPX and KML (including KML `gx:Track`), with a specific error for each kind of bad file
-- Clean and validate tracks: GPS spikes removed, gaps split, ground travel, airline flights and bad signal rejected, fabricated-looking tracks flagged
-- Turn airborne segments into H3 hexes (resolution 7), never across gaps or while taxiing
-- Spot duplicates: same file (SHA-256) and same flight in a different format
-- A plain debug map to see tracks and hexes
+**Milestone 2, backend (in progress on `m2-backend`):**
 
-Not built yet: server, accounts, scoring, airports, ADS-B import, the app.
+- Supabase schema with row-level security: profiles (pseudonym by default), aircraft, flights, flight tracks, flight hexes, the permanent personal map, ADS-B check results, a job queue
+- Upload flow: the app uploads to private storage under the pilot's own folder, then calls `submit_flight`; the worker processes the job
+- Worker: scores the flight, fills the personal map, counts new hexes, catches duplicates (same file, or the same flight in another format)
+- ADS-B verification: if the pilot gives a registration, the worker fetches that aircraft's ADS-B track, compares it with the upload in memory, and stores only pass / fail / no data / error with a reason. ADS-B never adds or removes territory on its own. Provider errors retry after an hour
+- Delete a flight (personal map rebuilt, file removed) and delete the account (every row and file removed)
+
+Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), scoring and leaderboards, airports, the app.
 
 All sample tracks in `samples/` are **synthetic** (generated around Springbank, CYBW).
 No real ForeFlight or Garmin Pilot file has been tested yet.
 
 ## Run it
 
-Needs Node 22+.
+Needs Node 22+, and Docker for the backend tests.
 
 ```sh
 npm install
-npm test                 # 31 tests: parsing, validation, hexes, duplicates
+npm test                 # pipeline and ADS-B tests; backend tests skip without a local Supabase
 npm run typecheck
+npm run db:start         # local Supabase in Docker (first run downloads images)
+npm test                 # now the backend tests run too
 npm run process -- samples/*.gpx samples/*.kml          # summary per file
 npm run process -- path/to/your-flight.gpx              # try your own file
 npm run debug-map -- samples/cybw-circuits.gpx samples/cybw-cyqf.gpx
 open debug/map.html      # macOS; on Windows: start debug/map.html
 npm run samples          # regenerate the synthetic samples
+npm run db:stop
 ```
 
 The debug map loads OpenStreetMap tiles for the background, so it needs internet.
@@ -39,11 +44,13 @@ The debug map loads OpenStreetMap tiles for the background, so it needs internet
 ## Layout
 
 ```
-packages/core/   shared TypeScript rules: parse, validate, hex, dedupe, config
-  src/config.ts  every tunable game value (one place)
-scripts/         sample generator, CLI, debug map
-samples/         synthetic test tracks; samples/real/ for pilot-supplied files
+packages/core/     shared TypeScript rules: parse, validate, hex, dedupe, ADS-B compare, config
+  src/config.ts    every tunable game value (one place)
+packages/server/   worker: processes uploads, ADS-B checks, deletions (Node, talks to Postgres and Storage)
+supabase/          local config and SQL migrations (schema, row-level security, storage policies)
+scripts/           sample generator, CLI, debug map
+samples/           synthetic test tracks; samples/real/ for pilot-supplied files
 ```
 
 The core package has no Node-only dependencies so the same code can run on the
-server (Supabase Edge Functions / Deno) and on the phone.
+server and on the phone.

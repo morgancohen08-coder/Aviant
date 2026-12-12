@@ -1,0 +1,187 @@
+import {
+  compareWithAdsb,
+  fileHash,
+  gameConfig,
+  isSuspicious,
+  processTrackFile,
+  TrackError,
+  trackFingerprint,
+  type AdsbProvider,
+  type ValidatedTrack,
+} from '@airspace/core';
+import type pg from 'pg';
+import type { Storage } from './storage.ts';
+
+export interface ProcessDeps {
+  db: pg.Pool;
+  storage: Storage;
+  adsb?: AdsbProvider;
+  now?: () => number;
+}
+
+/** H3 index (hex string) to the bigint form stored in Postgres. */
+export const cellToBigint = (cell: string) => BigInt(`0x${cell}`).toString();
+
+/**
+ * Process one uploaded flight: parse, validate, hex, store, update the
+ * personal map, then (if a registration was given) check it against ADS-B.
+ * Idempotent: re-running a flight replaces its previous results.
+ */
+export async function processFlight(deps: ProcessDeps, flightId: string): Promise<string> {
+  const { db, storage } = deps;
+  const { rows } = await db.query<{ owner: string; file_path: string; registration: string | null; status: string }>(
+    `update public.flights set status = 'processing' where id = $1
+     returning owner, file_path, registration, status`,
+    [flightId],
+  );
+  const flight = rows[0];
+  if (!flight) return 'missing'; // deleted before we got to it
+
+  const bytes = await storage.download(flight.file_path);
+  const sha = await fileHash(bytes);
+
+  // Same file already uploaded by this pilot?
+  const dup = await db.query<{ id: string }>(
+    `select id from public.flights where owner = $1 and file_sha256 = $2 and id <> $3 and status <> 'duplicate' limit 1`,
+    [flight.owner, sha, flightId],
+  );
+  if (dup.rows[0]) return markDuplicate(db, flightId, dup.rows[0].id);
+
+  let result;
+  try {
+    result = processTrackFile(bytes, { now: deps.now?.() });
+  } catch (e) {
+    if (!(e instanceof TrackError)) throw e;
+    await db.query(
+      `update public.flights set status = 'rejected', rejection_code = $2, rejection_message = $3,
+         file_sha256 = $4, config_version = $5, processed_at = now() where id = $1`,
+      [flightId, e.code, e.message, sha, gameConfig.version],
+    );
+    return 'rejected';
+  }
+  const { track, cells } = result;
+
+  // Same flight in another file (e.g. GPX and KML exports)? A pilot can't fly
+  // two flights at once, so more than half the time overlapping means duplicate.
+  const overlap = await db.query<{ id: string }>(
+    `select id from public.flights
+     where owner = $1 and id <> $2 and status in ('scored', 'flagged')
+       and tstzrange(started_at, ended_at) && tstzrange(to_timestamp($3 / 1000.0), to_timestamp($4 / 1000.0))
+       and extract(epoch from (least(ended_at, to_timestamp($4 / 1000.0)) - greatest(started_at, to_timestamp($3 / 1000.0))))
+           > 0.5 * least(extract(epoch from (ended_at - started_at)), ($4 - $3) / 1000.0)
+     limit 1`,
+    [flight.owner, flightId, track.startTime, track.endTime],
+  );
+  if (overlap.rows[0]) return markDuplicate(db, flightId, overlap.rows[0].id, sha);
+
+  const status = isSuspicious(track.flags) ? 'flagged' : 'scored';
+  const fingerprint = await trackFingerprint(track.points);
+  const client = await db.connect();
+  let newHexes = 0;
+  try {
+    await client.query('begin');
+    await client.query('delete from public.flight_cells where flight_id = $1', [flightId]);
+    await client.query('delete from public.flight_tracks where flight_id = $1', [flightId]);
+
+    if (cells.length) {
+      await client.query(
+        `insert into public.flight_cells (flight_id, cell, first_time)
+         select $1, unnest($2::bigint[]), to_timestamp(unnest($3::float8[]) / 1000.0)`,
+        [flightId, cells.map((c) => cellToBigint(c.cell)), cells.map((c) => c.firstTime)],
+      );
+    }
+    await client.query(
+      `insert into public.flight_tracks (flight_id, path)
+       values ($1, extensions.st_setsrid(extensions.st_geomfromgeojson($2), 4326))`,
+      [flightId, JSON.stringify(airbornePath(track))],
+    );
+    const ins = await client.query(
+      `insert into public.personal_cells (owner, cell, first_flight_id, first_time)
+       select $1, cell, flight_id, first_time from public.flight_cells where flight_id = $2
+       on conflict (owner, cell) do nothing`,
+      [flight.owner, flightId],
+    );
+    newHexes = ins.rowCount ?? 0;
+    await client.query(
+      `update public.flights set status = $2, file_sha256 = $3, fingerprint = $4,
+         started_at = to_timestamp($5 / 1000.0), ended_at = to_timestamp($6 / 1000.0),
+         airborne_sec = $7, airborne_km = $8, hex_count = $9, new_hex_count = $10,
+         flags = $11, config_version = $12, rejection_code = null, rejection_message = null, processed_at = now()
+       where id = $1`,
+      [flightId, status, sha, fingerprint, track.startTime, track.endTime, Math.round(track.stats.airborneSec),
+        track.stats.airborneDistanceKm, cells.length, newHexes, track.flags, gameConfig.version],
+    );
+    await client.query('commit');
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
+
+  if (flight.registration && deps.adsb) await verifyWithAdsb(deps, flightId, flight.registration, track);
+  return status;
+}
+
+/** Re-run only the ADS-B check (after a provider error). Re-reads the stored upload. */
+export async function retryAdsb(deps: ProcessDeps, flightId: string): Promise<string> {
+  const { rows } = await deps.db.query<{ file_path: string; registration: string | null; status: string }>(
+    `select file_path, registration, status from public.flights where id = $1`, [flightId]);
+  const f = rows[0];
+  if (!f || !f.registration || !deps.adsb || !['scored', 'flagged'].includes(f.status)) return 'skipped';
+  const { track } = processTrackFile(await deps.storage.download(f.file_path), { now: deps.now?.() });
+  await verifyWithAdsb(deps, flightId, f.registration, track);
+  return 'checked';
+}
+
+async function markDuplicate(db: pg.Pool, flightId: string, of: string, sha?: string): Promise<string> {
+  await db.query(
+    `update public.flights set status = 'duplicate', duplicate_of = $2, file_sha256 = coalesce($3, file_sha256),
+       rejection_message = 'You already uploaded this flight, so it counts once.', processed_at = now()
+     where id = $1`,
+    [flightId, of, sha ?? null],
+  );
+  return 'duplicate';
+}
+
+/** Fetch, compare in memory, store only the outcome. The ADS-B track is never written anywhere. */
+async function verifyWithAdsb(deps: ProcessDeps, flightId: string, registration: string, track: ValidatedTrack) {
+  const provider = deps.adsb!;
+  let result: string, reason: string, match: number | null = null, coverage: number | null = null;
+  try {
+    const margin = 10 * 60_000;
+    const positions = await provider.fetchTrack(registration, track.startTime - margin, track.endTime + margin);
+    const cmp = compareWithAdsb(track, positions);
+    ({ result, reason } = cmp);
+    match = cmp.matchShare;
+    coverage = cmp.coverageShare;
+  } catch (e) {
+    result = 'error';
+    reason = 'The ADS-B check could not be completed. We will try again later.';
+    console.error(`ADS-B check failed for flight ${flightId}:`, e instanceof Error ? e.message : e);
+    await deps.db.query(
+      `insert into public.jobs (kind, payload, run_after) values ('verify_adsb', jsonb_build_object('flight_id', $1::text), now() + interval '1 hour')`,
+      [flightId],
+    );
+  }
+  await deps.db.query(
+    `insert into public.adsb_checks (flight_id, provider, registration, result, reason, match_share, coverage_share)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [flightId, provider.name, registration, result, reason, match, coverage],
+  );
+}
+
+function airbornePath(track: ValidatedTrack) {
+  // About one point every 5 s is plenty for the map and replay.
+  const lines = track.segments
+    .filter((s) => s.airborne)
+    .map((s) => {
+      const out: [number, number][] = [];
+      let lastT = -Infinity;
+      s.points.forEach((p, i) => {
+        if (p.t - lastT >= 5000 || i === s.points.length - 1) { out.push([p.lon, p.lat]); lastT = p.t; }
+      });
+      return out.length >= 2 ? out : [...out, ...out];
+    });
+  return { type: 'MultiLineString', coordinates: lines };
+}

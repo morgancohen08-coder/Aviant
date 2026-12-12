@@ -18,6 +18,12 @@
 - A recording must start before take-off and end after landing (file edges are treated as ground for the ground-travel check).
 - ADS-B identifies an aircraft, not a pilot: it can verify a claimed flight, never award territory on its own.
 - Launch testbed: Springbank (CYBW). Canada and US.
+- ADS-B provider: Flightradar24 Explorer planned (pending their written answers). adsb.lol is ODbL: commercial use allowed but share-alike conflicts with private-by-default, so internal testing only.
+- ADS-B data is fetched, compared in memory and discarded. Only `adsb_checks` (result, reason, two shares) is stored. Never persist provider positions.
+- An ADS-B fail never removes personal-map hexes; competitive scoring (later) will use the check result.
+- Hexes are computed in TypeScript (no h3 extension in Supabase); stored as bigint.
+- Users never write results: only the worker (service role / direct DB) writes flights' results, cells and checks. RLS gives users read access to their own rows, plus delete on their own flights.
+- Work queue is the `jobs` table (FOR UPDATE SKIP LOCKED), not pgmq, to keep it portable and testable.
 
 ## Conventions
 - `packages/core` must stay runtime-neutral: no `node:` imports, no Buffer. Use TextEncoder and Web Crypto.
@@ -26,6 +32,8 @@
 - Every rule gets a test with a sample file. Synthetic samples come from `scripts/generate-samples.ts`; never hand-edit them.
 - Secrets never go in the repo. `.env.example` lists names only.
 - Don't call a milestone done until tests, typecheck and the CLI have been run.
+- Schema changes go in a new file in `supabase/migrations/`; never edit an applied migration once it is on main.
+- Backend tests need `npm run db:start`; they skip themselves otherwise.
 
 ## Known limits (milestone 1)
 - Ground-travel check uses altitude relative to the track's own ground points; no terrain model yet. A drive over a high mountain pass could pass. Airport elevations (milestone 3) will tighten it.

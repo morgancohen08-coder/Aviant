@@ -7,14 +7,20 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/server --noEmit && tsc -p . --noEmit",
     "samples": "tsx scripts/generate-samples.ts",
     "process": "tsx scripts/process-track.ts",
-    "debug-map": "tsx scripts/debug-map.ts"
+    "debug-map": "tsx scripts/debug-map.ts",
+    "db:start": "supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,mailpit,edge-runtime",
+    "db:reset": "supabase db reset",
+    "db:stop": "supabase stop",
+    "worker": "tsx packages/server/src/worker.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "maplibre-gl": "^5.24.1",
+    "supabase": "^3.6.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
