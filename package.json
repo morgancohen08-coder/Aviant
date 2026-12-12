@@ -1,0 +1,22 @@
+{
+  "name": "airspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core --noEmit",
+    "samples": "tsx scripts/generate-samples.ts",
+    "process": "tsx scripts/process-track.ts",
+    "debug-map": "tsx scripts/debug-map.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "maplibre-gl": "^5.24.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

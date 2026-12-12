@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<gpx version="1.1" creator="planner" xmlns="http://www.topografix.com/GPX/1/1">
+  <rte><name>CYBW-CYQF</name>
+    <rtept lat="51.103982" lon="-114.369378"><name>CYBW</name></rtept>
+    <rtept lat="52.182201" lon="-113.893997"><name>CYQF</name></rtept>
+  </rte>
+</gpx>

@@ -1,0 +1,170 @@
+/**
+ * Writes synthetic sample tracks to samples/. Run: npm run samples
+ * These are generated, not recorded. Real files from pilots go in samples/real/.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { TrackPoint } from '../packages/core/src/types.ts';
+import { hold, simulate, toGpx, toKmlGxTrack, type Leg } from './lib/simulate.ts';
+
+const OUT = join(import.meta.dirname, '..', 'samples');
+mkdirSync(OUT, { recursive: true });
+const write = (name: string, body: string) => writeFileSync(join(OUT, name), body);
+
+// Airport positions and elevations from OurAirports (public domain).
+const CYBW = { lat: 51.103982, lon: -114.369378, elevFt: 3940 };
+const CYQF = { lat: 52.182201, lon: -113.893997, elevFt: 2968 };
+const CYYC = { lat: 51.118822, lon: -114.009933, elevFt: 3557 };
+const CYVR = { lat: 49.193901, lon: -123.183998, elevFt: 14 };
+
+/** Offset a position by km north and east. */
+const off = (p: { lat: number; lon: number }, northKm: number, eastKm: number) => ({
+  lat: p.lat + northKm / 111.32,
+  lon: p.lon + eastKm / (111.32 * Math.cos((p.lat * Math.PI) / 180)),
+});
+
+/** Taxi out, run-up, and a take-off roll heading east from an airport. */
+function departure(apt: { lat: number; lon: number; elevFt: number }): { start: { lat: number; lon: number; altFt: number }; legs: Leg[] } {
+  const apron = off(apt, 0.35, -0.2);
+  const hold1 = off(apt, 0, -1.0);
+  return {
+    start: { ...apron, altFt: apt.elevFt },
+    legs: [
+      { to: hold1, altFt: apt.elevFt, speedKt: 12 },
+      hold(hold1, apt.elevFt, 150),
+      { to: off(apt, 0, -0.2), altFt: apt.elevFt, speedKt: 45 }, // roll
+      { to: off(apt, 0.05, 1.2), altFt: apt.elevFt + 400, speedKt: 70 }, // lift-off and initial climb
+    ],
+  };
+}
+
+/** One left-hand circuit at 1,000 ft above the airport, ending on short final. */
+function circuit(apt: { lat: number; lon: number; elevFt: number }): Leg[] {
+  const tpa = apt.elevFt + 1000;
+  return [
+    { to: off(apt, 0.1, 3.0), altFt: apt.elevFt + 700, speedKt: 75 },
+    { to: off(apt, 2.2, 3.0), altFt: tpa, speedKt: 80 }, // crosswind
+    { to: off(apt, 2.2, -4.5), altFt: tpa, speedKt: 95 }, // downwind
+    { to: off(apt, 0, -4.5), altFt: apt.elevFt + 600, speedKt: 80 }, // base
+    { to: off(apt, 0, -1.0), altFt: apt.elevFt + 50, speedKt: 70 }, // final
+    { to: off(apt, 0, 0.0), altFt: apt.elevFt, speedKt: 60 }, // touchdown
+    { to: off(apt, 0.05, 1.2), altFt: apt.elevFt + 400, speedKt: 70 }, // touch and go
+  ];
+}
+
+function landing(apt: { lat: number; lon: number; elevFt: number }): Leg[] {
+  const tpa = apt.elevFt + 1000;
+  return [
+    { to: off(apt, 2.2, -4.5), altFt: tpa, speedKt: 95 },
+    { to: off(apt, 0, -4.5), altFt: apt.elevFt + 600, speedKt: 80 },
+    { to: off(apt, 0, -1.0), altFt: apt.elevFt + 50, speedKt: 70 },
+    { to: off(apt, 0, 0.3), altFt: apt.elevFt, speedKt: 55 },
+    { to: off(apt, 0, 0.9), altFt: apt.elevFt, speedKt: 25 },
+    { to: off(apt, 0.35, 0.6), altFt: apt.elevFt, speedKt: 10 },
+  ];
+}
+
+// 1. Circuits at Springbank: four touch-and-goes, then a full stop.
+const dep = departure(CYBW);
+const circuits = simulate({
+  start: dep.start,
+  startTime: '2026-11-14T17:00:00Z',
+  legs: [...dep.legs, ...circuit(CYBW), ...circuit(CYBW), ...circuit(CYBW), ...circuit(CYBW).slice(0, 5), { to: off(CYBW, 0, 0.3), altFt: CYBW.elevFt, speedKt: 55 }, { to: off(CYBW, 0.35, 0.6), altFt: CYBW.elevFt, speedKt: 12 }],
+  seed: 11,
+});
+write('cybw-circuits.gpx', toGpx(circuits, 'CYBW circuits'));
+
+// 2. Cross-country Springbank to Red Deer, exported as both GPX and KML.
+const dep2 = departure(CYBW);
+const xc = simulate({
+  start: dep2.start,
+  startTime: '2026-11-21T16:30:00Z',
+  legs: [
+    ...dep2.legs,
+    { to: off(CYBW, 12, 8), altFt: 7500, speedKt: 80 },
+    { to: off(CYQF, -12, -6), altFt: 7500, speedKt: 110 },
+    { to: off(CYQF, 2.2, -6), altFt: CYQF.elevFt + 1000, speedKt: 100 },
+    ...landing(CYQF),
+  ],
+  seed: 22,
+});
+write('cybw-cyqf.gpx', toGpx(xc, 'CYBW to CYQF'));
+write('cybw-cyqf.kml', toKmlGxTrack(xc, 'CYBW to CYQF'));
+
+// 3. The same cross-country with a 12-minute GPS gap.
+const t0 = xc[0]!.t;
+write('cybw-cyqf-gap.gpx', toGpx(xc.filter((p) => p.t < t0 + 15 * 60_000 || p.t > t0 + 27 * 60_000), 'CYBW to CYQF with gap'));
+
+// 4. Driving Calgary to Banff on the Trans-Canada: highway speeds, follows the terrain.
+const drive = simulate({
+  start: { lat: 51.0447, lon: -114.0719, altFt: 3438 },
+  startTime: '2026-11-15T15:00:00Z',
+  legs: [
+    { to: { lat: 51.084, lon: -114.4 }, altFt: 3900, speedKt: 40 },
+    { to: { lat: 51.06, lon: -114.8 }, altFt: 4200, speedKt: 59 },
+    { to: { lat: 51.089, lon: -115.358 }, altFt: 4300, speedKt: 59 },
+    { to: { lat: 51.178, lon: -115.57 }, altFt: 4540, speedKt: 45 },
+  ],
+  seed: 33,
+});
+write('driving-calgary-banff.gpx', toGpx(drive, 'Drive to Banff'));
+
+// 5. Airline passenger, Calgary to Vancouver.
+const airline = simulate({
+  start: { ...off(CYYC, 0, -1.5), altFt: CYYC.elevFt },
+  startTime: '2026-11-16T19:00:00Z',
+  intervalSec: 5,
+  legs: [
+    { to: off(CYYC, 0, -3.5), altFt: CYYC.elevFt, speedKt: 140 },
+    { to: off(CYYC, -60, -120), altFt: 37000, speedKt: 330 },
+    { to: off(CYVR, 40, 130), altFt: 37000, speedKt: 470 },
+    { to: off(CYVR, 0, 8), altFt: 1500, speedKt: 250 },
+    { to: CYVR, altFt: CYVR.elevFt, speedKt: 140 },
+  ],
+  seed: 44,
+});
+write('airliner-yyc-yvr.gpx', toGpx(airline, 'YYC to YVR'));
+
+// 6. Circuits with three GPS spikes (should be cleaned, not rejected).
+const spiked: TrackPoint[] = circuits.map((p, i) => (i === 400 || i === 900 || i === 1500 ? { ...p, lat: p.lat + 0.2 } : p));
+write('cybw-circuits-spikes.gpx', toGpx(spiked, 'CYBW circuits with GPS spikes'));
+
+// 7. Very poor GPS: one fix in ten is wild (should be rejected).
+const bad: TrackPoint[] = circuits.map((p, i) => (i % 10 === 5 ? { ...p, lat: p.lat + (i % 20 === 5 ? 0.3 : -0.3) } : p));
+write('cybw-circuits-bad-signal.gpx', toGpx(bad, 'CYBW circuits, bad signal'));
+
+// 8. Fabricated: a ruler-straight line, exact one-second fixes, no noise, constant speed.
+const fake = simulate({
+  start: { ...off(CYBW, 0, 1.2), altFt: CYBW.elevFt },
+  startTime: '2026-11-22T18:00:00Z',
+  legs: [
+    { to: off(CYBW, 3, 3), altFt: 6000, speedKt: 110 },
+    { to: off(CYQF, -3, -3), altFt: 6000, speedKt: 110 },
+    { to: CYQF, altFt: CYQF.elevFt, speedKt: 110 },
+  ],
+  noiseM: 0,
+  altNoiseM: 0,
+  dropChance: 0,
+  seed: 55,
+});
+write('fabricated-straight-line.gpx', toGpx(fake, 'Fabricated'));
+
+// 9. Files that are not usable tracks.
+write('route-only.gpx', `<?xml version="1.0"?>
+<gpx version="1.1" creator="planner" xmlns="http://www.topografix.com/GPX/1/1">
+  <rte><name>CYBW-CYQF</name>
+    <rtept lat="${CYBW.lat}" lon="${CYBW.lon}"><name>CYBW</name></rtept>
+    <rtept lat="${CYQF.lat}" lon="${CYQF.lon}"><name>CYQF</name></rtept>
+  </rte>
+</gpx>
+`);
+write('no-timestamps.kml', `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>Line only</name>
+<LineString><coordinates>${xc.filter((_, i) => i % 60 === 0).map((p) => `${p.lon},${p.lat},${p.altM}`).join(' ')}</coordinates></LineString>
+</Placemark></Document></kml>
+`);
+write('truncated.gpx', toGpx(circuits.slice(0, 200), 'Truncated').slice(0, 5000));
+write('not-a-track.gpx', 'Flight from CYBW to CYQF, 1.2 hours.\n');
+write('empty.gpx', '');
+
+console.log(`Wrote samples to ${OUT}`);

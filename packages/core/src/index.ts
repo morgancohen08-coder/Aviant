@@ -1,0 +1,19 @@
+export { gameConfig, type GameConfig } from './config.ts';
+export * from './types.ts';
+export { parseTrackFile } from './parse/index.ts';
+export { validateTrack, isSuspicious } from './validate.ts';
+export { trackToCells, cellsToGeoJSON, type CellCrossing } from './hex.ts';
+export { fileHash, trackFingerprint, sameFlightScore } from './dedupe.ts';
+export { distanceKm, speedKt } from './geo.ts';
+
+import { parseTrackFile } from './parse/index.ts';
+import { validateTrack, type ValidateOptions } from './validate.ts';
+import { trackToCells } from './hex.ts';
+
+/** File in, hexes out: the whole milestone 1 pipeline. */
+export function processTrackFile(input: string | Uint8Array, opts?: ValidateOptions) {
+  const parsed = parseTrackFile(input);
+  const track = validateTrack(parsed, opts);
+  const cells = trackToCells(track);
+  return { parsed, track, cells };
+}

@@ -1,0 +1,55 @@
+import { cellToBoundary, latLngToCell } from 'h3-js';
+import { gameConfig } from './config.ts';
+import { distanceKm, interpolate } from './geo.ts';
+import type { ValidatedTrack } from './types.ts';
+
+export interface CellCrossing {
+  /** H3 cell index (hex string). */
+  cell: string;
+  /** Time the track first entered the cell (ms). */
+  firstTime: number;
+}
+
+/**
+ * Hexes crossed while airborne, in the order first entered. Segments are
+ * densified so a fast leg between two distant fixes doesn't skip hexes.
+ * Ground segments (taxi, run-up) and gaps never earn hexes.
+ */
+export function trackToCells(track: ValidatedTrack, resolution: number = gameConfig.hex.resolution): CellCrossing[] {
+  const seen = new Map<string, number>();
+  const spacing = gameConfig.hex.sampleSpacingKm;
+  const add = (lat: number, lon: number, t: number) => {
+    const cell = latLngToCell(lat, lon, resolution);
+    if (!seen.has(cell)) seen.set(cell, t);
+  };
+  for (const seg of track.segments) {
+    if (!seg.airborne) continue;
+    const pts = seg.points;
+    add(pts[0]!.lat, pts[0]!.lon, pts[0]!.t);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!;
+      const steps = Math.ceil(distanceKm(a, b) / spacing);
+      for (let s = 1; s <= steps; s++) {
+        const f = s / steps;
+        const p = interpolate(a, b, f);
+        add(p.lat, p.lon, a.t + (b.t - a.t) * f);
+      }
+    }
+  }
+  return [...seen.entries()].map(([cell, firstTime]) => ({ cell, firstTime }));
+}
+
+/** GeoJSON polygons for cells, for map display. */
+export function cellsToGeoJSON(cells: string[], properties: Record<string, unknown> = {}) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: cells.map((cell) => {
+      const ring = cellToBoundary(cell, true); // [lng, lat]
+      return {
+        type: 'Feature' as const,
+        properties: { cell, ...properties },
+        geometry: { type: 'Polygon' as const, coordinates: [[...ring, ring[0]!]] },
+      };
+    }),
+  };
+}
