@@ -1,5 +1,8 @@
 import {
+  airborneSecondsBefore, airborneDistanceProfile,
   compareWithAdsb,
+  inferClass,
+  type AircraftClass,
   fileHash,
   gameConfig,
   isSuspicious,
@@ -10,6 +13,7 @@ import {
   type ValidatedTrack,
 } from '@airspace/core';
 import type pg from 'pg';
+import { scoreFlightCompetitive } from './competitive.ts';
 import type { Storage } from './storage.ts';
 
 export interface ProcessDeps {
@@ -29,9 +33,9 @@ export const cellToBigint = (cell: string) => BigInt(`0x${cell}`).toString();
  */
 export async function processFlight(deps: ProcessDeps, flightId: string): Promise<string> {
   const { db, storage } = deps;
-  const { rows } = await db.query<{ owner: string; file_path: string; registration: string | null; status: string }>(
+  const { rows } = await db.query<{ owner: string; file_path: string; registration: string | null; status: string; claimed_class: AircraftClass }>(
     `update public.flights set status = 'processing' where id = $1
-     returning owner, file_path, registration, status`,
+     returning owner, file_path, registration, status, claimed_class`,
     [flightId],
   );
   const flight = rows[0];
@@ -75,6 +79,7 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
   if (overlap.rows[0]) return markDuplicate(db, flightId, overlap.rows[0].id, sha);
 
   const status = isSuspicious(track.flags) ? 'flagged' : 'scored';
+  const cls = inferClass(track, flight.claimed_class);
   const fingerprint = await trackFingerprint(track.points);
   const client = await db.connect();
   let newHexes = 0;
@@ -85,9 +90,10 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
 
     if (cells.length) {
       await client.query(
-        `insert into public.flight_cells (flight_id, cell, first_time)
-         select $1, unnest($2::bigint[]), to_timestamp(unnest($3::float8[]) / 1000.0)`,
-        [flightId, cells.map((c) => cellToBigint(c.cell)), cells.map((c) => c.firstTime)],
+        `insert into public.flight_cells (flight_id, cell, first_time, airborne_offset_sec)
+         select $1, unnest($2::bigint[]), to_timestamp(unnest($3::float8[]) / 1000.0), unnest($4::int[])`,
+        [flightId, cells.map((c) => cellToBigint(c.cell)), cells.map((c) => c.firstTime),
+          cells.map((c) => Math.round(airborneSecondsBefore(track, c.firstTime)))],
       );
     }
     await client.query(
@@ -106,10 +112,12 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
       `update public.flights set status = $2, file_sha256 = $3, fingerprint = $4,
          started_at = to_timestamp($5 / 1000.0), ended_at = to_timestamp($6 / 1000.0),
          airborne_sec = $7, airborne_km = $8, hex_count = $9, new_hex_count = $10,
-         flags = $11, config_version = $12, rejection_code = null, rejection_message = null, processed_at = now()
+         flags = $11, config_version = $12, rejection_code = null, rejection_message = null, processed_at = now(),
+         aircraft_class = $13, class_bumped = $14, cruise_kt = $15, distance_profile = $16
        where id = $1`,
       [flightId, status, sha, fingerprint, track.startTime, track.endTime, Math.round(track.stats.airborneSec),
-        track.stats.airborneDistanceKm, cells.length, newHexes, track.flags, gameConfig.version],
+        track.stats.airborneDistanceKm, cells.length, newHexes, track.flags, gameConfig.version,
+        cls.cls, cls.bumped, Math.round(cls.cruiseKt), airborneDistanceProfile(track)],
     );
     await client.query('commit');
   } catch (e) {
@@ -119,7 +127,9 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
     client.release();
   }
 
+  // ADS-B first: a failed check keeps the flight out of competitive scoring.
   if (flight.registration && deps.adsb) await verifyWithAdsb(deps, flightId, flight.registration, track);
+  if (status === 'scored') await scoreFlightCompetitive(db, flightId, deps.now?.() ?? Date.now());
   return status;
 }
 
@@ -131,6 +141,7 @@ export async function retryAdsb(deps: ProcessDeps, flightId: string): Promise<st
   if (!f || !f.registration || !deps.adsb || !['scored', 'flagged'].includes(f.status)) return 'skipped';
   const { track } = processTrackFile(await deps.storage.download(f.file_path), { now: deps.now?.() });
   await verifyWithAdsb(deps, flightId, f.registration, track);
+  if (f.status === 'scored') await scoreFlightCompetitive(deps.db, flightId, deps.now?.() ?? Date.now());
   return 'checked';
 }
 

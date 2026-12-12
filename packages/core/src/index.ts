@@ -18,3 +18,4 @@ export function processTrackFile(input: string | Uint8Array, opts?: ValidateOpti
   const cells = trackToCells(track);
   return { parsed, track, cells };
 }
+export { inferClass, classWeight, scoringDay, seasonKey, sustainedCruiseKt, airborneSecondsBefore, fatigueMultiplier, airborneDistanceProfile, distancePoints, AIRCRAFT_CLASSES, type AircraftClass } from './scoring.ts';

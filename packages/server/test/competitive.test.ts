@@ -1,0 +1,223 @@
+/**
+ * Competitive scoring against a local Supabase: class weights, the daily
+ * taper, ties, takeovers, opt-in, leaderboards, ADS-B exclusion, deletion
+ * and closed seasons. Skipped when no local Supabase is running.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
+import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
+
+const cfg = localSupabase();
+const IN_SEASON = () => Date.parse('2026-11-25T18:00:00Z');
+const SEASON = '2026-11';
+
+describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
+  const env = cfg ? makeEnv(cfg) : (null as unknown as ReturnType<typeof makeEnv>);
+  if (!cfg) return;
+  const adsb = new FakeAdsb({ 'C-GOOD': 'cybw-cyqf.gpx', 'C-WRNG': 'cybw-circuits.gpx' });
+  const deps: ProcessDeps = { db: env.db, storage: env.storage, adsb, now: IN_SEASON };
+  const work = (d: ProcessDeps = deps) => runUntilEmpty(d);
+  // A home airport code unique to this run, so boards only show this run's pilots.
+  const APT = `T${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+  type Pilot = { id: string; client: SupabaseClient };
+
+  async function pilot(name: string, optIn = true): Promise<Pilot> {
+    const p = await env.newPilot();
+    const { error } = await p.client.from('profiles')
+      .update({ display_name: name, home_airport: APT, competitive_opt_in: optIn }).eq('id', p.id);
+    if (error) throw error;
+    return p;
+  }
+  const points = async (flightId: string) =>
+    (await env.db.query<{ points: string }>('select points from public.daily_points where flight_id = $1', [flightId])).rows.map((r) => Number(r.points));
+  const held = async (owner: string) =>
+    (await env.db.query<{ n: number }>('select count(*)::int as n from public.season_holders where season = $1 and holder = $2', [SEASON, owner])).rows[0]!.n;
+  const flight = async (id: string) => (await env.db.query('select * from public.flights where id = $1', [id])).rows[0];
+
+  beforeAll(async () => {
+    await env.db.query(`update public.jobs set status = 'done' where status = 'pending'`);
+  });
+  // Holders are global, so start each test from an empty competitive map (test database only).
+  beforeEach(async () => {
+    await env.db.query('delete from public.daily_points');
+    await env.db.query('delete from public.daily_distance');
+  });
+  afterAll(async () => { await env.db.end(); });
+
+  it('gives one point per hex per day to a trainer flight and makes the pilot the holder', async () => {
+    const a = await pilot('Alpha');
+    const { flightId } = await env.upload(a, 'cybw-circuits.gpx');
+    await work();
+    const f = await flight(flightId);
+    expect(f.aircraft_class).toBe('trainer');
+    const pts = await points(flightId);
+    expect(pts).toHaveLength(f.hex_count);
+    expect(pts.every((p) => p === 1)).toBe(true);
+    expect(await held(a.id)).toBe(f.hex_count);
+    const { data: board } = await a.client.rpc('leaderboard_held', { p_airport: APT, p_season: SEASON });
+    expect(board).toEqual([{ rank: 1, display_name: 'Alpha', hexes: f.hex_count, is_me: true }]);
+  });
+
+  it('counts a hex once per day even if crossed many times', async () => {
+    const a = await pilot('Circuits');
+    const { flightId } = await env.upload(a, 'cybw-circuits.gpx');
+    await work();
+    const r = await env.db.query('select cell, count(*)::int as n from public.daily_points where flight_id = $1 group by cell having count(*) > 1', [flightId]);
+    expect(r.rows).toEqual([]);
+  });
+
+  it('scores a turboprop at its class weight, even when the pilot claimed trainer', async () => {
+    const a = await pilot('Turbo');
+    const { flightId } = await env.upload(a, 'turboprop-cybw-cyqf.gpx', undefined, 'trainer');
+    await work();
+    const f = await flight(flightId);
+    expect(f.aircraft_class).toBe('turboprop');
+    expect(f.class_bumped).toBe(true);
+    const pts = await points(flightId);
+    expect(pts.length).toBeGreaterThan(0);
+    expect(pts.every((p) => p === 0.25)).toBe(true);
+  });
+
+  it('tapers points after 4 airborne hours in a day and gives none after 5', async () => {
+    const a = await pilot('Longday');
+    const { flightId } = await env.upload(a, 'long-day-cybw-loop.gpx');
+    await work();
+    const f = await flight(flightId);
+    expect(f.airborne_sec / 3600).toBeGreaterThan(5.5);
+    const rows = (await env.db.query<{ points: string; off: number }>(
+      `select dp.points, fc.airborne_offset_sec as off from public.daily_points dp
+       join public.flight_cells fc on fc.flight_id = dp.flight_id and fc.cell = dp.cell where dp.flight_id = $1`, [flightId])).rows;
+    for (const r of rows) {
+      if (r.off <= 4 * 3600) expect(Number(r.points)).toBe(1);
+      else expect(Number(r.points)).toBeLessThan(1);
+      expect(r.off).toBeLessThan(5 * 3600);
+    }
+    expect(rows.some((r) => Number(r.points) < 1)).toBe(true);
+    // Hexes crossed after hour 5 stay on the personal map, they just earn nothing.
+    expect(rows.length).toBeLessThan(f.hex_count);
+    const { count } = await a.client.from('personal_cells').select('*', { count: 'exact', head: true });
+    expect(count).toBe(f.hex_count);
+    // Distance: full for 4 hours, half-weighted on average for the 5th, none after.
+    const d = (await env.db.query<{ points: string }>('select points from public.daily_distance where owner = $1', [a.id])).rows;
+    expect(d).toHaveLength(1);
+    const share = Number(d[0]!.points) / f.airborne_km;
+    const expected = 4.5 / (f.airborne_sec / 3600);
+    expect(share).toBeGreaterThan(expected - 0.05);
+    expect(share).toBeLessThan(expected + 0.05);
+  });
+
+  it('applies the taper across separate flights on the same day', async () => {
+    const a = await pilot('Twoflights');
+    // The long loop first (5.9 h), then a short flight the same day: zero points for the second.
+    const long = await env.upload(a, 'long-day-cybw-loop.gpx');
+    await work();
+    expect((await points(long.flightId)).length).toBeGreaterThan(0);
+    // Re-use the circuits file with its time moved to later the same day.
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { SAMPLES } = await import('./helpers.ts');
+    const shifted = readFileSync(join(SAMPLES, 'cybw-circuits.gpx'), 'utf8').replaceAll('2026-11-14T17:', '2026-11-24T23:');
+    const path = `${a.id}/${crypto.randomUUID()}-late.gpx`;
+    await a.client.storage.from('tracks').upload(path, new TextEncoder().encode(shifted));
+    const { data: lateId } = await a.client.rpc('submit_flight', { p_file_path: path });
+    await work();
+    expect((await flight(lateId)).status).toBe('scored');
+    expect(await points(lateId)).toEqual([]);
+  });
+
+  it('keeps a tied hex with whoever reached that total first, and records a takeover when beaten', async () => {
+    const a = await pilot('First');
+    const b = await pilot('Second');
+    const aFlight = await env.upload(a, 'cybw-circuits.gpx'); // 14 Nov
+    await work();
+    const bXc = await env.upload(b, 'cybw-cyqf.gpx'); // 21 Nov, shares hexes around CYBW
+    await work();
+    const shared = (await env.db.query<{ cell: string }>(
+      `select a.cell::text from public.flight_cells a join public.flight_cells b on a.cell = b.cell
+       where a.flight_id = $1 and b.flight_id = $2`, [aFlight.flightId, bXc.flightId])).rows.map((r) => r.cell);
+    expect(shared.length).toBeGreaterThan(0);
+    const holderOf = async (cell: string) =>
+      (await env.db.query<{ holder: string }>('select holder from public.season_holders where season = $1 and cell = $2', [SEASON, cell])).rows[0]?.holder;
+    // 1 point each: First reached it earlier and keeps it.
+    for (const c of shared) expect(await holderOf(c)).toBe(a.id);
+    expect((await env.db.query('select * from public.flight_takeovers where flight_id = $1', [bXc.flightId])).rows).toEqual([]);
+
+    // Second flies circuits too: 2 points beats 1, and the flight records the takeovers.
+    const bCirc = await env.upload(b, 'cybw-circuits.gpx');
+    await work();
+    for (const c of shared) expect(await holderOf(c)).toBe(b.id);
+    const { data: taken } = await b.client.rpc('my_flight_takeovers', { p_flight: bCirc.flightId });
+    expect(taken.length).toBeGreaterThanOrEqual(shared.length);
+    expect(taken.every((t: { previous_holder_name: string }) => t.previous_holder_name === 'First')).toBe(true);
+    // First can't read Second's takeovers.
+    const { data: peek } = await a.client.rpc('my_flight_takeovers', { p_flight: bCirc.flightId });
+    expect(peek).toEqual([]);
+
+    // Deleting Second's circuits flight re-scores the day and hands the hexes back.
+    await b.client.from('flights').delete().eq('id', bCirc.flightId);
+    await work();
+    for (const c of shared) expect(await holderOf(c)).toBe(a.id);
+
+    const { data: board } = await a.client.rpc('leaderboard_held', { p_airport: APT, p_season: SEASON });
+    expect(board.map((r: { display_name: string }) => r.display_name)).toEqual(['Second', 'First']);
+  });
+
+  it('keeps pilots who have not opted in off the competitive map and boards', async () => {
+    const shy = await pilot('Shy', false);
+    const { flightId } = await env.upload(shy, 'cybw-circuits.gpx');
+    await work();
+    expect((await points(flightId)).length).toBeGreaterThan(0); // earned, so opting in later counts
+    expect(await held(shy.id)).toBe(0);
+    const { data: map } = await shy.client.rpc('competitive_map', { p_season: SEASON });
+    expect(map).toEqual([]);
+    const { data: board } = await shy.client.rpc('leaderboard_new', { p_airport: APT, p_season: SEASON });
+    expect(board.find((r: { is_me: boolean }) => r.is_me)).toBeUndefined();
+    // Opting in puts the hexes on the map with no re-upload.
+    await shy.client.from('profiles').update({ competitive_opt_in: true }).eq('id', shy.id);
+    expect(await held(shy.id)).toBeGreaterThan(0);
+  });
+
+  it('excludes flights that failed the ADS-B check from points but keeps their personal hexes', async () => {
+    const a = await pilot('Wrongtail');
+    const { flightId } = await env.upload(a, 'cybw-cyqf.gpx', 'C-WRNG');
+    await work();
+    const f = await flight(flightId);
+    expect(f.status).toBe('scored');
+    expect(await points(flightId)).toEqual([]);
+    const { count } = await a.client.from('personal_cells').select('*', { count: 'exact', head: true });
+    expect(count).toBe(f.hex_count);
+  });
+
+  it('counts a flight that passed the ADS-B check', async () => {
+    const a = await pilot('Goodtail');
+    const { flightId } = await env.upload(a, 'cybw-cyqf.gpx', 'C-GOOD');
+    await work();
+    expect((await points(flightId)).length).toBe((await flight(flightId)).hex_count);
+  });
+
+  it('ranks the new-hexes and distance boards', async () => {
+    const a = await pilot('Farflier');
+    const b = await pilot('Homebody');
+    await env.upload(a, 'cybw-cyqf.gpx');
+    await env.upload(b, 'cybw-circuits.gpx');
+    await work();
+    const { data: newBoard } = await a.client.rpc('leaderboard_new', { p_airport: APT, p_season: SEASON });
+    const names = newBoard.map((r: { display_name: string }) => r.display_name);
+    expect(names.indexOf('Farflier')).toBeLessThan(names.indexOf('Homebody'));
+    const { data: dist } = await a.client.rpc('leaderboard_distance', { p_airport: APT, p_season: SEASON });
+    expect(dist[0].display_name).toBe('Farflier');
+    expect(Number(dist[0].distance_points)).toBeGreaterThan(100);
+    expect(dist.find((r: { display_name: string }) => r.display_name === 'Homebody')).toBeTruthy();
+  });
+
+  it('does not score uploads for a season that closed (personal map only)', async () => {
+    const a = await pilot('Late');
+    const { flightId } = await env.upload(a, 'cybw-circuits.gpx');
+    await work({ ...deps, now: () => Date.parse('2026-12-12T00:00:00Z') });
+    const f = await flight(flightId);
+    expect(f.status).toBe('scored');
+    expect(await points(flightId)).toEqual([]);
+    expect(f.new_hex_count).toBe(f.hex_count);
+  });
+});

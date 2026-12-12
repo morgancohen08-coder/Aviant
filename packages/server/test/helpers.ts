@@ -37,11 +37,11 @@ export function makeEnv(cfg: NonNullable<ReturnType<typeof localSupabase>>) {
     return { id: data.user.id, client };
   }
   /** Upload as the pilot and submit, like the app will. */
-  async function upload(pilot: { id: string; client: SupabaseClient }, file: string, registration?: string) {
+  async function upload(pilot: { id: string; client: SupabaseClient }, file: string, registration?: string, cls?: string) {
     const path = `${pilot.id}/${crypto.randomUUID()}-${file}`;
     const up = await pilot.client.storage.from('tracks').upload(path, sample(file));
     if (up.error) throw up.error;
-    const { data, error } = await pilot.client.rpc('submit_flight', { p_file_path: path, p_registration: registration ?? null });
+    const { data, error } = await pilot.client.rpc('submit_flight', { p_file_path: path, p_registration: registration ?? null, ...(cls ? { p_class: cls } : {}) });
     if (error) throw error;
     return { flightId: data as string, path };
   }

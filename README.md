@@ -8,7 +8,7 @@ navigation and not a logbook.
 
 **Milestone 1, track pipeline (done):** parse GPX and KML, validate (GPS spikes removed, gaps split; driving, airline flights and bad signal rejected; fabricated-looking tracks flagged), turn airborne segments into H3 hexes (resolution 7), spot duplicates, plain debug map.
 
-**Milestone 2, backend (in progress on `m2-backend`):**
+**Milestone 2, backend (done):**
 
 - Supabase schema with row-level security: profiles (pseudonym by default), aircraft, flights, flight tracks, flight hexes, the permanent personal map, ADS-B check results, a job queue
 - Upload flow: the app uploads to private storage under the pilot's own folder, then calls `submit_flight`; the worker processes the job
@@ -16,7 +16,15 @@ navigation and not a logbook.
 - ADS-B verification: if the pilot gives a registration, the worker fetches that aircraft's ADS-B track, compares it with the upload in memory, and stores only pass / fail / no data / error with a reason. ADS-B never adds or removes territory on its own. Provider errors retry after an hour
 - Delete a flight (personal map rebuilt, file removed) and delete the account (every row and file removed)
 
-Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), scoring and leaderboards, airports, the app.
+**Milestone 3, competitive scoring (done):**
+
+- Monthly seasons (America/Edmonton). Per pilot, per hex, per day: one scoring event worth the aircraft class weight (trainer 1, high-performance 0.5, turboprop 0.25). The class is never lower than the speed the track shows
+- Daily taper: full points for the first 4 airborne hours a day, falling in a straight line to 0 at hour 5 (across all of that day's flights). Later flying still fills the personal map
+- Hex holder = most points this season; a tie stays with whoever reached that total first. Only pilots who opted in appear. Takeovers are recorded per flight
+- Boards per home airport: hexes held, new personal hexes this season, distance (class- and taper-weighted)
+- Flights that fail the ADS-B check earn no points (personal hexes stay). Deleting a flight re-scores its days. Seasons close 3 days after month end
+
+Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), airports and the airports-discovered board, the app.
 
 All sample tracks in `samples/` are **synthetic** (generated around Springbank, CYBW).
 No real ForeFlight or Garmin Pilot file has been tested yet.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gridDisk } from 'h3-js';
+import { getResolution, gridDisk } from 'h3-js';
 import { describe, expect, it } from 'vitest';
 import {
   fileHash,
@@ -154,7 +154,7 @@ describe('validation', () => {
 describe('hexes', () => {
   it('uses the configured H3 resolution', () => {
     const { cells } = run('cybw-circuits.gpx');
-    expect(cells[0]!.cell).toMatch(/^87/); // res-7 indexes start with 87
+    expect(getResolution(cells[0]!.cell)).toBe(gameConfig.hex.resolution);
   });
 
   it('only counts airborne hexes, in the order first entered', () => {
@@ -164,11 +164,11 @@ describe('hexes', () => {
     expect(cells[0]!.firstTime).toBeGreaterThanOrEqual(firstAir);
   });
 
-  it('gives a plausible count for a cross-country (res 7 is about 2.8 km across)', () => {
+  it('gives a plausible count for a cross-country (res 7 is about 2.4 km across)', () => {
     const { cells, track } = run('cybw-cyqf.gpx');
     const perKm = cells.length / track.stats.airborneDistanceKm;
     expect(perKm).toBeGreaterThan(0.3);
-    expect(perKm).toBeLessThan(0.8);
+    expect(perKm).toBeLessThan(0.9);
   });
 
   it('leaves no holes along the line: every new hex touches one already crossed', () => {

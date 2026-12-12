@@ -149,6 +149,45 @@ const fake = simulate({
 });
 write('fabricated-straight-line.gpx', toGpx(fake, 'Fabricated'));
 
+// 8b. The same trip flown fast: a high-performance piston (~190 kt) and a turboprop (~290 kt).
+for (const [file, cruise, alt, seed] of [['fast-piston-cybw-cyqf.gpx', 190, 9500, 66], ['turboprop-cybw-cyqf.gpx', 290, 17500, 77]] as const) {
+  const d = departure(CYBW);
+  const pts = simulate({
+    start: d.start,
+    startTime: '2026-11-23T16:00:00Z',
+    legs: [
+      ...d.legs,
+      { to: off(CYBW, 15, 10), altFt: alt, speedKt: 130 },
+      { to: off(CYQF, -15, -8), altFt: alt, speedKt: cruise },
+      { to: off(CYQF, 2.2, -6), altFt: CYQF.elevFt + 1000, speedKt: 140 },
+      ...landing(CYQF),
+    ],
+    seed,
+  });
+  write(file, toGpx(pts, file.replace('.gpx', '')));
+}
+
+// 8c. A very long day: one ~5.7-hour loop east of Springbank at ~105 kt, back to CYBW.
+// Used to test the daily taper (full points to 4 airborne hours, zero by 5).
+{
+  const d = departure(CYBW);
+  const pts = simulate({
+    start: d.start,
+    startTime: '2026-11-24T15:00:00Z',
+    legs: [
+      ...d.legs,
+      { to: off(CYBW, 10, 15), altFt: 7500, speedKt: 105 },
+      { to: off(CYBW, 10, 290), altFt: 7500, speedKt: 105 },
+      { to: off(CYBW, -270, 290), altFt: 7500, speedKt: 105 },
+      { to: off(CYBW, -270, 10), altFt: 7500, speedKt: 105 },
+      { to: off(CYBW, -8, 2), altFt: 5500, speedKt: 105 },
+      ...landing(CYBW),
+    ],
+    seed: 88,
+  });
+  write('long-day-cybw-loop.gpx', toGpx(pts, 'Long day loop'));
+}
+
 // 9. Files that are not usable tracks.
 write('route-only.gpx', `<?xml version="1.0"?>
 <gpx version="1.1" creator="planner" xmlns="http://www.topografix.com/GPX/1/1">

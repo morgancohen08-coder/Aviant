@@ -12,7 +12,10 @@
 - Stack: TypeScript everywhere. Expo (React Native) app later, Supabase (Postgres + PostGIS, Canada Central region), MapLibre for maps.
 - Backend first: pipeline, server and scoring are built and tested before design work.
 - Scoring is authoritative on the server only. The phone may preview, never score.
-- H3 resolution 7 for both maps (config). Hexes only from airborne segments.
+- H3 resolution 7 for both maps (config), chosen by Morgan. Hexes only from airborne segments. Tracks are stored, so a later grid change can be recomputed.
+- Aircraft classes are point weights on the one grid (trainer 1, high-performance 0.5, turboprop 0.25); class never lower than the track's sustained speed.
+- No daily hex cap. Daily taper instead: full points to 4 airborne hours per pilot per day, linear to 0 at hour 5. Applies to hexes and distance. Personal map unaffected.
+- Boards are open to every opted-in pilot: hexes held, new hexes, distance; airports discovered comes with the airports milestone.
 - All tunable values live in `packages/core/src/config.ts`; scored flights record `gameConfig.version`.
 - Speed and altitude are used only to reject impossible tracks, never to score.
 - A recording must start before take-off and end after landing (file edges are treated as ground for the ground-travel check).

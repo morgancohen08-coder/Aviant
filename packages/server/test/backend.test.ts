@@ -7,7 +7,8 @@ import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
 import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
 
 const cfg = localSupabase();
-const NOW = () => Date.parse('2026-12-12T00:00:00Z');
+// Inside the November 2026 season the samples were flown in.
+const NOW = () => Date.parse('2026-11-25T18:00:00Z');
 
 describe.runIf(cfg)('backend (local Supabase)', () => {
   // Built only when a local Supabase is running; describe bodies run even when skipped.

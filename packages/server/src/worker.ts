@@ -1,6 +1,7 @@
 import type { AdsbProvider } from '@airspace/core';
 import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
+import { daysBetween, rescoreDays } from './competitive.ts';
 import { processFlight, retryAdsb, type ProcessDeps } from './process-flight.ts';
 import { supabaseStorage } from './storage.ts';
 
@@ -38,6 +39,11 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
       return processFlight(deps, job.payload.flight_id!);
     case 'verify_adsb':
       return retryAdsb(deps, job.payload.flight_id!);
+    case 'rescore_days': {
+      const from = Date.parse(job.payload.from!), to = Date.parse(job.payload.to ?? job.payload.from!);
+      await rescoreDays(deps.db, job.payload.owner!, daysBetween(from, to), deps.now?.() ?? Date.now());
+      return 'rescored';
+    }
     case 'delete_file':
       await deps.storage.remove([job.payload.path!]);
       return 'file deleted';
