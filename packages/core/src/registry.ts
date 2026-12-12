@@ -1,5 +1,4 @@
 import { gameConfig } from './config.ts';
-import { parseCsvObjects } from './csv.ts';
 import type { AircraftClass } from './scoring.ts';
 
 const MPH_TO_KT = 0.868976;
@@ -50,22 +49,48 @@ const FAA_ENGINE: Record<string, string> = {
   '6': 'ramjet', '7': '2-cycle', '8': '4-cycle', '9': 'unknown', '10': 'electric', '11': 'rotary',
 };
 
+/**
+ * The FAA files are plain comma-delimited text with no quoting (ardata.pdf),
+ * and MASTER.txt is ~200 MB, so read them line by line and pick out only the
+ * columns we need, instead of building an object per row.
+ */
+function* faaRows(text: string, wanted: string[]): Generator<string[]> {
+  let pos = 0;
+  const next = (): string | null => {
+    if (pos >= text.length) return null;
+    let end = text.indexOf('\n', pos);
+    if (end < 0) end = text.length;
+    const line = text.slice(pos, end).replace(/\r$/, '');
+    pos = end + 1;
+    return line;
+  };
+  const header = next();
+  if (header == null) return;
+  const cols = header.replace(/^\uFEFF/, '').split(',').map((h) => h.trim());
+  const idx = wanted.map((w) => cols.indexOf(w));
+  if (idx.some((i) => i < 0)) throw new Error(`FAA file is missing columns: ${wanted.filter((_, k) => idx[k]! < 0).join(', ')}`);
+  for (let line = next(); line != null; line = next()) {
+    if (!line.trim()) continue;
+    const f = line.split(',');
+    yield idx.map((i) => (f[i] ?? '').trim());
+  }
+}
+
 export interface FaaRef { code: string; make: string; model: string; typeAircraft: string; engineType: string; engines: number | null; cruiseKtas: number | null }
 
 /** ACFTREF.txt: aircraft reference by manufacturer/model/series code. */
 export function parseFaaAcftRef(text: string): Map<string, FaaRef> {
   const out = new Map<string, FaaRef>();
-  for (const r of parseCsvObjects(text)) {
-    const code = r['CODE'];
+  for (const [code, make, model, typeAircraft, typeEng, noEng, speed] of faaRows(text, ['CODE', 'MFR', 'MODEL', 'TYPE-ACFT', 'TYPE-ENG', 'NO-ENG', 'SPEED'])) {
     if (!code) continue;
-    const mph = Number(r['SPEED']);
+    const mph = Number(speed);
     out.set(code, {
       code,
-      make: r['MFR'] ?? '',
-      model: r['MODEL'] ?? '',
-      typeAircraft: r['TYPE-ACFT'] ?? '',
-      engineType: FAA_ENGINE[(r['TYPE-ENG'] ?? '').replace(/^0+(?=\d)/, '')] ?? 'unknown',
-      engines: r['NO-ENG'] ? Number(r['NO-ENG']) : null,
+      make: make!,
+      model: model!,
+      typeAircraft: typeAircraft!,
+      engineType: FAA_ENGINE[typeEng!.replace(/^0+(?=\d)/, '')] ?? 'unknown',
+      engines: noEng ? Number(noEng) : null,
       cruiseKtas: Number.isFinite(mph) && mph > 0 ? Math.round(mph * MPH_TO_KT) : null,
     });
   }
@@ -79,9 +104,8 @@ export function parseFaaAcftRef(text: string): Map<string, FaaRef> {
  */
 export function parseFaaMaster(text: string, refs: Map<string, FaaRef>): RegistryAircraft[] {
   const out: RegistryAircraft[] = [];
-  for (const r of parseCsvObjects(text)) {
-    const n = r['N-NUMBER'];
-    const ref = refs.get(r['MFR MDL CODE'] ?? '');
+  for (const [n, code] of faaRows(text, ['N-NUMBER', 'MFR MDL CODE'])) {
+    const ref = refs.get(code!);
     if (!n || !ref) continue;
     // Fixed-wing only (4 single engine, 5 multi engine).
     if (!['4', '5'].includes(ref.typeAircraft)) continue;
