@@ -22,10 +22,30 @@ const ELIGIBLE = `f.status = 'scored' and f.aircraft_class is not null
 
 interface FlightRow {
   id: string;
-  start_day: string;
+  started_at: Date;
+  ended_at: Date;
+  airborne_sec: number;
   aircraft_class: AircraftClass;
   distance_profile: number[] | null;
-  prior_sec: number;
+}
+
+const H = 3_600_000;
+
+/**
+ * Airborne seconds the pilot flew in the taper window before `f` took off,
+ * from their other eligible flights. A flight partly inside the window counts
+ * in proportion (its airborne time is spread over its duration).
+ */
+export function priorAirborneSec(f: { started_at: Date }, others: FlightRow[], windowMs = S.taperWindowHours * H): number {
+  const to = f.started_at.getTime(), from = to - windowMs;
+  let sec = 0;
+  for (const g of others) {
+    const a = g.started_at.getTime(), b = g.ended_at.getTime();
+    if (a >= to || b <= from) continue;
+    const overlap = Math.min(b, to) - Math.max(a, from);
+    sec += b > a ? g.airborne_sec * (overlap / (b - a)) : 0;
+  }
+  return sec;
 }
 
 interface CellRow {
@@ -35,15 +55,15 @@ interface CellRow {
   airborne_offset_sec: number;
 }
 
-const prevDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Recompute one pilot's daily points and daily distance for the given days
  * from all their eligible flights. Deterministic and idempotent, so it is safe
  * to run after an upload, a deletion or an ADS-B result.
  *
- * A flight's "airborne time earlier that day" is the airborne time of the
- * pilot's eligible flights that started earlier on the same scoring day.
+ * Days are Zulu dates. The taper looks back a rolling window (24 h) from each
+ * take-off: airborne time of the pilot's eligible flights in that window, plus
+ * time already flown in this flight when the hex was crossed.
  * Per hex per day the pilot earns one scoring event worth
  *   class weight × fatigue multiplier (at the moment the hex was crossed)
  * taking the best occurrence that day. Distance is credited to the day the
@@ -53,17 +73,20 @@ export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, da
   for (const day of days) {
     const season = day.slice(0, 7);
     if (seasonClosed(season, nowMs)) continue;
-    // Flights that started that day or the day before (a flight can cross midnight).
-    const flights = (await db.query<FlightRow>(
-      `select f.id, to_char(f.started_at at time zone $2, 'YYYY-MM-DD') as start_day, f.aircraft_class, f.distance_profile,
-              coalesce(sum(f.airborne_sec) over (partition by (f.started_at at time zone $2)::date order by f.started_at, f.id
-                rows between unbounded preceding and 1 preceding), 0)::int as prior_sec
+    const dayStart = Date.parse(`${day}T00:00:00Z`);
+    // Flights that could cross a hex that day (started up to a day earlier),
+    // and the flights in the taper window before those.
+    const all = (await db.query<FlightRow>(
+      `select f.id, f.started_at, f.ended_at, f.airborne_sec, f.aircraft_class, f.distance_profile
        from public.flights f
        where f.owner = $1 and ${ELIGIBLE}
-         and (f.started_at at time zone $2)::date between $3::date and $4::date
-       order by f.started_at`,
-      [owner, S.timeZone, prevDay(day), day],
+         and f.started_at >= to_timestamp($2 / 1000.0) and f.started_at < to_timestamp($3 / 1000.0)
+       order by f.started_at, f.id`,
+      [owner, dayStart - 24 * H - S.taperWindowHours * H, dayStart + 24 * H],
     )).rows;
+    const flights = all
+      .filter((f) => f.started_at.getTime() >= dayStart - 24 * H)
+      .map((f) => ({ ...f, prior_sec: priorAirborneSec(f, all.filter((g) => g.id !== f.id && g.started_at < f.started_at)), start_day: scoringDay(f.started_at.getTime()) }));
     const byId = new Map(flights.map((f) => [f.id, f]));
 
     const cells = flights.length ? (await db.query<CellRow>(
@@ -120,7 +143,8 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
     'select owner, started_at, ended_at from public.flights where id = $1', [flightId]);
   const f = rows[0];
   if (!f?.started_at || !f.ended_at) return 0;
-  const days = daysBetween(f.started_at.getTime(), f.ended_at.getTime());
+  // Later flights within the taper window are affected too.
+  const days = daysBetween(f.started_at.getTime(), f.ended_at.getTime() + S.taperWindowHours * 3_600_000);
   const cells = (await db.query<{ cell: string; first_time: Date }>(
     'select cell::text, first_time from public.flight_cells where flight_id = $1', [flightId])).rows;
   const seasons = [...new Set(days.map((d) => d.slice(0, 7)))];

@@ -37,7 +37,7 @@ export function inferClass(track: ValidatedTrack, claimed: AircraftClass = 'trai
   const cruiseKt = sustainedCruiseKt(track);
   const start = AIRCRAFT_CLASSES.indexOf(claimed);
   let idx = start;
-  while (idx < AIRCRAFT_CLASSES.length - 1 && cruiseKt > gameConfig.aircraftClasses[AIRCRAFT_CLASSES[idx]!].maxCruiseKt) idx++;
+  while (idx < AIRCRAFT_CLASSES.length - 1 && cruiseKt > gameConfig.aircraftClasses[AIRCRAFT_CLASSES[idx]!].maxCruiseKtas + gameConfig.classWindAllowanceKt) idx++;
   return { cls: AIRCRAFT_CLASSES[idx]!, bumped: idx > start, cruiseKt };
 }
 
@@ -64,8 +64,8 @@ export function airborneSecondsBefore(track: ValidatedTrack, t: number): number 
 }
 
 /**
- * Multiplier for something flown after `airborneSecToday` of the pilot's
- * airborne time that day: 1 up to the full-points threshold, then a straight
+ * Multiplier for something flown after `airborneSecToday` seconds of the
+ * pilot's airborne time in the rolling taper window: 1 up to the full-points threshold, then a straight
  * line down to 0 at the zero-points threshold.
  */
 export function fatigueMultiplier(airborneSecToday: number): number {

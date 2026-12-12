@@ -18,10 +18,16 @@ describe('aircraft classes', () => {
     expect(inferClass(run('cybw-cyqf.gpx'))).toMatchObject({ cls: 'trainer', bumped: false });
   });
 
+  it('does not bump a trainer that just had a strong tailwind', () => {
+    const r = inferClass(run('tailwind-trainer-cybw-cyqf.gpx'), 'trainer');
+    expect(r.cruiseKt).toBeGreaterThan(gameConfig.aircraftClasses.trainer.maxCruiseKtas);
+    expect(r).toMatchObject({ cls: 'trainer', bumped: false });
+  });
+
   it('moves a fast piston claimed as a trainer up to high-performance', () => {
     const r = inferClass(run('fast-piston-cybw-cyqf.gpx'), 'trainer');
     expect(r).toMatchObject({ cls: 'high_performance', bumped: true });
-    expect(r.cruiseKt).toBeGreaterThan(gameConfig.aircraftClasses.trainer.maxCruiseKt);
+    expect(r.cruiseKt).toBeGreaterThan(gameConfig.aircraftClasses.trainer.maxCruiseKtas + gameConfig.classWindAllowanceKt);
   });
 
   it('moves a turboprop claimed as a trainer up to turboprop', () => {
@@ -32,20 +38,26 @@ describe('aircraft classes', () => {
     expect(inferClass(run('cybw-circuits.gpx'), 'turboprop')).toMatchObject({ cls: 'turboprop', bumped: false });
   });
 
-  it('accepts turboprop flights rather than rejecting them as airliners', () => {
+  it('accepts turboprop flights, even with a tailwind, rather than rejecting them as airliners', () => {
     expect(run('turboprop-cybw-cyqf.gpx').stats.airborneDistanceKm).toBeGreaterThan(100);
+    const tw = run('tailwind-turboprop-cybw-cyqf.gpx');
+    expect(tw.stats.airborneDistanceKm).toBeGreaterThan(100);
+    expect(inferClass(tw, 'trainer')).toMatchObject({ cls: 'turboprop', bumped: true });
   });
 });
 
 describe('scoring days and seasons', () => {
-  it('counts days in Springbank local time', () => {
-    // 05:30 UTC on 14 Nov is still 13 Nov in Alberta (UTC-7).
-    expect(scoringDay(Date.parse('2026-11-14T05:30:00Z'))).toBe('2026-11-13');
-    expect(scoringDay(Date.parse('2026-11-14T08:30:00Z'))).toBe('2026-11-14');
+  it('counts days and seasons in Zulu time', () => {
+    expect(gameConfig.scoring.timeZone).toBe('UTC');
+    expect(scoringDay(Date.parse('2026-11-14T00:30:00Z'))).toBe('2026-11-14');
+    expect(scoringDay(Date.parse('2026-11-13T23:59:59Z'))).toBe('2026-11-13');
+    expect(seasonKey(Date.parse('2026-11-30T23:30:00Z'))).toBe('2026-11');
+    expect(seasonKey(Date.parse('2026-12-01T00:30:00Z'))).toBe('2026-12');
   });
 
-  it('puts a late-evening flight on the last day of the month in that month', () => {
-    expect(seasonKey(Date.parse('2026-12-01T04:00:00Z'))).toBe('2026-11');
+  it('puts a flight after 00:00Z on the 1st in the new season, whatever the local time', () => {
+    // 21:00 MST on 30 Nov in Calgary is already 1 Dec Zulu.
+    expect(seasonKey(Date.parse('2026-12-01T04:00:00Z'))).toBe('2026-12');
   });
 });
 

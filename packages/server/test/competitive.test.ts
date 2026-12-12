@@ -9,7 +9,7 @@ import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
 import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
 
 const cfg = localSupabase();
-const IN_SEASON = () => Date.parse('2026-11-25T18:00:00Z');
+const IN_SEASON = () => Date.parse('2026-11-28T00:00:00Z');
 const SEASON = '2026-11';
 
 describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
@@ -107,23 +107,31 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect(share).toBeLessThan(expected + 0.05);
   });
 
-  it('applies the taper across separate flights on the same day', async () => {
+  it('applies the taper over a rolling 24 hours, with no reset at midnight Zulu', async () => {
     const a = await pilot('Twoflights');
-    // The long loop first (5.9 h), then a short flight the same day: zero points for the second.
+    // The long loop (15:00Z to about 21:00Z on 24 Nov, 5.9 airborne hours).
     const long = await env.upload(a, 'long-day-cybw-loop.gpx');
     await work();
     expect((await points(long.flightId)).length).toBeGreaterThan(0);
-    // Re-use the circuits file with its time moved to later the same day.
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
     const { SAMPLES } = await import('./helpers.ts');
-    const shifted = readFileSync(join(SAMPLES, 'cybw-circuits.gpx'), 'utf8').replaceAll('2026-11-14T17:', '2026-11-24T23:');
-    const path = `${a.id}/${crypto.randomUUID()}-late.gpx`;
-    await a.client.storage.from('tracks').upload(path, new TextEncoder().encode(shifted));
-    const { data: lateId } = await a.client.rpc('submit_flight', { p_file_path: path });
-    await work();
-    expect((await flight(lateId)).status).toBe('scored');
-    expect(await points(lateId)).toEqual([]);
+    // The circuits file moved to another time (a new file, so not a duplicate).
+    const circuitsAt = async (hourPrefix: string) => {
+      const shifted = readFileSync(join(SAMPLES, 'cybw-circuits.gpx'), 'utf8').replaceAll('2026-11-14T17:', hourPrefix);
+      const path = `${a.id}/${crypto.randomUUID()}-moved.gpx`;
+      await a.client.storage.from('tracks').upload(path, new TextEncoder().encode(shifted));
+      const { data } = await a.client.rpc('submit_flight', { p_file_path: path });
+      await work();
+      expect((await flight(data)).status).toBe('scored');
+      return data as string;
+    };
+    // Just after midnight Zulu: a new UTC day, but still inside the 24 hours, so nothing.
+    expect(await points(await circuitsAt('2026-11-25T01:'))).toEqual([]);
+    // More than 24 hours after the loop landed: full points again.
+    const fresh = await points(await circuitsAt('2026-11-25T22:'));
+    expect(fresh.length).toBeGreaterThan(0);
+    expect(fresh.every((p) => p === 1)).toBe(true);
   });
 
   it('keeps a tied hex with whoever reached that total first, and records a takeover when beaten', async () => {

@@ -149,8 +149,15 @@ const fake = simulate({
 });
 write('fabricated-straight-line.gpx', toGpx(fake, 'Fabricated'));
 
-// 8b. The same trip flown fast: a high-performance piston (~190 kt) and a turboprop (~290 kt).
-for (const [file, cruise, alt, seed] of [['fast-piston-cybw-cyqf.gpx', 190, 9500, 66], ['turboprop-cybw-cyqf.gpx', 290, 17500, 77]] as const) {
+// 8b. The same trip at other ground speeds (knots, wind included):
+//   a trainer with a 60 kt tailwind (185), an SR22T-class piston (225),
+//   a TBM-class turboprop (330), and that turboprop with a 50 kt tailwind (380).
+for (const [file, cruise, alt, seed] of [
+  ['tailwind-trainer-cybw-cyqf.gpx', 185, 7500, 55],
+  ['fast-piston-cybw-cyqf.gpx', 225, 11500, 66],
+  ['turboprop-cybw-cyqf.gpx', 330, 25000, 77],
+  ['tailwind-turboprop-cybw-cyqf.gpx', 380, 28000, 99],
+] as const) {
   const d = departure(CYBW);
   const pts = simulate({
     start: d.start,

@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-12.2',
+  version: '2026-12-13.1',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -25,8 +25,8 @@ export const gameConfig = {
   validation: {
     /** Fixes implying more than this ground speed are treated as GPS errors. */
     maxPlausibleSpeedKt: 700,
-    /** Sustained ground speed above this looks like an airliner (above the fastest class). */
-    airlinerSpeedKt: 380,
+    /** Sustained ground speed above this looks like a jet airliner: above the fastest class plus a strong tailwind. */
+    airlinerSpeedKt: 420,
     /** How long the airliner speed must be held before rejecting (s). */
     airlinerSustainSec: 600,
     /** Reject the file if more than this share of fixes are impossible jumps. */
@@ -71,21 +71,27 @@ export const gameConfig = {
     maxCrewPerFlight: 2,
     /** Equal totals: whoever reached that total first keeps the hex. */
     tieRule: 'first-to-reach' as const,
-    /** Season = calendar month in this time zone; days are counted in it too. */
-    timeZone: 'America/Edmonton',
+    /**
+     * Days and seasons are Zulu (UTC) dates taken from the track's own GPS
+     * timestamps, so no phone or account setting can move them.
+     */
+    timeZone: 'UTC',
     /** Flights uploaded later than this after the month ends count for the personal map only. */
     lateUploadGraceDays: 3,
     /** Points never count from flights whose ADS-B check failed. Require a pass as well? */
     requireAdsbPass: false,
     /**
      * Fatigue taper (principle 1). Full points for hexes (and distance) flown
-     * within a pilot's first `fullPointsAirborneHours` of airborne time in a
-     * day, then a straight-line drop to zero at `zeroPointsAirborneHours`.
+     * while the pilot has under `fullPointsAirborneHours` of airborne time in
+     * the previous `taperWindowHours` (a rolling window, so there is no
+     * midnight reset to game), then a straight-line drop to zero at
+     * `zeroPointsAirborneHours`.
      * Flying past that still fills the personal map; it just earns no
      * competitive points.
      */
     fullPointsAirborneHours: 4,
     zeroPointsAirborneHours: 5,
+    taperWindowHours: 24,
   },
 
   /**
@@ -95,11 +101,22 @@ export const gameConfig = {
    * turboprop doesn't work.
    */
   aircraftClasses: {
-    // maxCruiseKt is ground speed held for 5 minutes, with room for a strong tailwind.
-    trainer: { label: 'Trainer and light piston', weight: 1, maxCruiseKt: 160 },
-    high_performance: { label: 'High-performance piston', weight: 0.5, maxCruiseKt: 240 },
-    turboprop: { label: 'Turboprop', weight: 0.25, maxCruiseKt: 360 },
+    // Boundaries are published maximum cruise true airspeeds (KTAS):
+    //   trainer: C172S 124, Archer ~128, DA40 NG 154          -> up to 160
+    //   high-performance: Bonanza G36 174, SR22 183, SR22T 213,
+    //     Mooney Acclaim Ultra 242                            -> up to 250
+    //   turboprop: PC-12 NGX 290, TBM 960 330                 -> up to 340
+    trainer: { label: 'Trainer and light piston', weight: 1, maxCruiseKtas: 160 },
+    high_performance: { label: 'High-performance piston', weight: 0.5, maxCruiseKtas: 250 },
+    turboprop: { label: 'Turboprop', weight: 0.25, maxCruiseKtas: 340 },
   },
+  /**
+   * A track only shows ground speed, which includes wind. A flight moves up a
+   * class when its sustained ground speed beats the class's top cruise speed
+   * by more than this (a strong tailwind at cruise altitude), so a tailwind
+   * alone never bumps an honest pilot.
+   */
+  classWindAllowanceKt: 40,
   /** Ground speed must be held this long to move a flight up a class (s). */
   classSustainSec: 300,
 } as const;
