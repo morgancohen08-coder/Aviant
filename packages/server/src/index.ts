@@ -3,3 +3,4 @@ export { runOnce, runUntilEmpty, main } from './worker.ts';
 export { supabaseStorage, TRACKS_BUCKET, type Storage } from './storage.ts';
 export { claimJob, completeJob, failJob, MAX_ATTEMPTS, type Job } from './jobs.ts';
 export { rescoreDays, scoreFlightCompetitive, daysBetween, seasonClosed, holdersOf } from './competitive.ts';
+export { importAirports, importRegistry } from './reference-data.ts';

@@ -214,3 +214,35 @@ write('not-a-track.gpx', 'Flight from CYBW to CYQF, 1.2 hours.\n');
 write('empty.gpx', '');
 
 console.log(`Wrote samples to ${OUT}`);
+
+// 10. A tiny synthetic extract in the layout of the FAA Releasable Aircraft
+// Database (ardata.pdf): comma-delimited, space-padded, header row, trailing
+// comma. Registrant names here are placeholders; the importer never reads them.
+{
+  mkdirSync(join(OUT, 'registry', 'faa'), { recursive: true });
+  const pad = (v: string, n: number) => v.padEnd(n, ' ');
+  const line = (cols: [string, number][]) => cols.map(([v, n]) => pad(v, n)).join(',') + ',';
+  const refHeader = ['CODE', 'MFR', 'MODEL', 'TYPE-ACFT', 'TYPE-ENG', 'AC-CAT', 'BUILD-CERT-IND', 'NO-ENG', 'NO-SEATS', 'AC-WEIGHT', 'SPEED', 'TC-DATA-SHEET', 'TC-DATA-HOLDER'];
+  const refWidths = [7, 30, 20, 1, 2, 1, 1, 2, 3, 7, 4, 16, 50];
+  const refs: string[][] = [
+    ['2072738', 'CESSNA', '172S', '4', '1', '1', '0', '1', '4', 'CLASS 1', '0140', '3A12', 'TEXTRON AVIATION INC'],
+    ['1152020', 'CIRRUS DESIGN CORP', 'SR22T', '4', '1', '1', '0', '1', '5', 'CLASS 1', '0000', 'A00009CH', 'CIRRUS DESIGN CORP'],
+    ['7930050', 'PILATUS AIRCRAFT LTD', 'PC-12/47E', '4', '2', '1', '0', '1', '11', 'CLASS 2', '0000', 'A78EU', 'PILATUS AIRCRAFT LTD'],
+    ['1062020', 'BEECH', '58', '5', '1', '1', '0', '2', '6', 'CLASS 1', '0000', '3A16', 'TEXTRON AVIATION INC'],
+    ['2074515', 'CESSNA', '525', '5', '5', '1', '0', '2', '8', 'CLASS 2', '0000', 'A1WI', 'TEXTRON AVIATION INC'],
+    ['7100410', 'ROBINSON HELICOPTER', 'R44 II', '6', '1', '1', '0', '1', '4', 'CLASS 1', '0000', 'H11NM', 'ROBINSON HELICOPTER CO'],
+  ];
+  write('registry/faa/ACFTREF.txt', [refHeader.join(','), ...refs.map((r) => line(r.map((v, i) => [v, refWidths[i]!] as [string, number])))].join('\r\n') + '\r\n');
+  const mHeader = ['N-NUMBER', 'SERIAL NUMBER', 'MFR MDL CODE', 'ENG MFR MDL', 'YEAR MFR', 'TYPE REGISTRANT', 'NAME', 'STREET', 'STREET2', 'CITY', 'STATE', 'ZIP CODE', 'REGION', 'COUNTY', 'COUNTRY', 'LAST ACTION DATE', 'CERT ISSUE DATE', 'CERTIFICATION', 'TYPE AIRCRAFT', 'TYPE ENGINE', 'STATUS CODE', 'MODE S CODE', 'FRACT OWNER', 'AIR WORTH DATE', 'OTHER NAMES(1)', 'OTHER NAMES(2)', 'OTHER NAMES(3)', 'OTHER NAMES(4)', 'OTHER NAMES(5)', 'EXPIRATION DATE', 'UNIQUE ID', 'KIT MFR', ' KIT MODEL', 'MODE S CODE HEX'];
+  const reg = (n: string, code: string, ta: string, te: string) =>
+    [n, 'SN-TEST', code, '41514', '2015', '1', 'PLACEHOLDER OWNER', '1 TEST ST', '', 'TESTVILLE', 'MT', '59000', '1', '001', 'US', '20250101', '20150101', '1N', ta, te, 'V', '50000000', '', '20150101', '', '', '', '', '', '20310101', '00000001', '', '', 'A00000'];
+  const masters = [
+    reg('172TS', '2072738', '4', '1'),
+    reg('22TST', '1152020', '4', '1'),
+    reg('12PCT', '7930050', '4', '2'),
+    reg('58BT', '1062020', '5', '1'),
+    reg('525JT', '2074515', '5', '5'),
+    reg('44RT', '7100410', '6', '1'),
+  ];
+  write('registry/faa/MASTER.txt', [mHeader.join(','), ...masters.map((r) => r.join(','))].join('\r\n') + '\r\n');
+}

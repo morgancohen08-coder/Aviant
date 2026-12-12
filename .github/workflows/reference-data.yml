@@ -1,0 +1,27 @@
+name: Reference data check
+# Parses today's real OurAirports and FAA register files, so a format change
+# (or a wrong assumption about the layout) shows up here. Nothing is stored.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '0 12 * * 1' }]
+  push:
+    paths: ['packages/core/src/registry.ts', 'packages/core/src/airports.ts', 'packages/core/src/csv.ts', 'scripts/import-*.ts', '.github/workflows/reference-data.yml']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: OurAirports
+        run: |
+          curl -fsSL -o /tmp/airports.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv
+          npx tsx -e "import {readFileSync} from 'node:fs'; import {parseOurAirports} from './packages/core/src/index.ts'; const a = parseOurAirports(readFileSync('/tmp/airports.csv','utf8')); console.log(a.length, 'airports'); if (a.length < 10000 || !a.find(x => x.ident === 'CYBW')) process.exit(1);"
+      - name: FAA register
+        run: |
+          curl -fsSL -A "Mozilla/5.0" -o /tmp/faa.zip https://registry.faa.gov/database/ReleasableAircraft.zip
+          mkdir -p /tmp/faa && unzip -q -o /tmp/faa.zip -d /tmp/faa && ls -la /tmp/faa
+          head -2 /tmp/faa/ACFTREF.txt | cut -c1-200
+          head -1 /tmp/faa/MASTER.txt | cut -c1-400
+          npx tsx scripts/import-faa-registry.ts /tmp/faa --check

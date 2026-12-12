@@ -14,7 +14,9 @@
     "db:start": "supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,mailpit,edge-runtime",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
-    "worker": "tsx packages/server/src/worker.ts"
+    "worker": "tsx packages/server/src/worker.ts",
+    "airports": "tsx scripts/import-airports.ts",
+    "registry:faa": "tsx scripts/import-faa-registry.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

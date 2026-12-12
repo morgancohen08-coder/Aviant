@@ -1,0 +1,181 @@
+id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,icao_code,iata_code,gps_code,local_code,home_link,wikipedia_link,keywords
+35390,CA-0005,closed,RCAF Station Lincoln Park,51.0093994140625,-114.13300323486328,,NA,CA,CA-AB,Calgary,no,,,,,,https://en.wikipedia.org/wiki/RCAF_Station_Calgary,RCAF Station Calgary
+35395,CA-0012,closed,RCAF Detachment Granum,49.808998,-113.445,3255,NA,CA,CA-AB,Granum,no,,,,,,https://en.wikipedia.org/wiki/RCAF_Station_Fort_Macleod,"BCATP, RCAF"
+39719,CA-0073,closed,Calgary (Children's Hospital) Heliport,51.037319,-114.112127,3615,NA,CA,CA-AB,Calgary,no,,,,,,,FZ2
+349729,CA-0120,closed,RCAF Detachment Shepard,50.95,-113.9667,3400,NA,CA,CA-AB,Shepard,no,,,,,,https://en.wikipedia.org/wiki/Calgary_air_force_stations,"BCATP, RCAF"
+39806,CA-0160,closed,Highwood Livestock Auction Airport,50.650001525878906,-113.8499984741211,,NA,CA,CA-AB,High River,no,,,,,,,
+39807,CA-0161,closed,King Ranch Airport,50.599998474121094,-114.08300018310547,,NA,CA,CA-AB,High River,no,,,,,,,
+39903,CA-0257,closed,Nanton (Green Farms) Airport,50.383335,-113.666664,3363,NA,CA,CA-AB,Nanton,no,,,,,,,
+39922,CA-0276,closed,Parson Airport,51.083332,-116.633331,,NA,CA,CA-BC,Parson,no,,,,,,,"BW4, BW4"
+39926,CA-0280,closed,RCAF Station Pearce,49.835088,-113.241332,3110,NA,CA,CA-AB,Pearce,no,,,,,,https://en.wikipedia.org/wiki/RCAF_Station_Pearce,"BCATP, RCAF"
+39942,CA-0296,closed,Kencor Airport,50.91669845581055,-114.26699829101562,,NA,CA,CA-AB,Priddis,no,,,,,,,
+39950,CA-0304,small_airport,Ram Falls Airstrip,52.086813,-115.856092,5350,NA,CA,CA-AB,Clearwater,no,,,,,https://www.reddeerflyingclub.org/ram-falls-airstrip-information,,
+39989,CA-0343,closed,Skocdopole Farms Airport,51.75,-113.883331,,NA,CA,CA-AB,,no,,,,,,,"FB6, FB6"
+40013,CA-0367,closed,Strathmore (Duke) Airport,51.014512,-113.629677,,NA,CA,CA-AB,Langdon,no,,,,,,,"CFZ6, FZ6"
+40014,CA-0368,closed,McClain Farm Airport,51.04999923706055,-113.5,,NA,CA,CA-AB,Strathmore,no,,,,,,,
+40045,CA-0399,closed,Mcdonald's Farm Airport,50.25,-113.366669,3226,NA,CA,CA-AB,Vulcan,no,,,,,,,"FC8, FC8"
+349730,CA-0445,closed,RCAF Detachment Standoff,49.55,-113.3333,3290,NA,CA,CA-AB,,no,,,,,,https://en.wikipedia.org/wiki/RCAF_Station_Fort_Macleod,"BCATP, RCAF"
+299272,CA-0497,small_airport,Vulcan / Kirkcaldy Airport,50.331944,-113.357778,3418,NA,CA,CA-AB,Vulcan,no,,,CVL2,CVL2,,https://en.wikipedia.org/wiki/Vulcan/Kirkcaldy_Aerodrome,"RCAF Station Vulcan, BCATP Vulcan"
+299651,CA-0503,small_airport,Linden Airport,51.594322,-113.480229,2930,NA,CA,CA-AB,Linden,no,,,,,,,
+308538,CA-0522,heliport,Calgary (Aerial Recon) Heliport,50.868,-114.138,3820,NA,CA,CA-AB,,no,,,CAR3,,,,
+314228,CA-0547,closed,Invermere Water Aerodrome,50.49,-116.01,2618,NA,CA,CA-BC,Invermere,no,,,,,,,AF7
+320092,CA-0586,heliport,Elephant Enterprises Inc. Heliport,51.1152,-114.2956,3596,NA,CA,CA-AB,Calgary,no,,,,CEE2,,,
+320093,CA-0587,heliport,Foothills Hospital McCaig Tower Helipad,51.065323,-114.135064,3761,NA,CA,CA-AB,Calgary,no,,,,CMT3,,,
+320094,CA-0588,heliport,K. Coffey Residence Helipad,51.1657,-114.314801,4217,NA,CA,CA-AB,Calgary,no,,,,CKC4,,,
+320095,CA-0589,heliport,Calgary/Okotoks (GG Ranch) Heliport,50.7448,-113.991601,3624,NA,CA,CA-AB,Calgary,no,,,,COK2,,,
+320096,CA-0590,heliport,Calgary/South Health Campus Hospital Helipad,50.8828,-113.952,3486,NA,CA,CA-AB,Calgary,no,,,,CSH3,,,
+320116,CA-0591,heliport,Canmore Hospital Helipad,51.0924,-115.349501,4305,NA,CA,CA-AB,Canmore,no,,,,CCH3,,,
+320121,CA-0594,small_airport,Rednek Air Airport,49.821603,-112.5308,2812,NA,CA,CA-AB,Coaldale,no,,,,CRD2,,https://en.wikipedia.org/wiki/Coaldale_(Rednek_Air)_Aerodrome,
+320123,CA-0595,small_airport,Didsbury/Minty Field,51.6535,-114.353,3480,NA,CA,CA-AB,Didsbury,no,,,,CDM2,,https://en.wikipedia.org/wiki/Didsbury/Minty_Field_Aerodrome,
+320585,CA-0633,closed,Calgary Broadcast House Helipad,51.0589,-114.171401,3963,NA,CA,CA-AB,Calgary,no,,,,,,,"CFH2, Patina Rise SW, CFCN Radio and TV"
+320615,CA-0643,closed,Bowden Airport,51.9832,-114.0115,3104,NA,CA,CA-AB,Innisfail,no,,,,,,,
+320883,CA-0667,closed,Pincher Creek/Cooks Aerodrome,49.5163,-113.937,3725,NA,CA,CA-AB,Pincher Creek,no,,,,,,,
+337680,CA-0715,heliport,Lake Louise Heliport,51.43289,-116.18716,,NA,CA,CA-AB,Lake Louise,no,,,,,,,
+344260,CA-0744,closed,Woodhouse Airfield,49.99075,-113.44735,,NA,CA,CA-AB,Claresholm,no,,,,,,,
+345754,CA-0748,heliport,Mount Lady MacDonald Teahouse Helipad,51.1145,-115.3176,7487,NA,CA,CA-AB,Canmore,no,,,,,,,
+345967,CA-0749,heliport,Mount Shark Heliport,50.86053,-115.36601,5932,NA,CA,CA-AB,Kananaskis,no,,,,,,,
+349134,CA-0767,heliport,Purcell Heli Skiing Heliport,51.30236,-116.93991,3084,NA,CA,CA-BC,Golden,no,,,,,,,
+349135,CA-0768,small_airport,Thunder Hill Airport,50.18887,-115.85229,2792,NA,CA,CA-BC,East Kootenay,no,,,,,,,
+349136,CA-0769,small_airport,Canal Flats Airport,50.16308,-115.82857,2667,NA,CA,CA-BC,Canal Flats,no,,,,,,,
+349141,CA-0770,heliport,Elkford Health Centre Heliport,50.020642,-114.917336,4131,NA,CA,CA-BC,Elkford,no,,,,,,,
+355108,CA-0787,balloonport,High River Balloonport,50.59078,-113.87326,3389,NA,CA,CA-AB,High River,no,,,,,,,
+505319,CA-0819,closed,Norbury Lakes Airport,49.53903,-115.47411,2749,NA,CA,CA-BC,Fort Steele,no,,,,,,,
+505320,CA-0820,closed,Hahas Lake Airport,49.72681,-115.78302,2986,NA,CA,CA-BC,Wasa,no,,,,,,,
+505321,CA-0821,closed,Wolf Creek Airport,49.82296,-115.73124,2730,NA,CA,CA-BC,Wasa,no,,,,,,,
+511357,CA-0880,heliport,Elkford Heliport,50.00702,-114.923179,4298,NA,CA,CA-BC,Elkford,no,,,CEH7,CEH7,https://skyvector.com/airport/CEH7/Elkford-Heliport,https://en.wikipedia.org/wiki/List_of_heliports_in_Canada#381,
+554475,CA-0944,small_airport,Springdale Airport,52.83336,-114.26125,3110,NA,CA,CA-AB,Bluffton,no,,,,,,,
+562360,CA-0952,heliport,Waldhof Heliport,51.255,-114.073667,3690,NA,CA,CA-AB,Airdrie,no,,,CAW3,CAW3,,,
+575359,CA-0966,heliport,Bearspaw Fire Station 103 Heliport,51.17008,-114.32101,4236,NA,CA,CA-AB,Calgary,no,,,,,,,
+575744,CA-0977,heliport,CMH Bugaboos Helipad,50.89842,-116.35744,2644,NA,CA,CA-BC,East Kootenay,no,,,,,,,
+575745,CA-0978,heliport,CMH Bobbie Burns Helipad,51.05952,-116.65393,2635,NA,CA,CA-BC,Columbia-Shuswap,no,,,,,,,
+576047,CA-0980,heliport,Antler Valley Farm Heliport,52.087228,-113.849974,3018,NA,CA,CA-AB,Innisfail,no,,,CAV2,CAV2,,,
+850,CA-1024,closed,Acme Airport,51.456402,-113.514999,3035,NA,CA,CA-AB,Acme,no,,,,,,https://en.wikipedia.org/wiki/Acme_Airport,"EG2, CEG2"
+867,CA-1028,closed,Blairmore (Forestry) Heliport,49.608601,-114.450996,4224,NA,CA,CA-AB,Blairmore,no,,,,,,,CEK4
+974,CA-1040,closed,Calgary (Foothills Hospital) Heliport,51.065572,-114.133186,3635,NA,CA,CA-AB,Calgary,no,,,,,,,"FP3, CFP3"
+980,CA-1041,closed,Calgary (Westport) Heliport,51.0367012024,-114.195999146,3983,NA,CA,CA-AB,Calgary,no,,,,,,,"FQ2, CFQ2, CFQ2"
+1032,CA-1045,closed,Golden (Canadian Helicopters) Heliport,51.304475,-116.983535,2575,NA,CA,CA-BC,Golden,no,,,,,,,"GN2, CGN2, CGN2"
+1035,CA-1047,closed,Ponoka (Hospital & Care Centre) Heliport,52.685237,-113.589392,2676,NA,CA,CA-AB,Ponoka,no,,,,,,,CHC4
+45218,CA-1148,closed,Red Deer / South 40 Airstrip,52.261944,-113.951389,3040,NA,CA,CA-AB,,no,,,,,,,"CRD4, CRD4, CRD4"
+299183,CA-1153,closed,Caroline Airfield,52.104317,-114.77535,3540,NA,CA,CA-AB,,no,,,,,,,CCN3
+320260,CA-1158,closed,Canadian Skydive Centre Airport,51.6322,-114.1099,3470,NA,CA,CA-AB,Didsbury,no,,,,,,https://en.wikipedia.org/wiki/Didsbury_(Vertical_Extreme_Skydiving)_Aerodrome,"CDV4, CDV4, CDV4"
+320332,CA-1160,closed,Innisfail Hospital Heliport,52.019302,-113.9536,3141,NA,CA,CA-AB,Innisfail,no,,,,,,,"CSF2, CSF2, CSF2"
+595079,CA-1174,closed,Beaver Mines Airstrip,49.46436,-114.17937,4167,NA,CA,CA-AB,Beaver Mines,no,,,,,,,
+609788,CA-1272,small_airport,Ted Smith Farm,51.383057,-114.199412,,NA,CA,CA-AB,Crossfield,no,,,,,,,
+612,CAA8,small_airport,Invermere Airport,50.521502,-116.005775,2820,NA,CA,CA-BC,Invermere,no,,,CAA8,CAA8,,https://en.wikipedia.org/wiki/Invermere_Airport,AA8
+45053,CAC6,heliport,Calgary (Alberta Children's Hospital) Heliport,51.075826,-114.147708,3670,NA,CA,CA-AB,Calgary,no,,,CAC6,CAC6,,,AC6
+320493,CAD2,heliport,Allan Dale Residence Heliport,52.2699,-113.6974,3248,NA,CA,CA-AB,Red Deer,no,,,CAD2,CAD2,,,
+320494,CAD3,heliport,Allan Dale Trailers & RV Heliport,52.308801,-113.8633,2930,NA,CA,CA-AB,Red Deer,no,,,CAD3,CAD3,,,
+576211,CAG4,small_airport,Agro 1 Airstrip,50.3175,-113.257778,3399,NA,CA,CA-AB,Vulcan,no,,,CAG4,CAG4,,,
+625,CAJ7,small_airport,A J Flying Ranch Airport,50.453887,-113.747191,3450,NA,CA,CA-AB,Cayley,no,,,CAJ7,CAJ7,,https://en.wikipedia.org/wiki/Cayley/A._J._Flying_Ranch_Airport,
+46598,CAM4,small_airport,Alhambra / Ahlstrom Airport,52.346194,-114.667525,3212,NA,CA,CA-AB,Alhambra,no,,,CAM4,CAM4,,https://en.wikipedia.org/wiki/Alhambra/Ahlstrom_Aerodrome,
+314226,CAP9,small_airport,Appleton Field,50.9904,-113.3703,3080,NA,CA,CA-AB,Strathmore,no,,,CAP9,CAP9,,https://en.wikipedia.org/wiki/Strathmore_(Appleton_Field)_Aerodrome,
+44692,CBC6,heliport,Calgary / Blue-Con Heliport,50.996964,-113.893889,3440,NA,CA,CA-AB,Calgary,no,,,CBC6,CBC6,,https://en.wikipedia.org/wiki/List_of_heliports_in_Canada#328,
+320083,CBH7,small_airport,Hillmans Farm Airport,52.228,-114.256202,2995,NA,CA,CA-AB,Benalto,no,,,CBH7,CBH7,,https://en.wikipedia.org/wiki/Benalto/Hillman%27s_Farm_Aerodrome,
+696,CBL4,heliport,Bassano (Health Centre) Heliport,50.79029846191406,-112.46099853515625,2606,NA,CA,CA-AB,Bassano,no,,,CBL4,CBL4,,,BL4
+697,CBL6,small_airport,Radium Hot Springs Airport,50.627155,-116.094981,2650,NA,CA,CA-BC,Radium Hot Springs,no,,,CBL6,CBL6,,https://en.wikipedia.org/wiki/Radium_Hot_Springs_Airport,BL6
+320082,CBM7,heliport,Banff - Mineral Springs Hospital Helipad,51.179658,-115.576093,4593,NA,CA,CA-AB,Banff,no,,,CBM7,CBM7,,,
+704,CBP2,heliport,Banff Park Compound Heliport,51.191085,-115.558311,4570,NA,CA,CA-AB,Banff,no,,,CBP2,CBP2,,,
+705,CBP3,heliport,Fernie (Elk Valley Hospital) Heliport,49.512858,-115.056179,3300,NA,CA,CA-BC,Fernie,no,,,CBP3,CBP3,,,
+320088,CBR9,small_airport,Anchor 9 Ranch Airport,51.4125,-114.580201,4266,NA,CA,CA-AB,Bottrel,no,,,CBR9,CBR9,,https://en.wikipedia.org/wiki/Bottrel/Anchor_9_Ranch_Aerodrome,
+718,CBS9,heliport,Blairmore (Crowsnest Pass Health Centre) Heliport,49.6161,-114.457001,4292,NA,CA,CA-AB,Blairmore,no,,,CBS9,CBS9,,,BS9
+720,CBT5,heliport,Golden (Golden & District General Hospital) Heliport,51.297048,-116.966994,2575,NA,CA,CA-BC,Golden,no,,,CBT5,CBT5,,,
+775,CCR5,heliport,Cline River Heliport,52.178902,-116.478996,4386,NA,CA,CA-AB,Cline River,no,,,CCR5,CCR5,,,
+802,CDA7,heliport,Shunda (Fire Base) Heliport,52.491254,-115.757494,4700,NA,CA,CA-AB,Shunda,no,,,CDA7,CDA7,,,DA7
+527221,CDB3,heliport,Hall Residence Heliport,52.236333,-113.408833,2761,NA,CA,CA-AB,Delburne,no,,,CDB3,CDB3,,https://en.wikipedia.org/wiki/List_of_heliports_in_Canada#65,
+562374,CDD7,heliport,Didsbury District Health Services Heliport,51.661693,-114.122919,3374,NA,CA,CA-AB,Didsbury,no,,,CDD7,CDD7,,,
+810,CDH2,heliport,Drumheller (Health Centre) Heliport,51.469111,-112.728186,2246,NA,CA,CA-AB,Drumheller,no,,,CDH2,CDH2,,,
+813,CDJ5,small_airport,Strathmore (D.J. Murray) Airport,51.133146,-113.55996,3150,NA,CA,CA-AB,Lyalta,no,,,CDJ5,CDJ5,,https://en.wikipedia.org/wiki/Strathmore_(D.J._Murray)_Airport,DJ5
+816,CDO2,small_airport,Ostergard's Airport,51.295015,-112.610207,2900,NA,CA,CA-AB,Dalum,no,,,CDO2,CDO2,,https://en.wikipedia.org/wiki/Drumheller/Ostergard's_Airport,
+598930,CDW3,heliport,Hamlet Heliport,50.826333,-114.023833,3593,NA,CA,CA-AB,De Winton,no,,,CDW3,CDW3,,,
+830,CEA3,small_airport,Olds-Didsbury Airport,51.7118988037,-114.107002258,3360,NA,CA,CA-AB,Olds-Didsbury,no,,,CEA3,CEA3,,https://en.wikipedia.org/wiki/Olds-Didsbury_Airport,EA3
+320663,CEB4,small_airport,Rockyford/Early Bird Air Airport,51.1777,-113.2791,2876,NA,CA,CA-AB,Rockyford,no,,,CEB4,CEB4,,https://en.wikipedia.org/wiki/Rockyford/Early_Bird_Air_Aerodrome,
+842,CED6,small_airport,Highwood Airport,50.80189895629883,-113.88899993896484,3450,NA,CA,CA-AB,De Winton,no,,,CED6,CED6,,https://en.wikipedia.org/wiki/De_Winton/Highwood_Airport,ED6
+848,CEF4,small_airport,Airdrie Aerodrome,51.263901,-113.933998,3648,NA,CA,CA-AB,Airdrie,no,,,CEF4,CEF4,,https://en.wikipedia.org/wiki/Airdrie_Aerodrome,EF4
+851,CEG3,small_airport,Lacombe Airport,52.48830032348633,-113.71199798583984,2783,NA,CA,CA-AB,Lacombe,no,,,CEG3,CEG3,,https://en.wikipedia.org/wiki/Lacombe_Airport,EG3
+852,CEG4,small_airport,Drumheller Municipal Airport,51.49639892578125,-112.7490005493164,2597,NA,CA,CA-AB,Drumheller,no,,,CEG4,CEG4,,https://en.wikipedia.org/wiki/Drumheller_Municipal_Airport,EG4
+300065,CEG6,heliport,Nordegg / Ahlstrom Heliport,52.49366,-116.084103,4411,NA,CA,CA-AB,Nordegg,no,,,CEG6,,,,
+855,CEH2,small_airport,Cu Nim Airport,50.722868,-114.180716,3700,NA,CA,CA-AB,Black Diamond,no,,,CEH2,CEH2,,https://en.wikipedia.org/wiki/Black_Diamond/Cu_Nim_Airport,"EH2, Thompson's Ranch"
+856,CEH3,small_airport,Ponoka Industrial (Labrie Field) Airport,52.651699,-113.606003,2669,NA,CA,CA-AB,Ponoka Industrial,no,,,CEH3,CEH3,,https://en.wikipedia.org/wiki/Ponoka_Industrial_(Labrie_Field)_Airport,EH3
+857,CEH4,small_airport,De Winton South Calgary Airport,50.8218994140625,-113.8239974975586,3355,NA,CA,CA-AB,De Winton,no,,,CEH4,CEH4,,https://en.wikipedia.org/wiki/De_Winton/South_Calgary_Airport,EH4
+862,CEJ3,small_airport,Stettler Airport,52.310001373291016,-112.75399780273438,2686,NA,CA,CA-AB,Stettler,no,,,CEJ3,CEJ3,,https://en.wikipedia.org/wiki/Stettler_Airport,EJ3
+863,CEJ4,small_airport,Claresholm Industrial Airport,50.00469970703125,-113.62999725341797,3325,NA,CA,CA-AB,Claresholm,no,,,CEJ4,CEJ4,,https://en.wikipedia.org/wiki/Claresholm_Industrial_Airport,"EJ4, RCAF Station Claresholm"
+869,CEL2,heliport,Calgary (City / Bow River) Heliport,51.052834,-114.078843,3443,NA,CA,CA-AB,Calgary,no,,,CEL2,CEL2,,,
+870,CEL4,small_airport,Hanna Airport,51.632158,-111.904651,2738,NA,CA,CA-AB,Hanna,no,,,CEL4,CEL4,,https://en.wikipedia.org/wiki/Hanna_Airport,EL4
+46531,CEL9,heliport,Calgary (Eastlake) Heliport,50.955011,-113.972867,3418,NA,CA,CA-AB,Calgary,no,,,CEL9,CEL9,,,
+873,CEM2,heliport,Calgary (Rockyview Hospital) Heliport,50.988279,-114.098302,3590,NA,CA,CA-AB,Calgary,no,,,CEM2,CEM2,,,
+875,CEM4,small_airport,Big Bend Airport,52.078602,-114.027,3017,NA,CA,CA-AB,Innisfail,no,,,CEM4,CEM4,https://www.innisfailflyingclub.ca/,https://en.wikipedia.org/wiki/Innisfail_Aerodrome,EM4
+877,CEN2,small_airport,Bassano Airport,50.804107,-112.464065,2613,NA,CA,CA-AB,Bassano,no,,,CEN2,CEN2,,https://en.wikipedia.org/wiki/Bassano_Airport,EN2
+878,CEN3,small_airport,Three Hills Airport,51.69670104980469,-113.20899963378906,2975,NA,CA,CA-AB,Three Hills,no,,,CEN3,CEN3,,https://en.wikipedia.org/wiki/Three_Hills_Airport,EN3
+879,CEN4,small_airport,High River Airport,50.534162,-113.843396,3431,NA,CA,CA-AB,High River,no,,,CEN4,CEN4,,https://en.wikipedia.org/wiki/High_River_Airport,EN4
+882,CEP2,heliport,Calgary (Bow Crow) Heliport,51.103165,-114.214962,3540,NA,CA,CA-AB,Calgary,no,,,CEP2,CEP2,,,
+903,CEU4,heliport,Rocky Mountain House General Hospital Heliport,52.378866,-114.920955,2561,NA,CA,CA-AB,Rocky Mountain House,no,,,CEU4,CEU4,,,
+913,CEW9,heliport,Canmore Municipal Heliport,51.078965,-115.337711,4296,NA,CA,CA-AB,Canmore,no,,,CEW9,CEW9,https://canmore.alpinehelicopter.com/,https://en.wikipedia.org/wiki/List_of_heliports_in_Canada#46,
+917,CEX9,small_airport,Brant (Dixon Farm) Airport,50.41939926147461,-113.54100036621094,3342,NA,CA,CA-AB,Brant,no,,,CEX9,CEX9,,https://en.wikipedia.org/wiki/Brant_(Dixon_Farm)_Airport,EX9
+918,CEY3,small_airport,Fort Macleod Airport,49.70000076293945,-113.41699981689453,3138,NA,CA,CA-AB,Fort Macleod,no,,,CEY3,CEY3,,https://en.wikipedia.org/wiki/Fort_Macleod_Airport,EY3
+926,CFA8,heliport,Three Hills (Hospital) Heliport,51.708678,-113.25188,3000,NA,CA,CA-AB,Three Hills,no,,,CFA8,CFA8,,,FA8
+928,CFB3,small_airport,Hespero Airport,52.29999923706055,-114.46399688720703,3175,NA,CA,CA-AB,Hespero,no,,,CFB3,CFB3,,https://en.wikipedia.org/wiki/Hespero_Airport,FB3
+934,CFC6,small_airport,Rockyford Airport,51.266700744628906,-113.11699676513672,2860,NA,CA,CA-AB,Rockyford,no,,,CFC6,CFC6,,https://en.wikipedia.org/wiki/Rockyford_Airport,FC6
+935,CFC7,small_airport,Rimbey Airport,52.681561,-114.236518,2963,NA,CA,CA-AB,Rimbey,no,,,CFC7,CFC7,,https://en.wikipedia.org/wiki/Rimby_Airport,FC7
+941,CFE7,heliport,Kananaskis Village Helistop,50.923551,-115.144048,5003,NA,CA,CA-AB,Kananaskis Village,no,,,CFE7,CFE7,,,
+956,CFK2,small_airport,Bashaw Airport,52.557889,-112.964071,2610,NA,CA,CA-AB,Bashaw,no,,,CFK2,CFK2,,https://en.wikipedia.org/wiki/Bashaw_Airport,FK2
+959,CFK6,small_airport,Olds (Netook) Airport,51.849998474121094,-114.06700134277344,3330,NA,CA,CA-AB,Olds,no,,,CFK6,CFK6,,https://en.wikipedia.org/wiki/Olds_(Netook)_Airport,FK6
+961,CFL3,heliport,Black Diamond (Oilfields General Hospital) Heliport,50.67890167236328,-114.23400115966797,3906,NA,CA,CA-AB,Black Diamond,no,,,CFL3,CFL3,,,FL3
+968,CFM8,small_airport,Fort Macleod (Alcock Farm) Airport,49.583302,-113.300001,3340,NA,CA,CA-AB,Fort Macleod,no,,,CFM8,CFM8,,https://en.wikipedia.org/wiki/Fort_Macleod_(Alcock_Farm)_Airport,
+46535,CFM9,heliport,Fort Macleod (Hospital) Heliport,49.725975,-113.392858,3095,NA,CA,CA-AB,Fort Macleod,no,,,CFM9,CFM9,,,
+972,CFN7,small_airport,Sundre Airport,51.774200439453125,-114.677001953125,3656,NA,CA,CA-AB,Sundre,no,,,CFN7,CFN7,,https://en.wikipedia.org/wiki/Sundre_Airport,FN7
+982,CFQ4,small_airport,Cheadle Airport,51.057498931885,-113.62400054932,3300,NA,CA,CA-AB,Cheadle,no,,TIL,CFQ4,CFQ4,,https://en.wikipedia.org/wiki/Cheadle_Airport,"FQ4, Inverlake"
+988,CFR7,small_airport,Red Deer Forestry Airport,51.651402,-115.238998,4646,NA,CA,CA-AB,Clearwater,no,,,CFR7,CFR7,,https://en.wikipedia.org/wiki/Red_Deer_Forestry_Airport,FR7
+993,CFS8,small_airport,Clearwater River Airport,51.988098,-115.227997,4100,NA,CA,CA-AB,Caroline,no,,,CFS8,CFS8,,https://en.wikipedia.org/wiki/Clearwater_River_Airport,FS8
+995,CFT2,small_airport,Wilderman Farm Airport,50.552434748,-113.583183289,3350,NA,CA,CA-AB,Blackie,no,,,CFT2,CFT2,,https://en.wikipedia.org/wiki/Blackie/Wilderman_Farm_Airport,FT2
+1003,CFU9,heliport,Olds (Hospital) Heliport,51.801408,-114.116887,3360,NA,CA,CA-AB,Olds,no,,,CFU9,CFU9,,,
+1004,CFV2,small_airport,Beiseker Airport,51.3932991027832,-113.47200012207031,3036,NA,CA,CA-AB,Beiseker,no,,,CFV2,CFV2,,https://en.wikipedia.org/wiki/Beiseker_Airport,FV2
+1007,CFV7,heliport,Claresholm (General Hospital) Heliport,50.018298,-113.582942,3394,NA,CA,CA-AB,Claresholm,no,,,CFV7,CFV7,,,
+1008,CFV8,heliport,Brooks (Community Health Centre) Heliport,50.568649,-111.888312,2496,NA,CA,CA-AB,Brooks,no,,,CFV8,CFV8,,,
+1014,CFX2,small_airport,Calgary / Okotoks Air Park,50.7352981567,-113.934997559,3601,NA,CA,CA-AB,Calgary,no,,,CFX2,CFX2,,https://en.wikipedia.org/wiki/Calgary/Okotoks_Air_Park,FX2
+1017,CFX6,small_airport,Vulcan Airport,50.40447,-113.285223,3437,NA,CA,CA-AB,Vulcan,no,,,CFX6,CFX6,,https://en.wikipedia.org/wiki/Vulcan_Airport,FX6
+1018,CFX8,small_airport,Chestermere (Kirkby Field) Airport,51.04205,-113.754531,3339,NA,CA,CA-AB,Chestermere,no,,,CFX8,CFX8,,https://en.wikipedia.org/wiki/Chestermere_(Kirkby_Field)_Airport,FX8
+1020,CFY4,small_airport,Winters Aire Park Airport,50.904819014699996,-113.796215057,3370,NA,CA,CA-AB,Indus,no,,,CFY4,CFY4,http://www.ezflyer.com/,https://en.wikipedia.org/wiki/Indus/Winters_Aire_Park_Airport,FY4
+1022,CFY6,small_airport,Turner Valley Bar N Ranch Airport,50.65439987182617,-114.34400177001953,4210,NA,CA,CA-AB,Turner Valley Bar N Ranch,no,,,CFY6,CFY6,,https://en.wikipedia.org/wiki/Turner_Valley_Bar_N_Ranch_Airport,FY6
+1025,CFZ5,small_airport,Sundre / Goodwins Farm Airport,51.739805714700005,-114.662600756,3700,NA,CA,CA-AB,Sundre,no,,,CFZ5,CFZ5,,https://en.wikipedia.org/wiki/Sundre/Goodwins_Farm_Airport,FZ5
+1026,CGB2,small_airport,Bishell's Airport,51.582801818847656,-114.052001953125,3400,NA,CA,CA-AB,Carstairs,no,,,CGB2,CGB2,,https://en.wikipedia.org/wiki/Carstairs/Bishell's_Airport,GB2
+1036,CHD3,heliport,Hanna District Ambulance Heliport,51.651126,-111.92929,2687,NA,CA,CA-AB,Hanna,no,,,CHD3,CHD3,,,
+320175,CHR2,heliport,High River Hospital Helipad,50.5761,-113.8793,3411,NA,CA,CA-AB,High River,no,,,CHR2,CHR2,,,
+1043,CIV2,heliport,Invermere (Hospital) Heliport,50.507211,-116.032813,2900,NA,CA,CA-BC,Invermere,no,,,CIV2,CIV2,,,IV2
+1258,CKY8,small_airport,Arkayla Springs Airport,51.203569,-114.776329,4000,NA,CA,CA-AB,Cochrane,no,,,CKY8,CKY8,,https://en.wikipedia.org/wiki/Cochrane/Arkayla_Springs_Airport,
+299244,CLA5,small_airport,Lethbridge / Anderson Field,49.6569444445,-112.772777778,3020,NA,CA,CA-AB,Lethbridge,no,,,CLA5,,,,
+45051,CLC3,heliport,Calgary (Peter Lougheed Centre) Heliport,51.079527,-113.982634,3562,NA,CA,CA-AB,Calgary,no,,,CLC3,,,,LC3
+610495,CLF2,small_airport,Country Lane Farms Airport,51.041267,-113.554517,3250,NA,CA,CA-AB,Cheadle,no,,,CLF2,CLF2,,,
+1269,CLH2,heliport,Stettler Health Centre Heliport,52.323154,-112.725257,2694,NA,CA,CA-AB,Stettler,no,,,CLH2,CLH2,,https://en.wikipedia.org/wiki/List_of_heliports_in_Canada#Stettler_(Hospital_&_Care_Centre),
+1270,CLH4,heliport,Lethbridge/Chinook Regional Hospital Heliport,49.685891,-112.816785,2993,NA,CA,CA-AB,Lethbridge,no,,,CLH4,CLH4,,,LH4
+301320,CLJ3,small_airport,Lethbridge / J3 Airfield,49.741621,-112.73833,2910,NA,CA,CA-AB,Lethbridge,no,,,CLJ3,,,https://en.wikipedia.org/wiki/Lethbridge_(J3_Airfield)_Aerodrome,
+44689,CMH3,heliport,Lacombe (Mustang Helicopters),52.37888717651367,-113.82250213623047,2889,NA,CA,CA-AB,,no,,,CMH3,CMH3,,,
+45219,CNK7,heliport,Canmore/Nakoda Heliport,51.103332,-115.012222,4260,NA,CA,CA-AB,Kananaskis,no,,,CNK7,CNK7,,,Kananaskis
+1449,CPR8,heliport,Pincher Creek (Hospital) Heliport,49.49250030517578,-113.9469985961914,3754,NA,CA,CA-AB,Pincher Creek,no,,,CPR8,CPR8,,,PR8
+1485,CRD3,heliport,Red Deer Regional Hospital Centre Heliport,52.26190185546875,-113.81600189208984,2877,NA,CA,CA-AB,Red Deer,no,,,CRD3,CRD3,,,RD3
+301228,CRD5,small_airport,Red Deer / Truant Airfield,52.287043,-113.913181,3100,NA,CA,CA-AB,Red Deer,no,,,CRD5,,,https://en.wikipedia.org/wiki/Red_Deer/Truant_Aerodrome,
+320497,CRD6,small_airport,Truant South Airport,52.2782,-113.9151,3122,NA,CA,CA-AB,Red Deer,no,,,CRD6,CRD6,,https://en.wikipedia.org/wiki/Red_Deer/Truant_South_Aerodrome,
+46532,CRF4,small_airport,Calgary / Okotoks (Rowland Field),50.764722,-113.958056,3800,NA,CA,CA-AB,Calgary,no,,,CRF4,CRF4,,https://en.wikipedia.org/wiki/Calgary/Okotoks_(Rowland_Field)_Aerodrome,RF4
+1489,CRH5,heliport,Rimbey (Hospital & Care Centre) Heliport,52.6406155976,-114.247781038,3067,NA,CA,CA-AB,Rimbey,no,,,CRH5,CRH5,,,RH5
+300229,CRS3,small_airport,Calgary / Christiansen Field,50.79948,-114.051261,3820,NA,CA,CA-AB,Calgary,no,,,CRS3,CRS3,,https://en.wikipedia.org/wiki/Calgary/Christiansen_Field_Aerodrome,
+1505,CSD2,heliport,Sundre (Hospital & Health Care Centre) Heliport,51.807165301400005,-114.636540413,3589,NA,CA,CA-AB,Sundre,no,,,CSD2,CSD2,,,SD2
+320349,CSF5,small_airport,Safron Farms Airport,52.199,-114.237301,3005,NA,CA,CA-AB,Markerville,no,,,CSF5,CSF5,,https://en.wikipedia.org/wiki/Markerville/Safron_Farms_Aerodrome,
+320696,CSM2,heliport,Strathmore Hospital Heliport,51.0599,-113.3862,3222,NA,CA,CA-AB,Strathmore,no,,,CSM2,CSM2,,,
+302188,CTS6,heliport,Hespero / Safron Residence Heliport,52.28016,-114.427972,3192,NA,CA,CA-AB,Hespero,no,,,CTS6,,,,
+301231,CTY4,small_airport,Olds / North 40 Ranch Airstrip,51.9001705129,-114.147820473,3410,NA,CA,CA-AB,,no,,,CTY4,,,,
+1623,CVH7,heliport,Vulcan (Hospital) Heliport,50.395718,-113.259233,3451,NA,CA,CA-AB,Vulcan,no,,,CVH7,CVH7,,,Vulcan Medical Clinic
+302189,CWP3,heliport,Leslieville / W. Pidhirney Residence Heliport,52.359274,-114.571347,3130,NA,CA,CA-AB,Leslieville,no,,,CWP3,,,,
+562435,CWR2,small_airport,Wild Rose Airport,50.360833,-113.407167,3475,NA,CA,CA-AB,Vulcan,no,,,CWR2,CWR2,,,
+1667,CYBA,small_airport,Banff Airport,51.208222,-115.540624,4583,NA,CA,CA-AB,Banff,no,CYBA,YBA,CYBA,,,https://en.wikipedia.org/wiki/Banff_Airport,YBA
+1629,CYBP,small_airport,Brooks Regional Airport,50.633598,-111.926003,2490,NA,CA,CA-AB,Brooks,no,,,CYBP,CYBP,,https://en.wikipedia.org/wiki/Brooks_Regional_Aerodrome,YBP
+1682,CYBW,medium_airport,Calgary / Springbank Airport,51.103982,-114.369378,3940,NA,CA,CA-AB,Calgary,no,,,CYBW,,http://www.ybw.ca/,https://en.wikipedia.org/wiki/Calgary/Springbank_Airport,YBW
+1702,CYCZ,small_airport,Fairmont Hot Springs Airport,50.331052,-115.873739,2661,NA,CA,CA-BC,Fairmont Hot Springs,no,CYCZ,YCZ,CYCZ,,,https://en.wikipedia.org/wiki/Fairmont_Hot_Springs_Airport,YCZ
+1741,CYGE,medium_airport,Golden Airport,51.299196,-116.982002,2575,NA,CA,CA-BC,Golden,no,,,CYGE,,,https://en.wikipedia.org/wiki/Golden_Airport,AL4
+1866,CYQF,medium_airport,Red Deer Regional Airport,52.182201,-113.893997,2968,NA,CA,CA-AB,Springbrook,no,CYQF,YQF,CYQF,,,https://en.wikipedia.org/wiki/Red_Deer_Regional_Airport,
+1871,CYQL,medium_airport,Lethbridge County Airport,49.6302986145,-112.800003052,3048,NA,CA,CA-AB,Lethbridge,yes,CYQL,YQL,CYQL,,,https://en.wikipedia.org/wiki/Lethbridge_County_Airport,Kenyon Field
+1890,CYRM,small_airport,Rocky Mountain House Airport,52.4296989441,-114.903999329,3244,NA,CA,CA-AB,Rocky Mountain House,no,CYRM,YRM,CYRM,,,https://en.wikipedia.org/wiki/Rocky_Mountain_House_Airport,YRM
+1914,CYSW,small_airport,Sparwood Elk Valley Airport,49.834273,-114.878653,3800,NA,CA,CA-BC,Sparwood,no,,,CYSW,,,https://en.wikipedia.org/wiki/Sparwood/Elk_Valley_Airport,YSW
+1955,CYXC,medium_airport,Cranbrook/Canadian Rockies International Airport,49.610802,-115.781998,3082,NA,CA,CA-BC,Cranbrook,yes,CYXC,YXC,CYXC,,https://flycanadianrockies.com/,https://en.wikipedia.org/wiki/Cranbrook/Canadian_Rockies_International_Airport,
+1973,CYYC,large_airport,Calgary International Airport,51.118822,-114.009933,3557,NA,CA,CA-AB,Calgary,yes,CYYC,YYC,CYYC,,http://www.calgaryairport.com/,https://en.wikipedia.org/wiki/Calgary_International_Airport,McCall Field
+1981,CYYM,small_airport,Cowley Airport,49.636398315399994,-114.09400177,3876,NA,CA,CA-AB,Cowley,no,CYYM,YYM,CYYM,YYM,,https://en.wikipedia.org/wiki/Cowley_Airport,YYM
+2034,CZPC,medium_airport,Pincher Creek Airport,49.520429,-113.997002,3903,NA,CA,CA-AB,Pincher Creek,no,CZPC,WPC,CZPC,,,https://en.wikipedia.org/wiki/Pincher_Creek_Airport,ZPC
+308082,GIG,small_airport,Black Diamond/Flying R Ranch Airport,50.645,-114.203,4060,NA,CA,CA-AB,,no,,,CBD8,CBD8,,https://en.wikipedia.org/wiki/Black_Diamond/Flying_R_Ranch_Aerodrome,

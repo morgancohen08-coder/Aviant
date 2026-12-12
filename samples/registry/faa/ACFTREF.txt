@@ -1,0 +1,7 @@
+CODE,MFR,MODEL,TYPE-ACFT,TYPE-ENG,AC-CAT,BUILD-CERT-IND,NO-ENG,NO-SEATS,AC-WEIGHT,SPEED,TC-DATA-SHEET,TC-DATA-HOLDER
+2072738,CESSNA                        ,172S                ,4,1 ,1,0,1 ,4  ,CLASS 1,0140,3A12            ,TEXTRON AVIATION INC                              ,
+1152020,CIRRUS DESIGN CORP            ,SR22T               ,4,1 ,1,0,1 ,5  ,CLASS 1,0000,A00009CH        ,CIRRUS DESIGN CORP                                ,
+7930050,PILATUS AIRCRAFT LTD          ,PC-12/47E           ,4,2 ,1,0,1 ,11 ,CLASS 2,0000,A78EU           ,PILATUS AIRCRAFT LTD                              ,
+1062020,BEECH                         ,58                  ,5,1 ,1,0,2 ,6  ,CLASS 1,0000,3A16            ,TEXTRON AVIATION INC                              ,
+2074515,CESSNA                        ,525                 ,5,5 ,1,0,2 ,8  ,CLASS 2,0000,A1WI            ,TEXTRON AVIATION INC                              ,
+7100410,ROBINSON HELICOPTER           ,R44 II              ,6,1 ,1,0,1 ,4  ,CLASS 1,0000,H11NM           ,ROBINSON HELICOPTER CO                            ,

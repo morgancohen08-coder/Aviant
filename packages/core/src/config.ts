@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.2',
+  version: '2026-12-13.3',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -62,7 +62,11 @@ export const gameConfig = {
   },
 
   airports: {
+    /** A full-stop landing or a departure within this distance of an airport is a visit (NM). */
     visitRadiusNm: 2,
+    /** OurAirports types we import. Heliports, balloonports and closed fields are left out. */
+    types: ['large_airport', 'medium_airport', 'small_airport', 'seaplane_base'] as readonly string[],
+    countries: ['CA', 'US'] as readonly string[],
   },
 
   scoring: {
