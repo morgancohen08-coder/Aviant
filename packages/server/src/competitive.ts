@@ -61,7 +61,7 @@ interface CellRow {
  * from all their eligible flights. Deterministic and idempotent, so it is safe
  * to run after an upload, a deletion or an ADS-B result.
  *
- * Days are Zulu dates. The taper looks back a rolling window (24 h) from each
+ * Days are Zulu dates. The taper looks back a rolling window (taperWindowHours, 12 h) from each
  * take-off: airborne time of the pilot's eligible flights in that window, plus
  * time already flown in this flight when the hex was crossed.
  * Per hex per day the pilot earns one scoring event worth

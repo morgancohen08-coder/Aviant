@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.1',
+  version: '2026-12-13.2',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -91,7 +91,7 @@ export const gameConfig = {
      */
     fullPointsAirborneHours: 4,
     zeroPointsAirborneHours: 5,
-    taperWindowHours: 24,
+    taperWindowHours: 12,
   },
 
   /**

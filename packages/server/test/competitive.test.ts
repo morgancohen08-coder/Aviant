@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { gameConfig } from '@airspace/core';
 import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
 import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
 
@@ -107,7 +108,7 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect(share).toBeLessThan(expected + 0.05);
   });
 
-  it('applies the taper over a rolling 24 hours, with no reset at midnight Zulu', async () => {
+  it('applies the taper over a rolling 12 hours, with no reset at midnight Zulu', async () => {
     const a = await pilot('Twoflights');
     // The long loop (15:00Z to about 21:00Z on 24 Nov, 5.9 airborne hours).
     const long = await env.upload(a, 'long-day-cybw-loop.gpx');
@@ -126,10 +127,11 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
       expect((await flight(data)).status).toBe('scored');
       return data as string;
     };
-    // Just after midnight Zulu: a new UTC day, but still inside the 24 hours, so nothing.
+    // Just after midnight Zulu: a new UTC day, but still inside the 12 hours, so nothing.
     expect(await points(await circuitsAt('2026-11-25T01:'))).toEqual([]);
-    // More than 24 hours after the loop landed: full points again.
-    const fresh = await points(await circuitsAt('2026-11-25T22:'));
+    // About 13 hours after the loop landed (next morning in Calgary): full points again.
+    expect(gameConfig.scoring.taperWindowHours).toBe(12);
+    const fresh = await points(await circuitsAt('2026-11-25T10:'));
     expect(fresh.length).toBeGreaterThan(0);
     expect(fresh.every((p) => p === 1)).toBe(true);
   });

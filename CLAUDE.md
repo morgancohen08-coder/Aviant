@@ -15,7 +15,7 @@
 - H3 resolution 7 for both maps (config), chosen by Morgan. Hexes only from airborne segments. Tracks are stored, so a later grid change can be recomputed.
 - Aircraft classes are point weights on the one grid (trainer 1, high-performance 0.5, turboprop 0.25). Boundaries are published max cruise KTAS: trainer up to 160, high-performance up to 250, turboprop up to 340. A flight moves up a class only when 5-minute sustained ground speed beats the class top by more than the 40 kt wind allowance. Speed alone can't catch a slower-class claim within that margin; aircraft type from the registration is the planned fix.
 - Time is Zulu (UTC) everywhere, from the track's GPS timestamps: days, seasons, grace period.
-- No daily hex cap. Taper instead, over a rolling 24 hours (no midnight reset): full points while under 4 airborne hours in the previous 24 h, linear to 0 at 5. Applies to hexes and distance. Personal map unaffected.
+- No daily hex cap. Taper instead, over a rolling 12 hours (no midnight reset; Morgan's choice): full points while under 4 airborne hours in the previous 12 h, linear to 0 at 5. Applies to hexes and distance. Personal map unaffected.
 - Boards are open to every opted-in pilot: hexes held, new hexes, distance; airports discovered comes with the airports milestone.
 - All tunable values live in `packages/core/src/config.ts`; scored flights record `gameConfig.version`.
 - Speed and altitude are used only to reject impossible tracks, never to score.
