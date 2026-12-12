@@ -24,7 +24,14 @@ navigation and not a logbook.
 - Boards per home airport: hexes held, new personal hexes this season, distance (class- and taper-weighted)
 - Flights that fail the ADS-B check earn no points (personal hexes stay). Deleting a flight re-scores its days. Seasons close 3 days after month end
 
-Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), airports and the airports-discovered board, the app.
+**Milestone 4, airports and aircraft types (done):**
+
+- Airports from OurAirports (public domain): all 18,780 airports and seaplane bases in Canada and the US load with `npm run airports`
+- A visit is a full stop, departure or landing within 2 NM of an airport. Touch-and-goes and low passes don't count
+- Each pilot's airport collection (stamps), rebuilt when a flight is deleted, and a new-airports-this-season board
+- US aircraft types from the FAA register (`npm run registry:faa <unzipped dir>`): the register's class is a floor under the pilot's claim. Only make, model, engine and speed are stored, never owner details. Against the real file: 271,903 fixed-wing aircraft; 107,694 have no class (single pistons with no listed speed, and jets), so the claim and track decide for those
+
+Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), the Canadian register, the app.
 
 All sample tracks in `samples/` are **synthetic** (generated around Springbank, CYBW).
 No real ForeFlight or Garmin Pilot file has been tested yet.

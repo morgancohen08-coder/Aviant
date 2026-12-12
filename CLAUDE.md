@@ -16,7 +16,10 @@
 - Aircraft classes are point weights on the one grid (trainer 1, high-performance 0.5, turboprop 0.25). Boundaries are published max cruise KTAS: trainer up to 160, high-performance up to 250, turboprop up to 340. A flight moves up a class only when 5-minute sustained ground speed beats the class top by more than the 40 kt wind allowance. Speed alone can't catch a slower-class claim within that margin; aircraft type from the registration is the planned fix.
 - Time is Zulu (UTC) everywhere, from the track's GPS timestamps: days, seasons, grace period.
 - No daily hex cap. Taper instead, over a rolling 12 hours (no midnight reset; Morgan's choice): full points while under 4 airborne hours in the previous 12 h, linear to 0 at 5. Applies to hexes and distance. Personal map unaffected.
-- Boards are open to every opted-in pilot: hexes held, new hexes, distance; airports discovered comes with the airports milestone.
+- Boards are open to every opted-in pilot: hexes held, new hexes, distance, new airports. New-hexes and airports boards ignore flights whose latest ADS-B check failed.
+- Airports: OurAirports (public domain), Canada and US, types large/medium/small airport and seaplane base (`npm run airports`). A visit is a ground segment (full stop, departure or landing) within 2 NM; touch-and-goes and low passes never count (principle 1).
+- Aircraft type: FAA register (`npm run registry:faa`; no licence terms stated on the FAA page). Store only registration, make, model, engine, engines, speed and class; never owner names or addresses. The register class is a floor under the pilot's claim. Transport Canada's register is not imported: its download and terms couldn't be checked from here.
+- A weekly GitHub workflow parses the real OurAirports and FAA files to catch format changes.
 - All tunable values live in `packages/core/src/config.ts`; scored flights record `gameConfig.version`.
 - Speed and altitude are used only to reject impossible tracks, never to score.
 - A recording must start before take-off and end after landing (file edges are treated as ground for the ground-travel check).
