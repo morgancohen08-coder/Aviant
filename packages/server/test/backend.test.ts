@@ -9,8 +9,10 @@ import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
 const cfg = localSupabase();
 const NOW = () => Date.parse('2026-12-12T00:00:00Z');
 
-describe.skipIf(!cfg)('backend (local Supabase)', () => {
-  const env = makeEnv(cfg!);
+describe.runIf(cfg)('backend (local Supabase)', () => {
+  // Built only when a local Supabase is running; describe bodies run even when skipped.
+  const env = cfg ? makeEnv(cfg) : (null as unknown as ReturnType<typeof makeEnv>);
+  if (!cfg) return;
   const adsb = new FakeAdsb({ 'C-GOOD': 'cybw-cyqf.gpx', 'C-WRNG': 'cybw-circuits.gpx', 'C-DOWN': 'error' });
   const deps: ProcessDeps = { db: env.db, storage: env.storage, adsb, now: NOW };
   const work = () => runUntilEmpty(deps);
