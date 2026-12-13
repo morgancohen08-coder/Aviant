@@ -12,7 +12,7 @@ import Emblem from '../components/Emblem';
 import { Button, Card, Column, ErrorText, H, Loading, P, Screen } from '../components/ui';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
-import { colors, type } from '../theme';
+import { colors, space, type } from '../theme';
 
 const GLYPH_LABEL: Record<string, string> = { ...AIRCRAFT_NAMES, initials: 'Initials' };
 const SHAPE_LABEL: Record<string, string> = { hex: 'Hex', circle: 'Round', shield: 'Shield', diamond: 'Diamond' };
@@ -61,14 +61,14 @@ export default function EmblemEditor() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Column>
-          <View style={{ alignItems: 'center', paddingTop: 28, paddingBottom: 8 }}>
+          <View style={{ alignItems: 'center', paddingTop: 28, paddingBottom: 8, paddingHorizontal: space.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
               <Emblem emblem={e} name={name} size={128} ring={colors.card} testID="emblem-preview" />
               {/* The aircraft you fly across the map: animated, in your colour. */}
               <AircraftAvatar testID="avatar-preview" kind={e.glyph === 'initials' ? 'plane' : (e.glyph as AircraftKind)} color={e.color} size={128} heading={20} />
             </View>
             <Text style={[type.title, { color: colors.text, marginTop: 12 }]}>{name}</Text>
-            <P muted>Your badge on boards and share cards, and your aircraft on the map.</P>
+            <P muted center>Your badge on boards and share cards, and your aircraft on the map.</P>
           </View>
           <Card>
             <H>Shape</H>

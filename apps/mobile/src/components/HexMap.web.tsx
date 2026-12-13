@@ -125,6 +125,33 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   }, [regions]);
   useEffect(() => () => { for (const x of labelEls.current.values()) x.marker.remove(); }, []);
 
+  // Zoomed out, region names would sit on top of each other: show the first of
+  // any that overlap (the selected one wins) and hide the rest until there's room.
+  const orderRef = useRef<string[]>([]);
+  orderRef.current = [...(selectedRegion ? [selectedRegion] : []), ...(regions ?? []).map((r) => r.id).filter((id) => id !== selectedRegion)];
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    let frame = 0;
+    const declutter = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const kept: DOMRect[] = [];
+        for (const id of orderRef.current) {
+          const x = labelEls.current.get(id);
+          const box = x?.el.firstElementChild?.getBoundingClientRect();
+          if (!x || !box || box.width === 0) continue;
+          const hit = kept.some((k) => box.left < k.right + 4 && box.right > k.left - 4 && box.top < k.bottom + 2 && box.bottom > k.top - 2);
+          x.el.style.visibility = hit ? 'hidden' : 'visible';
+          if (!hit) kept.push(box);
+        }
+      });
+    };
+    m.on('zoom', declutter); m.on('moveend', declutter); m.on('resize', declutter);
+    const t = setTimeout(declutter, 50);
+    return () => { m.off('zoom', declutter); m.off('moveend', declutter); m.off('resize', declutter); clearTimeout(t); cancelAnimationFrame(frame); };
+  }, [labelsReady, selectedRegion]);
+
   // The custom head marker follows the route head; hidden when there's none.
   const head = headMarker && overlay?.head ? overlay.head : null;
   useEffect(() => {

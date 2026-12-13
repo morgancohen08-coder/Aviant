@@ -73,8 +73,8 @@ export function H({ children }: { children: ReactNode }) {
   return <Text style={[type.h, { color: colors.text, marginBottom: space.md }]}>{children}</Text>;
 }
 
-export function P({ children, muted }: { children: ReactNode; muted?: boolean }) {
-  return <Text style={[type.body, { color: muted ? colors.muted : colors.text }]}>{children}</Text>;
+export function P({ children, muted, center }: { children: ReactNode; muted?: boolean; center?: boolean }) {
+  return <Text style={[type.body, { color: muted ? colors.muted : colors.text }, center ? { textAlign: 'center' } : null]}>{children}</Text>;
 }
 
 export function Button({ title, onPress, disabled, kind = 'primary', testID, icon }: {
@@ -131,6 +131,8 @@ export function Segmented<T extends string>({ value, options, onChange, floating
   // (scrolling chip rows) just change colour.
   const slide = !scroll;
   const still = useStill();
+  // Narrow phones (iPhone SE, mini) get slightly tighter chips so a main choice stays on one line.
+  const narrow = useWindowDimensions().width < 400;
   const [boxes, setBoxes] = useState<Record<string, { x: number; y: number; width: number; height: number }>>({});
   const box = boxes[value];
   const pos = useRef({ x: new Animated.Value(0), y: new Animated.Value(0), w: new Animated.Value(0), h: new Animated.Value(0) }).current;
@@ -170,7 +172,7 @@ export function Segmented<T extends string>({ value, options, onChange, floating
             style={({ pressed }) => ({
               flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
               flexGrow: floating || scroll ? 0 : 1,
-              paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill,
+              paddingVertical: 10, paddingHorizontal: narrow ? 12 : 16, borderRadius: radius.pill,
               borderWidth: 1.5, borderColor: on ? colors.accent : colors.line,
               backgroundColor: on ? (bubbled ? 'transparent' : soft ? colors.accentSoft : colors.accent) : bubbled && !floating ? 'transparent' : colors.card,
               opacity: pressed && !on ? 0.7 : 1,
@@ -178,7 +180,7 @@ export function Segmented<T extends string>({ value, options, onChange, floating
             })}
           >
             {o.icon ? <Ionicons name={o.icon} size={16} color={on ? (soft ? colors.accent : colors.accentText) : colors.text} /> : null}
-            <Text style={{ fontSize: 15, fontWeight: '700', color: on ? (soft ? colors.accent : colors.accentText) : colors.text }}>{o.label}</Text>
+            <Text style={{ fontSize: narrow ? 14 : 15, fontWeight: '700', color: on ? (soft ? colors.accent : colors.accentText) : colors.text }}>{o.label}</Text>
           </Pressable>
         );
       })}

@@ -5,7 +5,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { shareStory } from '../lib/shareStory';
 import { colors, type } from '../theme';
 import StoryCard, { STORY_STYLES, type Story, type StoryStyle } from './StoryCard';
@@ -16,6 +16,9 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
   story?: Story | null; load?: () => Promise<Story>; label?: string; testID?: string; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // The preview shrinks on short screens so the Share button stays in view (the image is always 1080×1920).
+  const { height: winH } = useWindowDimensions();
+  const cardW = Math.max(180, Math.min(270, Math.round(((winH - 380) * 9) / 16)));
   const [loaded, setLoaded] = useState<Story | null>(null);
   const [busy, setBusy] = useState(false);
   const story = given ?? loaded;
@@ -53,13 +56,13 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
       ) : <Button testID={testID} title={label} kind="plain" icon="share-social" onPress={start} />}
       {compact && error && !open ? <ErrorText>{error}</ErrorText> : null}
       {story ? <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.82)', justifyContent: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.94)', justifyContent: 'center' }}>
           <ScrollView contentContainerStyle={{ alignItems: 'center', paddingVertical: 24 }}>
             {/* A checkerboard behind the card shows where the clear style is see-through. */}
             <View style={{ borderRadius: 18, overflow: 'hidden', backgroundColor: style === 'clear' ? '#7A8194' : 'transparent' }}>
               {style === 'clear' ? <Checker /> : null}
               <View ref={ref} collapsable={false} testID="story-card" style={{ backgroundColor: 'transparent' }}>
-                <StoryCard story={story} width={270} style={style} showRoute={showRoute} />
+                <StoryCard story={story} width={cardW} style={style} showRoute={showRoute} />
               </View>
             </View>
             <View testID="story-styles" style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
