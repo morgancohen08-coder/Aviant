@@ -53,6 +53,7 @@
 - ForeFlight hand-off: iOS document types for GPX and KML plus `+native-intent.tsx` route to `/import`; `expo-sharing` adds a share extension (off in `LOCAL_TEST_BUILD`) and Android share target. Untested on a device.
 - Flightradar24: `packages/server/src/fr24.ts`, on when `FR24_API_TOKEN` is set on the worker. Endpoints from FR24's official SDKs (flight-summary/light by registration, then flight-tracks). Registration format and altitude unit unverified; altitude unused.
 - Deploy: Supabase Canada (Central), worker as the root `Dockerfile` on any always-on container host, `npm run cloud:check` before launch (DEPLOY.md). Store steps and privacy labels in STORE.md.
+- Find pilots (`/pilots`, `/pilot/[seed]`): only pilots with `profiles.discoverable` (off by default, Settings) appear in `search_pilots` or have a `pilot_profile`: name, emblem, title, frame, club and counts; never flights, times, places, home airport or registrations. Follows via `follow_pilot` (by seed), `my_following`; a block removes follows both ways and hides each from the other. Leaderboards add a Following scope (me + people I follow).
 - User-generated names (guideline 1.2): `blocked_terms` filter via triggers on profiles and teams (keep false positives out: whole-word by default, real names like "Dick Rutan" must pass); `report_content`, `block_pilot`/`my_blocks` by `seed` (md5 of id, never the raw id); `profiles.suspended_at` keeps a pilot off boards. Moderation only through `npm run moderate`.
 
 ## Conventions

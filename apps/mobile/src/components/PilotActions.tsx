@@ -2,6 +2,7 @@
  * Report or block a pilot, or report a club, from a board row (App Store guideline 1.2).
  * Reports go to the operator; blocks are private and only hide the pilot from your boards.
  */
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { setBlocked } from '../lib/blocks';
@@ -50,6 +51,7 @@ export default function PilotActions({ target, onClose, onBlocked }: { target: T
             </>
           ) : (
             <>
+              {target.kind === 'pilot' ? <Button testID="view-profile" icon="person-circle-outline" title="View profile" onPress={() => { close(); router.push(`/pilot/${target.seed}`); }} /> : null}
               <Field label="Anything we should know? (optional)" value={note} onChangeText={setNote} maxLength={500} />
               <Button testID="report-name" icon="flag-outline" kind="plain" title={target.kind === 'club' ? 'Report club name' : 'Report name'} onPress={() => report('name')} disabled={busy} />
               {target.kind === 'pilot' ? <Button testID="report-cheating" icon="alert-circle-outline" kind="plain" title="Report suspected cheating" onPress={() => report('cheating')} disabled={busy} /> : null}

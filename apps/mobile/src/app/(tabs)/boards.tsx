@@ -7,7 +7,7 @@
  * never pull ahead.
  */
 import { crownTitle, emblemOrDefault, gameConfig, type TitleStyle } from '@airspace/core';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Emblem from '../../components/Emblem';
@@ -23,7 +23,7 @@ import { colors, radius, space, type } from '../../theme';
 type BoardKind = 'pilots' | 'clubs' | 'regions';
 type Category = 'hex_days' | 'new_hexes' | 'airports' | 'distance' | 'days_flown' | 'crowns';
 type Period = '7d' | 'month' | 'all';
-type Scope = 'home' | 'all';
+type Scope = 'home' | 'all' | 'following';
 
 const CATEGORIES: { value: Category; label: string; clubLabel?: string; unit: string; icon: IconName; note: string; pilotsOnly?: boolean }[] = [
   { value: 'hex_days', label: 'Hex-days held', clubLabel: 'Hexes held', unit: 'hex-days', icon: 'flag', note: 'One hex owned for one day is one hex-day, counted by flight time. Hold hexes longest to win.' },
@@ -112,6 +112,13 @@ export default function Leaderboards() {
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <Column>
           <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg }}>
+            <Pressable testID="find-pilots" accessibilityRole="button" accessibilityLabel="Find pilots" onPress={() => router.push('/pilots')}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 12, paddingHorizontal: space.md, borderRadius: radius.pill,
+                backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, opacity: pressed ? 0.75 : 1 })}>
+              <Icon name="search" size={18} color={colors.muted} />
+              <Text style={{ color: colors.muted, fontSize: 16, flex: 1 }}>Find pilots</Text>
+              <Icon name="people-outline" size={18} color={colors.accent} />
+            </Pressable>
             <Segmented testID="board-kind" value={kind} onChange={setKind} options={[
               { value: 'pilots', label: 'Ranked', icon: 'trophy' },
               { value: 'clubs', label: 'Club', icon: 'shield' },
@@ -127,6 +134,7 @@ export default function Leaderboards() {
                   <Segmented soft value={scope} onChange={setScope} options={[
                     { value: 'home', label: home ? `Near ${home}` : 'My airport', icon: 'location' },
                     { value: 'all', label: 'Everyone', icon: 'globe' },
+                    { value: 'following', label: 'Following', icon: 'people' },
                   ]} />
                 ) : null}
               </View>
@@ -202,7 +210,7 @@ export default function Leaderboards() {
                   kind: 'rank',
                   kicker: `${label} · ${periodLabel}`,
                   headline: `#${mine.rank}`,
-                  subtitle: kind === 'clubs' ? mine.name : scope === 'home' && home ? `Near ${home}` : 'Everyone',
+                  subtitle: kind === 'clubs' ? mine.name : scope === 'home' && home ? `Near ${home}` : scope === 'following' ? 'Me and pilots I follow' : 'Everyone',
                   stats: [{ label: unit, value: fmt(mine.value) }, { label: kind === 'clubs' ? 'clubs on the board' : 'pilots on the board', value: String(visible.length) }],
                   pilot,
                 }} /> : null}

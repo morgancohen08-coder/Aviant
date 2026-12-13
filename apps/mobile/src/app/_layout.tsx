@@ -22,6 +22,8 @@ function Gate() {
         <Stack.Screen name="emblem" options={{ presentation: 'modal' }} />
         <Stack.Screen name="get-flights-in" />
         <Stack.Screen name="airports" />
+        <Stack.Screen name="pilots" />
+        <Stack.Screen name="pilot/[seed]" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />

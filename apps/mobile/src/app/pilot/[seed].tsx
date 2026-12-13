@@ -1,0 +1,97 @@
+/**
+ * Another pilot's public profile: only for pilots who turned on "Let other
+ * pilots find my profile". Name, emblem, title, frame, club and lifetime
+ * counts. Never flights, times, places, home airport or registrations.
+ */
+import { emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import Banner from '../../components/Banner';
+import Emblem from '../../components/Emblem';
+import PilotActions, { type Target } from '../../components/PilotActions';
+import { Button, Card, Chip, Column, ErrorText, Icon, Loading, P, Screen, Section, TopBar, type IconName } from '../../components/ui';
+import { supabase } from '../../lib/supabase';
+import { colors, space, type } from '../../theme';
+
+interface PublicProfile {
+  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; is_me: boolean; following: boolean; club: string | null;
+  counts: { flights: number; hexes: number; airports: number; months_flown: number; regions: number; followers: number };
+}
+
+export default function PilotProfile() {
+  const { seed } = useLocalSearchParams<{ seed: string }>();
+  const [p, setP] = useState<PublicProfile | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
+  const load = useCallback(async () => {
+    const { data, error: e } = await supabase.rpc('pilot_profile', { p_seed: seed });
+    if (e) setError(e.message); else setP(data as PublicProfile);
+  }, [seed]);
+  useEffect(() => { load(); }, [load]);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/boards'));
+  const follow = async (on: boolean) => {
+    setBusy(true); setError('');
+    const { error: e } = await supabase.rpc('follow_pilot', { p_seed: seed, p_follow: on });
+    setBusy(false);
+    if (e) setError(e.message); else await load();
+  };
+  if (!p) return <Screen><TopBar title="Pilot" onBack={back} />{error ? <Card><Icon name="lock-closed" color={colors.muted} /><P muted>{error}</P></Card> : <Loading />}</Screen>;
+  const emblem = emblemOrDefault(p.emblem, p.seed);
+  const title = titleLabel(p.title_id);
+  const c = p.counts;
+  return (
+    <Screen>
+      <TopBar title={p.display_name} onBack={back} />
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
+        <Column>
+          <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
+            <Banner frame={p.frame_id}><Emblem emblem={emblem} name={p.display_name} size={104} ring={colors.card} /></Banner>
+          </View>
+          <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
+            <Text testID="public-name" style={[type.title, { color: colors.text }]}>{p.display_name}</Text>
+            {title ? <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2 }}>{title}</Text> : null}
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
+              <Chip icon="people" label={`${c.followers} ${c.followers === 1 ? 'follower' : 'followers'}`} />
+              {p.club ? <Chip icon="shield" label={p.club} /> : null}
+            </View>
+          </View>
+          {!p.is_me ? (
+            <View style={{ marginHorizontal: space.lg }}>
+              {p.following
+                ? <Button testID="unfollow" kind="plain" icon="checkmark" title="Following" onPress={() => follow(false)} disabled={busy} />
+                : <Button testID="follow" icon="person-add" title="Follow" onPress={() => follow(true)} disabled={busy} />}
+              <ErrorText>{error}</ErrorText>
+            </View>
+          ) : null}
+          <Section title="Totals">
+            <Card testID="public-totals">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                <Total icon="airplane" value={c.flights} label={c.flights === 1 ? 'flight' : 'flights'} />
+                <Total icon="grid" value={c.hexes} label="hexes" />
+                <Total icon="ribbon" value={c.airports} label={c.airports === 1 ? 'airport' : 'airports'} />
+                <Total icon="calendar" value={c.months_flown} label={c.months_flown === 1 ? 'month flown' : 'months flown'} />
+                <Total icon="map" value={c.regions} label={c.regions === 1 ? 'region' : 'regions'} />
+              </View>
+              <P muted>Flights, routes, times and aircraft stay private.</P>
+            </Card>
+          </Section>
+          {!p.is_me ? <View style={{ marginHorizontal: space.lg }}><Button kind="plain" icon="flag-outline" title="Report or block" onPress={() => setTarget({ kind: 'pilot', seed: p.seed, name: p.display_name })} /></View> : null}
+        </Column>
+      </ScrollView>
+      <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={back} />
+    </Screen>
+  );
+}
+
+function Total({ icon, value, label }: { icon: IconName; value: number; label: string }) {
+  return (
+    <View style={{ width: '30%', flexGrow: 1, minWidth: 96, padding: space.md, borderRadius: 16, backgroundColor: colors.raised }}>
+      <Icon name={icon} size={18} color={colors.accent} />
+      <Text style={[type.h, type.number, { color: colors.text, marginTop: space.xs }]}>{value.toLocaleString('en')}</Text>
+      <Text style={[type.small, { color: colors.muted }]}>{label}</Text>
+    </View>
+  );
+}

@@ -331,6 +331,28 @@ try {
   await tab('Flights'); // leave Profile so it reloads next time
   step('safety: offensive name refused; reported and blocked another pilot, then unblocked');
 
+  // Find pilots: private until they opt in; then search, profile, follow, Following board.
+  await tab('Leaders');
+  await page.getByTestId('find-pilots').click();
+  await page.getByTestId('pilot-search').fill('Bee Instr');
+  await page.getByText(/No pilots found/).waitFor({ timeout: 10000 });
+  await db.query('update public.profiles set discoverable = true where id = $1', [bee.id]);
+  await page.getByTestId('pilot-search').fill('Bee Instru');
+  await page.getByRole('button', { name: 'Bee Instructor profile', exact: true }).click();
+  await page.getByTestId('public-name').filter({ hasText: 'Bee Instructor' }).waitFor();
+  await page.getByTestId('follow').click();
+  await page.getByText('1 follower', { exact: true }).waitFor();
+  const pub = await page.getByTestId('public-totals').textContent();
+  if (/C-G|CYBW|CYQF/.test(pub ?? '')) throw new Error(`public profile leaked private details: ${pub}`);
+  await shot('16-public-profile');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('following').getByText('Bee Instructor').waitFor();
+  await shot('17-find-pilots');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Following', exact: true }).click();
+  await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 10000 });
+  step('find pilots: hidden until they opt in; searched, opened the public profile (no private details), followed; Following board');
+
   // Settings: a new colour theme and dark mode apply at once, and the app stays on Settings.
   await tab('Settings');
   await page.getByTestId('theme-violet').click();

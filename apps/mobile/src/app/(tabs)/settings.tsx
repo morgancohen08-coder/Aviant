@@ -30,6 +30,7 @@ export default function Settings() {
   const [name, setName] = useState('');
   const [home, setHome] = useState('');
   const [optIn, setOptIn] = useState(false);
+  const [findable, setFindable] = useState(false);
   const [style, setStyle] = useState<TitleStyle>('neutral');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -39,9 +40,9 @@ export default function Settings() {
 
   // Reloaded each time the tab opens: the opt-in can also be turned on from the map.
   useFocusEffect(useCallback(() => {
-    supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, title_style').single().then(({ data }) => {
+    supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, title_style, discoverable').single().then(({ data }) => {
       if (!data) return;
-      setName(data.display_name); setHome(data.home_airport ?? ''); setOptIn(data.competitive_opt_in); setStyle(data.title_style);
+      setName(data.display_name); setHome(data.home_airport ?? ''); setOptIn(data.competitive_opt_in); setStyle(data.title_style); setFindable(data.discoverable);
     });
     blocks.reload();
     supabase.rpc('is_reviewer').then(({ data }) => setReviewer(data === true));
@@ -51,7 +52,7 @@ export default function Settings() {
     setError(''); setSaved(false);
     const { data: u } = await supabase.auth.getUser();
     const { error: e } = await supabase.from('profiles')
-      .update({ display_name: name.trim(), home_airport: home.trim().toUpperCase() || null, competitive_opt_in: optIn, title_style: style })
+      .update({ display_name: name.trim(), home_airport: home.trim().toUpperCase() || null, competitive_opt_in: optIn, title_style: style, discoverable: findable })
       .eq('id', u.user!.id);
     if (e) setError(e.message); else setSaved(true);
   };
@@ -109,6 +110,11 @@ export default function Settings() {
                 <Switch accessibilityLabel="Show me on the competitive map and boards" value={optIn} onValueChange={setOptIn} />
               </View>
               <P muted>Off by default. Your tracks and registrations are never shown to anyone.</P>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm }}>
+                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Let other pilots find my profile</Text>
+                <Switch accessibilityLabel="Let other pilots find my profile" value={findable} onValueChange={setFindable} />
+              </View>
+              <P muted>Off by default. Others then see your name, emblem, title and totals and can follow you. Never your flights, times, places, home airport or registrations.</P>
               <Text style={{ fontSize: 13, color: colors.muted, marginTop: space.lg }}>How your titles read</Text>
               <Segmented value={style} onChange={setStyle} options={(['king', 'queen', 'neutral'] as const).map((v) => ({ value: v, label: [1, 2, 3].map((p) => crownTitle(p, v)).join(' / ') }))} />
               <ErrorText>{error}</ErrorText>
