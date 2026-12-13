@@ -18,7 +18,7 @@ export async function syncRegions(db: pg.Pool): Promise<void> {
         'insert into public.region_cells (region_id, cell) select $1, unnest($2::bigint[])',
         [r.id, regionCells(r).map(cellToBigint)]);
     }
-    for (const [key, value] of [['weekly_bonus', gameConfig.regions.weeklyBonus], ['min_contenders', gameConfig.regions.minContenders]] as const) {
+    for (const [key, value] of [['weekly_bonus', gameConfig.regions.weeklyBonus], ['min_contenders', gameConfig.regions.minContenders], ['club_max_members', gameConfig.clubs.maxMembers]] as const) {
       await client.query(
         `insert into public.game_settings (key, value) values ($1, $2::jsonb)
          on conflict (key) do update set value = excluded.value`, [key, JSON.stringify(value)]);

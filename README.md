@@ -22,7 +22,7 @@ navigation and not a logbook.
 
 - Monthly seasons and days in Zulu time (UTC), from the track's own timestamps. Per pilot, per hex, per day: one scoring event worth the aircraft class weight (trainer 1, high-performance 0.5, turboprop 0.25). Class boundaries are published max cruise speeds (up to 160 / 250 / 340 KTAS); a flight is bumped up when its sustained ground speed beats its class by more than a 40 kt tailwind allowance
 - Taper over a rolling 12 hours: full points while the pilot has under 4 airborne hours in the previous 12, falling in a straight line to 0 at 5. No midnight reset. Later flying still fills the personal map
-- Hex holder = most points this season; a tie stays with whoever reached that total first. Only pilots who opted in appear. Takeovers are recorded per flight
+- Hex holder (the ranked map, updated by milestone 8): the last pilot to fly the hex, by flight time. Only pilots who opted in appear. Takeovers are recorded per flight
 - Boards per home airport: hexes held, new personal hexes this season, distance (class- and taper-weighted)
 - Flights that fail the ADS-B check earn no points (personal hexes stay). Deleting a flight re-scores its days. Seasons close 3 days after month end
 
@@ -38,7 +38,7 @@ navigation and not a logbook.
 **Milestone 5, regions and crowns (done):**
 
 - Starter regions drawn by hand in config: NW Practice Area, Carstairs, Longview (centres and sizes are first guesses for local pilots to adjust)
-- Weekly (Monday 00:00Z) and monthly standings: most points in a region's hexes; ties go to whoever got there first
+- Weekly (Monday 00:00Z) and monthly standings: most hex-days held in a region's hexes (milestone 8); ties go to whoever got there first
 - Every airport is a region too, crowned by distinct Zulu days with a landing. Circuits and touch-and-goes add nothing
 - Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
 - Weekly crown bonus (3, 2, 1) on its own crowns board, only where at least two pilots competed that week
@@ -52,6 +52,15 @@ navigation and not a logbook.
 - Profile: display name, home airport, opt-in to the competitive map (off by default), title form, sign out, delete account, data attributions
 - Tested: the web build, end to end in a browser against a local Supabase (`npm run app:e2e`). Not yet run on an iPhone or Android device; the native map needs a development build
 - The basemap needs a tile provider; dev uses the MapLibre demo style
+
+**Milestone 8, shared flights and three maps:**
+
+- Shared flights: the uploader gets a 6-character crew code; the other pilot enters it and both get full points. One crew member per flight; refused if it overlaps another of that pilot's flights; either can leave or remove
+- Three maps, toggled on the map tab:
+  - Personal: every hex you've ever flown. Never fades, no points
+  - Ranked: the last pilot to fly a hex owns it, by flight time (a late upload of an earlier flight takes nothing). Resets monthly. The ranked board and area crowns are won by hex-days held: one hex owned for one day is one hex-day
+  - Club: clubs anyone can start (code to join, up to 30 pilots, one club at a time, counts from the next Monday 00:00Z). Each club pilot who flies a hex adds 1 armor (cap 5); a rival pilot takes 1 off; once flown a hex is never empty, so a steal jumps straight to 1 for the new club. Two pilots in one aircraft count once. Resets monthly. Clubs board: hexes held
+- Each month is replayed from scratch when anything changes (upload, delete, crew, opt-in), so the order of uploads never matters
 
 Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), store builds.
 

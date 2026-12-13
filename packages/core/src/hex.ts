@@ -8,6 +8,8 @@ export interface CellCrossing {
   cell: string;
   /** Time the track first entered the cell (ms). */
   firstTime: number;
+  /** Last time the track was in the cell (ms); the ranked map goes by the latest touch. */
+  lastTime: number;
 }
 
 /**
@@ -17,10 +19,12 @@ export interface CellCrossing {
  */
 export function trackToCells(track: ValidatedTrack, resolution: number = gameConfig.hex.resolution): CellCrossing[] {
   const seen = new Map<string, number>();
+  const last = new Map<string, number>();
   const spacing = gameConfig.hex.sampleSpacingKm;
   const add = (lat: number, lon: number, t: number) => {
     const cell = latLngToCell(lat, lon, resolution);
     if (!seen.has(cell)) seen.set(cell, t);
+    last.set(cell, t);
   };
   for (const seg of track.segments) {
     if (!seg.airborne) continue;
@@ -36,7 +40,7 @@ export function trackToCells(track: ValidatedTrack, resolution: number = gameCon
       }
     }
   }
-  return [...seen.entries()].map(([cell, firstTime]) => ({ cell, firstTime }));
+  return [...seen.entries()].map(([cell, firstTime]) => ({ cell, firstTime, lastTime: last.get(cell)! }));
 }
 
 /** GeoJSON polygons for cells, for map display. */

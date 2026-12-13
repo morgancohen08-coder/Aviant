@@ -1,4 +1,4 @@
-import { classWeight, distancePoints, fatigueMultiplier, gameConfig, scoringDay, seasonKey, type AircraftClass } from '@airspace/core';
+import { classWeight, clubReplay, distancePoints, fatigueMultiplier, gameConfig, rankedReplay, scoringDay, seasonKey, type AircraftClass, type Touch } from '@airspace/core';
 import type pg from 'pg';
 
 const S = gameConfig.scoring;
@@ -53,6 +53,8 @@ interface CellRow {
   cell: string;
   first_time: Date;
   airborne_offset_sec: number;
+  last_time: Date | null;
+  last_offset_sec: number | null;
 }
 
 
@@ -90,20 +92,28 @@ export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, da
     const byId = new Map(flights.map((f) => [f.id, f]));
 
     const cells = flights.length ? (await db.query<CellRow>(
-      `select fc.flight_id, fc.cell::text as cell, fc.first_time, fc.airborne_offset_sec
+      `select fc.flight_id, fc.cell::text as cell, fc.first_time, fc.airborne_offset_sec, fc.last_time, fc.last_offset_sec
        from public.flight_cells fc
        where fc.flight_id = any($1::uuid[]) and (fc.first_time at time zone $2)::date = $3::date
        order by fc.first_time`,
       [flights.map((f) => f.id), S.timeZone, day],
     )).rows : [];
 
+    // One entry per hex per day: the best points (still used for crowns and
+    // distance weighting) and the latest moment the pilot was there while still
+    // allowed to claim (the ranked map goes by the last pilot to fly a hex).
     const best = new Map<string, { points: number; flight: string; at: Date }>();
     for (const r of cells) {
       const f = byId.get(r.flight_id)!;
-      const pts = S.pointsPerHexPerDay * classWeight(f.aircraft_class) * fatigueMultiplier(f.prior_sec + r.airborne_offset_sec);
+      const w = S.pointsPerHexPerDay * classWeight(f.aircraft_class);
+      const pts = w * fatigueMultiplier(f.prior_sec + r.airborne_offset_sec);
       if (pts <= 0) continue;
+      const lastOk = r.last_time && r.last_offset_sec != null && (r.last_time.toISOString().slice(0, 10) === day)
+        && fatigueMultiplier(f.prior_sec + r.last_offset_sec) > 0;
+      const touch = lastOk ? r.last_time! : r.first_time;
       const cur = best.get(r.cell);
-      if (!cur || pts > cur.points || (pts === cur.points && r.first_time < cur.at)) best.set(r.cell, { points: pts, flight: r.flight_id, at: r.first_time });
+      if (!cur) best.set(r.cell, { points: pts, flight: r.flight_id, at: touch });
+      else best.set(r.cell, { points: Math.max(cur.points, pts), flight: touch > cur.at ? r.flight_id : cur.flight, at: touch > cur.at ? touch : cur.at });
     }
     await db.query('delete from public.daily_points where owner = $1 and day = $2', [owner, day]);
     if (best.size) {
@@ -159,6 +169,7 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
     // Everyone who flew it: the uploader and any crew member (shared flights).
     const pilots = (await client.query<{ pilot: string }>('select pilot from public.flight_pilots where flight_id = $1', [flightId])).rows.map((r) => r.pilot);
     for (const p of pilots) await rescoreDays(client, p, days, nowMs);
+    for (const s of seasons) if (nowMs === null || !seasonClosed(s, nowMs)) await recomputeSeason(client, s);
     let taken = 0;
     await client.query('delete from public.flight_takeovers where flight_id = $1', [flightId]);
     for (const s of seasons) {
@@ -182,5 +193,39 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
     throw e;
   } finally {
     client.release();
+  }
+}
+
+/**
+ * Replay a month's ranked and club maps from daily_points, in the order the
+ * hexes were flown. Only opted-in pilots count; clubs count a pilot from the
+ * Monday after they joined until they leave.
+ */
+export async function recomputeSeason(db: pg.Pool | pg.PoolClient, season: string): Promise<void> {
+  const rows = (await db.query<{ owner: string; cell: string; at: Date; flight_id: string; team: string | null }>(
+    `select dp.owner, dp.cell::text as cell, dp.earned_at as at, dp.flight_id,
+            (select tm.team_id::text from public.team_members tm
+             where tm.member = dp.owner and tm.effective_from <= dp.earned_at
+               and (tm.left_at is null or dp.earned_at < tm.left_at)
+             order by tm.effective_from desc limit 1) as team
+     from public.daily_points dp
+     join public.profiles p on p.id = dp.owner and p.competitive_opt_in
+     where dp.season = $1`, [season])).rows;
+  const touches: Touch[] = rows.map((r) => ({ pilot: r.owner, cell: r.cell, at: r.at.getTime(), flight: r.flight_id, team: r.team }));
+  const changes = rankedReplay(touches);
+  const clubs = clubReplay(touches);
+  await db.query('delete from public.ranked_changes where season = $1', [season]);
+  await db.query('delete from public.club_cells where season = $1', [season]);
+  if (changes.length) {
+    await db.query(
+      `insert into public.ranked_changes (season, cell, holder, at)
+       select $1, unnest($2::bigint[]), unnest($3::uuid[]), to_timestamp(unnest($4::float8[]) / 1000.0)`,
+      [season, changes.map((c) => c.cell), changes.map((c) => c.holder), changes.map((c) => c.at)]);
+  }
+  if (clubs.length) {
+    await db.query(
+      `insert into public.club_cells (season, cell, team_id, armor, at)
+       select $1, unnest($2::bigint[]), unnest($3::uuid[]), unnest($4::int[]), to_timestamp(unnest($5::float8[]) / 1000.0)`,
+      [season, clubs.map((c) => c.cell), clubs.map((c) => c.team), clubs.map((c) => c.armor), clubs.map((c) => c.at)]);
   }
 }

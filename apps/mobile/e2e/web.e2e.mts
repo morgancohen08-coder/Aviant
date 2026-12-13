@@ -137,6 +137,40 @@ try {
   await shot('5-boards');
   step('on the new-hexes board for the home airport');
 
+  // Ranked is won by hex-days held (by flight time); clubs have their own board.
+  await page.getByRole('button', { name: 'Hex-days held' }).click();
+  await page.getByText('E2E Pilot (you)').waitFor({ timeout: 10000 });
+  await page.getByText(/hex-days$/).first().waitFor();
+  await page.getByRole('button', { name: 'Clubs', exact: true }).click();
+  await page.getByText(/Clubs · all clubs · 2026-11/).waitFor();
+  step('hex-days board lists us; clubs board opens');
+
+  // Three maps: the ranked map shows this month's owners.
+  await tab('My map');
+  await page.getByRole('button', { name: 'Ranked' }).click();
+  for (let i = 0; i < 24 && (await page.getByTestId('map-season').textContent()) !== '2026-11'; i++) {
+    await page.getByRole('button', { name: 'Previous month', exact: true }).click();
+    await page.waitForTimeout(200);
+  }
+  await page.getByText(/You own 72 of \d+ hexes/).waitFor({ timeout: 10000 });
+  await shot('5b-ranked-map');
+  await page.getByRole('button', { name: 'Club', exact: true }).click();
+  await page.getByText(/club hexes|No club hexes/).first().waitFor();
+  await page.getByRole('button', { name: 'Personal' }).click();
+  await page.getByText('72 hexes flown').waitFor();
+  step('map toggle: ranked shows our 72 hexes owned, club and personal switch');
+
+  // Start a club: we get a code, and membership counts from next Monday.
+  await tab('Profile');
+  const clubName = `E2E Club ${Date.now() % 100000}`;
+  await page.getByLabel('Or start a club: name').pressSequentially(clubName);
+  await page.getByTestId('create-club').click();
+  await page.getByTestId('club-name').getByText(clubName).waitFor({ timeout: 10000 });
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test((await page.getByTestId('club-code').textContent()) ?? '')) throw new Error('no club code shown');
+  await page.getByText(/counts from \d{4}-\d{2}-\d{2}/).waitFor();
+  await shot('5c-club');
+  step('started a club: code shown, membership counts from next Monday');
+
   // Shared flight: another pilot uploaded circuits and gives us the crew code.
   const other = makeEnv(cfg);
   const bee = await other.newPilot();

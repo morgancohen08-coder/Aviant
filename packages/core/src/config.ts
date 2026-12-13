@@ -78,6 +78,33 @@ export const gameConfig = {
     climbAboveFieldFt: 500,
   },
 
+  /**
+   * Ranked map (Morgan, Dec 2026): resets monthly; the last pilot to fly over
+   * a hex owns it. Order is by when the hex was flown, never by upload time.
+   */
+  ranked: {
+    /**
+     * Boards and region crowns are won by how long you held hexes (hex-days),
+     * not by what you hold at month end, so there's no rush at the end.
+     * true = a hex can change hands at most once per Zulu day (off: Morgan's
+     * plain last-touch rule).
+     */
+    changeHandsOncePerDay: false as boolean,
+  },
+
+  /**
+   * Club map: each pilot from the holding club who flies a hex (once per day)
+   * adds 1 armor, up to maxArmor; each pilot from a rival club removes 1. When
+   * it would reach 0 the hex goes straight to the rival club at 1 armor. Club
+   * pilots sharing one aircraft count once. Resets monthly.
+   */
+  clubs: {
+    maxArmor: 5,
+    maxMembers: 30,
+    /** Joining counts from the next Monday 00:00Z, so nobody hops to the winning club mid-week. */
+    joinEffectiveNextWeek: true,
+  },
+
   scoring: {
     /** One scoring event per pilot per hex per day, worth the aircraft class weight. */
     pointsPerHexPerDay: 1,

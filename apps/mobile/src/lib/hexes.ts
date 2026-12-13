@@ -43,7 +43,17 @@ export interface MapOverlay {
  * Hex fill colours by `kind` property: new to you, taken from another pilot,
  * or already on your map. Features without a kind use the plain hex colour.
  */
-export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#1F6FEB', 'taken', '#D9480F', 'known', '#8A96A8', '#1F6FEB'] as const;
+export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#1F6FEB', 'taken', '#D9480F', 'known', '#8A96A8', 'mine', '#1F6FEB', 'rival', '#D9480F', '#1F6FEB'] as const;
+/** Fill opacity: a feature's own `opacity` (club armor shows as depth), else 0.35. */
+export const HEX_OPACITY = ['coalesce', ['get', 'opacity'], 0.35] as const;
+
+/** Hexes coloured yours / someone else's, with an optional opacity each. */
+export function ownedGeoJSON(rows: { cell: string; mine: boolean; opacity?: number }[]): HexFeatures {
+  return {
+    type: 'FeatureCollection',
+    features: rows.map((r) => cellsToGeoJSON([textToH3(r.cell)], { kind: r.mine ? 'mine' : 'rival', ...(r.opacity !== undefined ? { opacity: r.opacity } : {}) }).features[0]!),
+  };
+}
 
 export function overlayGeoJSON(o: MapOverlay) {
   const features: GeoJSON.Feature[] = [];

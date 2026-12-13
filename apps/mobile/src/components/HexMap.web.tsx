@@ -7,7 +7,7 @@ setWorkerUrl('/maplibre-gl-worker.mjs');
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { colors } from '../brand';
-import { bounds, HEX_FILL, HOME_VIEW, MAP_STYLE, overlayGeoJSON, type HexFeatures, type MapOverlay } from '../lib/hexes';
+import { bounds, HEX_FILL, HEX_OPACITY, HOME_VIEW, MAP_STYLE, overlayGeoJSON, type HexFeatures, type MapOverlay } from '../lib/hexes';
 
 /** Web map: MapLibre GL JS. Hexes, plus the reveal's route, head and airports when given. */
 export default function HexMap({ hexes, overlay }: { hexes: HexFeatures; overlay?: MapOverlay }) {
@@ -33,7 +33,7 @@ export default function HexMap({ hexes, overlay }: { hexes: HexFeatures; overlay
         (m.getSource('overlay') as GeoJSONSource).setData(over);
       } else {
         m.addSource('hexes', { type: 'geojson', data: hexes as GeoJSON.FeatureCollection });
-        m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': HEX_FILL as unknown as ExpressionSpecification, 'fill-opacity': 0.35 } });
+        m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': HEX_FILL as unknown as ExpressionSpecification, 'fill-opacity': HEX_OPACITY as unknown as ExpressionSpecification } });
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', paint: { 'line-color': HEX_FILL as unknown as ExpressionSpecification, 'line-width': 1 } });
         m.addSource('overlay', { type: 'geojson', data: over });
         m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': colors.text, 'line-width': 2.5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });

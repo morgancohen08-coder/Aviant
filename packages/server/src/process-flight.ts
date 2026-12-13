@@ -137,10 +137,12 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
 
     if (cells.length) {
       await client.query(
-        `insert into public.flight_cells (flight_id, cell, first_time, airborne_offset_sec)
-         select $1, unnest($2::bigint[]), to_timestamp(unnest($3::float8[]) / 1000.0), unnest($4::int[])`,
+        `insert into public.flight_cells (flight_id, cell, first_time, airborne_offset_sec, last_time, last_offset_sec)
+         select $1, unnest($2::bigint[]), to_timestamp(unnest($3::float8[]) / 1000.0), unnest($4::int[]),
+                to_timestamp(unnest($5::float8[]) / 1000.0), unnest($6::int[])`,
         [flightId, cells.map((c) => cellToBigint(c.cell)), cells.map((c) => c.firstTime),
-          cells.map((c) => Math.round(airborneSecondsBefore(track, c.firstTime)))],
+          cells.map((c) => Math.round(airborneSecondsBefore(track, c.firstTime))),
+          cells.map((c) => c.lastTime), cells.map((c) => Math.round(airborneSecondsBefore(track, c.lastTime)))],
       );
     }
     await client.query(

@@ -2,10 +2,18 @@ import { gameConfig } from '@airspace/core';
 import type { AdsbProvider } from '@airspace/core';
 import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
-import { daysBetween, rescoreDays } from './competitive.ts';
+import { daysBetween, recomputeSeason, rescoreDays, seasonClosed } from './competitive.ts';
 import { processFlight, retryAdsb, seasonClock, type ProcessDeps } from './process-flight.ts';
 import { supabaseStorage } from './storage.ts';
 import { syncRegions } from './regions.ts';
+
+/** Replay the ranked and club maps for the months a day range touches (open months only). */
+async function recomputeDays(deps: ProcessDeps, days: string[]) {
+  const clock = seasonClock(deps);
+  for (const season of new Set(days.map((d) => d.slice(0, 7)))) {
+    if (clock === null || !seasonClosed(season, clock)) await recomputeSeason(deps.db, season);
+  }
+}
 
 /** Run one job if there is one. Returns what happened, for tests and logs. */
 export async function runOnce(deps: ProcessDeps): Promise<{ job: Job; outcome: string } | null> {
@@ -44,7 +52,9 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
     case 'rescore_days': {
       const from = Date.parse(job.payload.from!), to = Date.parse(job.payload.to ?? job.payload.from!);
       // Flights in the following taper window may have been affected too.
-      await rescoreDays(deps.db, job.payload.owner!, daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000), seasonClock(deps));
+      const days = daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000);
+      await rescoreDays(deps.db, job.payload.owner!, days, seasonClock(deps));
+      await recomputeDays(deps, days);
       return 'rescored';
     }
     case 'crew_changed': {
@@ -55,10 +65,15 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
       else await deps.db.query('select public.rebuild_personal_cells($1), public.rebuild_personal_airports($1)', [owner]);
       if (job.payload.from) {
         const from = Date.parse(job.payload.from), to = Date.parse(job.payload.to ?? job.payload.from);
-        await rescoreDays(deps.db, owner, daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000), seasonClock(deps));
+        const days = daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000);
+        await rescoreDays(deps.db, owner, days, seasonClock(deps));
+        await recomputeDays(deps, days);
       }
       return 'crew updated';
     }
+    case 'recompute_season':
+      await recomputeDays(deps, [`${job.payload.season}-01`]);
+      return 'recomputed';
     case 'delete_file':
       await deps.storage.remove([job.payload.path!]);
       return 'file deleted';
@@ -67,6 +82,9 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
       await deps.storage.remove(await deps.storage.list(userId));
       // Cascades to profile, aircraft, flights, cells, checks.
       await deps.storage.deleteUser(userId);
+      // Their holdings are gone: replay this month and last.
+      const now = deps.now?.() ?? Date.now();
+      await recomputeDays(deps, [new Date(now).toISOString().slice(0, 10), new Date(now - 31 * 86_400_000).toISOString().slice(0, 10)]);
       return 'account deleted';
     }
   }

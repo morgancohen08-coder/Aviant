@@ -7,13 +7,14 @@ import { Button, Card, ErrorText, H, P, Screen, Segmented } from '../../componen
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason, today } from '../../lib/time';
 
-type Board = 'held' | 'new' | 'distance' | 'airports' | 'crowns' | 'regions';
+type Board = 'held' | 'new' | 'distance' | 'airports' | 'crowns' | 'clubs' | 'regions';
 const BOARDS: { value: Board; label: string; rpc?: string; col?: string; unit?: string }[] = [
-  { value: 'held', label: 'Hexes held', rpc: 'leaderboard_held', col: 'hexes', unit: 'hexes' },
+  { value: 'held', label: 'Hex-days held', rpc: 'leaderboard_held', col: 'hex_days', unit: 'hex-days' },
   { value: 'new', label: 'New hexes', rpc: 'leaderboard_new', col: 'new_hexes', unit: 'new' },
   { value: 'distance', label: 'Distance', rpc: 'leaderboard_distance', col: 'distance_points', unit: 'pts' },
   { value: 'airports', label: 'New airports', rpc: 'leaderboard_airports', col: 'new_airports', unit: 'airports' },
   { value: 'crowns', label: 'Crowns', rpc: 'leaderboard_crowns', col: 'bonus', unit: 'pts' },
+  { value: 'clubs', label: 'Clubs', rpc: 'leaderboard_clubs', col: 'hexes', unit: 'hexes' },
   { value: 'regions', label: 'Regions' },
 ];
 
@@ -43,8 +44,15 @@ export default function Boards() {
       setRegions(out);
       return;
     }
-    if (!prof?.home_airport) { setRows([]); return; }
     const def = BOARDS.find((x) => x.value === b)!;
+    if (b === 'clubs') {
+      // Clubs compete everywhere, not per home airport.
+      const { data, error: e } = await supabase.rpc('leaderboard_clubs', { p_season: season });
+      if (e) setError(e.message);
+      else setRows((data as (Row & { team_name: string; is_mine: boolean })[]).map((r) => ({ ...r, display_name: `${r.team_name} (${r.members} pilots, armor ${r.armor})`, is_me: r.is_mine })));
+      return;
+    }
+    if (!prof?.home_airport) { setRows([]); return; }
     const { data, error: e } = await supabase.rpc(def.rpc!, { p_airport: prof.home_airport, p_season: season });
     if (e) setError(e.message); else setRows(data as Row[]);
   }, [season]);
@@ -84,13 +92,15 @@ export default function Boards() {
           ))
         ) : (
           <Card>
-            <H>{def.label} · {home ?? 'no home airport'} · {season}</H>
+            <H>{def.label} · {board === 'clubs' ? 'all clubs' : home ?? 'no home airport'} · {season}</H>
             {seasonNote ? <Text testID="season-note" style={{ color: colors.muted, marginBottom: 6 }}>{seasonNote}</Text> : null}
-            {!home ? <P muted>Set your home airport in Profile to see your airport's boards.</P> : null}
-            {home && rows.length === 0 ? <P muted>Nobody on this board yet this month.</P> : null}
+            {board === 'held' ? <P muted>One hex owned for one day is one hex-day, counted by flight time. Hold hexes longest to win.</P> : null}
+            {board === 'clubs' ? <P muted>Hexes your club holds on the club map this month. Each pilot adds a layer of armor (up to {gameConfig.clubs.maxArmor}).</P> : null}
+            {!home && board !== 'clubs' ? <P muted>Set your home airport in Profile to see your airport's boards.</P> : null}
+            {(home || board === 'clubs') && rows.length === 0 ? <P muted>Nobody on this board yet this month.</P> : null}
             {rows.map((r) => (
               <View key={`${r.rank}-${r.display_name}`} testID="board-row" style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.line }}>
-                <Text style={{ color: colors.text, fontWeight: r.is_me ? '700' : '400' }}>{r.rank}. {r.display_name}{r.is_me ? ' (you)' : ''}</Text>
+                <Text style={{ color: colors.text, fontWeight: r.is_me ? '700' : '400' }}>{r.rank}. {r.display_name}{r.is_me ? (board === 'clubs' ? ' (your club)' : ' (you)') : ''}</Text>
                 <Text style={{ color: colors.muted }}>{String(r[def.col!])} {def.unit}</Text>
               </View>
             ))}

@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { gameConfig } from '@airspace/core';
 import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
-import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
+import { FakeAdsb, isolatedSeason, localSupabase, makeEnv, uploadText } from './helpers.ts';
 
 const cfg = localSupabase();
 const IN_SEASON = () => Date.parse('2026-11-28T00:00:00Z');
@@ -47,17 +47,24 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
   afterAll(async () => { await env.db.end(); });
 
   it('gives one point per hex per day to a trainer flight and makes the pilot the holder', async () => {
+    const m = isolatedSeason();
     const a = await pilot('Alpha');
-    const { flightId } = await env.upload(a, 'cybw-circuits.gpx');
-    await work();
+    const flightId = await uploadText(a, m.move('cybw-circuits.gpx'));
+    await work({ ...deps, now: m.now, allSeasonsOpen: true });
     const f = await flight(flightId);
     expect(f.aircraft_class).toBe('trainer');
     const pts = await points(flightId);
     expect(pts).toHaveLength(f.hex_count);
     expect(pts.every((p) => p === 1)).toBe(true);
-    expect(await held(a.id)).toBe(f.hex_count);
-    const { data: board } = await a.client.rpc('leaderboard_held', { p_airport: APT, p_season: SEASON });
-    expect(board).toEqual([{ rank: 1, display_name: 'Alpha', hexes: f.hex_count, is_me: true }]);
+    const heldIn = async (owner: string) => (await env.db.query<{ n: number }>('select count(*)::int as n from public.season_holders where season = $1 and holder = $2', [m.season, owner])).rows[0]!.n;
+    expect(await heldIn(a.id)).toBe(f.hex_count);
+    // The board ranks by hex-days held: from the 14th, about 17.3 days to the end of a 31-day month (16.3 for 30).
+    const { data: board } = await a.client.rpc('leaderboard_held', { p_airport: APT, p_season: m.season });
+    expect(board).toHaveLength(1);
+    expect(board[0]).toMatchObject({ rank: 1, display_name: 'Alpha', hexes_now: f.hex_count, is_me: true });
+    const perHex = Number(board[0].hex_days) / f.hex_count;
+    expect(perHex).toBeGreaterThan(13);
+    expect(perHex).toBeLessThan(18);
   });
 
   it('counts a hex once per day even if crossed many times', async () => {
@@ -136,56 +143,64 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect(fresh.every((p) => p === 1)).toBe(true);
   });
 
-  it('keeps a tied hex with whoever reached that total first, and records a takeover when beaten', async () => {
+  it('gives a hex to the last pilot to fly it, by flight time, and records the takeover', async () => {
+    const m = isolatedSeason();
+    const d = { ...deps, now: m.now, allSeasonsOpen: true };
     const a = await pilot('First');
     const b = await pilot('Second');
-    const aFlight = await env.upload(a, 'cybw-circuits.gpx'); // 14 Nov
-    await work();
-    const bXc = await env.upload(b, 'cybw-cyqf.gpx'); // 21 Nov, shares hexes around CYBW
-    await work();
-    const shared = (await env.db.query<{ cell: string }>(
-      `select a.cell::text from public.flight_cells a join public.flight_cells b on a.cell = b.cell
-       where a.flight_id = $1 and b.flight_id = $2`, [aFlight.flightId, bXc.flightId])).rows.map((r) => r.cell);
-    expect(shared.length).toBeGreaterThan(0);
     const holderOf = async (cell: string) =>
-      (await env.db.query<{ holder: string }>('select holder from public.season_holders where season = $1 and cell = $2', [SEASON, cell])).rows[0]?.holder;
-    // 1 point each: First reached it earlier and keeps it.
+      (await env.db.query<{ holder: string }>('select holder from public.season_holders where season = $1 and cell = $2', [m.season, cell])).rows[0]?.holder;
+    const aFlight = await uploadText(a, m.move('cybw-circuits.gpx', 14));
+    await work(d);
+    const cellsOf = async (id: string) => (await env.db.query<{ cell: string }>('select cell::text from public.flight_cells where flight_id = $1', [id])).rows.map((r) => r.cell);
+    const shared = await cellsOf(aFlight);
     for (const c of shared) expect(await holderOf(c)).toBe(a.id);
-    expect((await env.db.query('select * from public.flight_takeovers where flight_id = $1', [bXc.flightId])).rows).toEqual([]);
 
-    // Second flies circuits too: 2 points beats 1, and the flight records the takeovers.
-    const bCirc = await env.upload(b, 'cybw-circuits.gpx');
-    await work();
+    // Second flies the same circuits the next day: every hex changes hands, and the flight records it.
+    const bFlight = await uploadText(b, m.move('cybw-circuits.gpx', 15));
+    await work(d);
     for (const c of shared) expect(await holderOf(c)).toBe(b.id);
-    const { data: taken } = await b.client.rpc('my_flight_takeovers', { p_flight: bCirc.flightId });
-    expect(taken.length).toBeGreaterThanOrEqual(shared.length);
+    const { data: taken } = await b.client.rpc('my_flight_takeovers', { p_flight: bFlight });
+    expect(taken.length).toBe(shared.length);
     expect(taken.every((t: { previous_holder_name: string }) => t.previous_holder_name === 'First')).toBe(true);
-    // First can't read Second's takeovers.
-    const { data: peek } = await a.client.rpc('my_flight_takeovers', { p_flight: bCirc.flightId });
+    const { data: peek } = await a.client.rpc('my_flight_takeovers', { p_flight: bFlight });
     expect(peek).toEqual([]);
 
-    // Deleting Second's circuits flight re-scores the day and hands the hexes back.
-    await b.client.from('flights').delete().eq('id', bCirc.flightId);
-    await work();
-    for (const c of shared) expect(await holderOf(c)).toBe(a.id);
+    // A flight uploaded late but flown earlier (the 13th) doesn't take anything back: order is by flight time.
+    await uploadText(a, m.move('cybw-circuits.gpx', 13));
+    await work(d);
+    for (const c of shared) expect(await holderOf(c)).toBe(b.id);
 
-    const { data: board } = await a.client.rpc('leaderboard_held', { p_airport: APT, p_season: SEASON });
+    // First flies again on the 20th and takes them back; deleting that flight hands them to Second again.
+    const again = await uploadText(a, m.move('cybw-circuits.gpx', 20));
+    await work(d);
+    for (const c of shared) expect(await holderOf(c)).toBe(a.id);
+    await a.client.from('flights').delete().eq('id', again);
+    await work(d);
+    for (const c of shared) expect(await holderOf(c)).toBe(b.id);
+
+    // Hex-days: First held from the 13th to the 15th, Second from the 15th on, so Second leads.
+    const { data: board } = await a.client.rpc('leaderboard_held', { p_airport: APT, p_season: m.season });
     expect(board.map((r: { display_name: string }) => r.display_name)).toEqual(['Second', 'First']);
+    expect(Number(board[1].hex_days)).toBeGreaterThan(0);
   });
 
   it('keeps pilots who have not opted in off the competitive map and boards', async () => {
+    const m = isolatedSeason();
+    const SEASON = m.season;
     const shy = await pilot('Shy', false);
-    const { flightId } = await env.upload(shy, 'cybw-circuits.gpx');
-    await work();
+    const flightId = await uploadText(shy, m.move('cybw-circuits.gpx'));
+    await work({ ...deps, now: m.now, allSeasonsOpen: true });
     expect((await points(flightId)).length).toBeGreaterThan(0); // earned, so opting in later counts
-    expect(await held(shy.id)).toBe(0);
+    expect((await env.db.query<{ n: number }>('select count(*)::int as n from public.season_holders where season = $1 and holder = $2', [SEASON, shy.id])).rows[0]!.n).toBe(0);
     const { data: map } = await shy.client.rpc('competitive_map', { p_season: SEASON });
     expect(map).toEqual([]);
     const { data: board } = await shy.client.rpc('leaderboard_new', { p_airport: APT, p_season: SEASON });
     expect(board.find((r: { is_me: boolean }) => r.is_me)).toBeUndefined();
     // Opting in puts the hexes on the map with no re-upload.
     await shy.client.from('profiles').update({ competitive_opt_in: true }).eq('id', shy.id);
-    expect(await held(shy.id)).toBeGreaterThan(0);
+    await work({ ...deps, now: m.now, allSeasonsOpen: true });
+    expect((await env.db.query<{ n: number }>('select count(*)::int as n from public.season_holders where season = $1 and holder = $2', [SEASON, shy.id])).rows[0]!.n).toBeGreaterThan(0);
   });
 
   it('excludes flights that failed the ADS-B check from points but keeps their personal hexes', async () => {

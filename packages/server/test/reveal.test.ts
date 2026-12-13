@@ -82,18 +82,15 @@ describe.runIf(cfg)('post-flight reveal (local Supabase)', () => {
       await p.client.storage.from('tracks').upload(path, new TextEncoder().encode(shifted));
       const { data, error } = await p.client.rpc('submit_flight', { p_file_path: path });
       if (error) throw error;
-      await runUntilEmpty({ ...deps, now: () => Date.parse(`${year}-03-28T00:00:00Z`) });
+      await runUntilEmpty({ ...deps, now: () => Date.parse(`${year}-03-28T00:00:00Z`), allSeasonsOpen: true });
       return data as string;
     };
     await circuits(first, 14);
-    await circuits(second, 14, 20); // a tie: First got there first and keeps the hexes
-    const flightId = await circuits(second, 15); // twice beats once: the hexes change hands
+    const flightId = await circuits(second, 15); // the last pilot to fly a hex takes it
     const r = (await reveal(second, flightId))!;
     const taken = r.cells.filter((c) => c.taken);
     expect(taken.length).toBeGreaterThan(0);
     expect(taken.every((c) => c.taken_from === 'First Holder')).toBe(true);
-    // Hexes Challenger had already flown aren't new.
-    expect(r.cells.every((c) => !c.new)).toBe(true);
 
     // Someone else can't read it.
     expect(await reveal(first, flightId)).toBeNull();

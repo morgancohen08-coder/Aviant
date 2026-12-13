@@ -71,3 +71,33 @@ export class FakeAdsb implements AdsbProvider {
       .map((p) => ({ ...p, lat: p.lat + 0.0008 }));
   }
 }
+
+/**
+ * A month no other test run uses (ranked holders are global per month), in the
+ * past so hold time is complete. Samples dated November 2026 are moved into it.
+ */
+export function isolatedSeason() {
+  const year = 1960 + Math.floor(Math.random() * 60);
+  const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, '0');
+  const season = `${year}-${month}`;
+  return {
+    season,
+    /** A sample's text with its November 2026 dates moved into this month (optionally to another day/hour). */
+    move: (file: string, day?: number, hour?: number) => {
+      let text = readFileSync(join(SAMPLES, file), 'utf8');
+      if (day !== undefined) text = text.replace(/2026-11-\d\dT(\d\d):/g, (_m, h) => `2026-11-${String(day).padStart(2, '0')}T${hour !== undefined ? String(hour).padStart(2, '0') : h}:`);
+      return text.replaceAll('2026-11-', `${season}-`);
+    },
+    now: () => Date.parse(`${season}-28T23:00:00Z`),
+  };
+}
+
+/** Upload text as a pilot's track file and submit it. */
+export async function uploadText(pilot: { id: string; client: SupabaseClient }, text: string, cls?: string) {
+  const path = `${pilot.id}/${crypto.randomUUID()}-moved.gpx`;
+  const up = await pilot.client.storage.from('tracks').upload(path, new TextEncoder().encode(text));
+  if (up.error) throw up.error;
+  const { data, error } = await pilot.client.rpc('submit_flight', { p_file_path: path, ...(cls ? { p_class: cls } : {}) });
+  if (error) throw error;
+  return data as string;
+}

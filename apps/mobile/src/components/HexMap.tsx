@@ -1,7 +1,7 @@
 import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import { View } from 'react-native';
 import { colors } from '../brand';
-import { bounds, HEX_FILL, HOME_VIEW, MAP_STYLE, overlayGeoJSON, type HexFeatures, type MapOverlay } from '../lib/hexes';
+import { bounds, HEX_FILL, HEX_OPACITY, HOME_VIEW, MAP_STYLE, overlayGeoJSON, type HexFeatures, type MapOverlay } from '../lib/hexes';
 
 /**
  * Native map: MapLibre React Native (needs a development build, not Expo Go).
@@ -15,7 +15,7 @@ export default function HexMap({ hexes, overlay }: { hexes: HexFeatures; overlay
       <Map style={{ flex: 1 }} mapStyle={MAP_STYLE}>
         <Camera initialViewState={b ? { bounds: b, padding: pad } : { center: [HOME_VIEW.lon, HOME_VIEW.lat], zoom: HOME_VIEW.zoom }} />
         <GeoJSONSource id="hexes" data={hexes as GeoJSON.FeatureCollection}>
-          <Layer type="fill" id="hex-fill" paint={{ 'fill-color': HEX_FILL as never, 'fill-opacity': 0.35 }} />
+          <Layer type="fill" id="hex-fill" paint={{ 'fill-color': HEX_FILL as never, 'fill-opacity': HEX_OPACITY as never }} />
           <Layer type="line" id="hex-line" paint={{ 'line-color': HEX_FILL as never, 'line-width': 1 }} />
         </GeoJSONSource>
         {overlay ? (

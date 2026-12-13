@@ -6,6 +6,8 @@ import { APP_NAME, colors } from '../../brand';
 import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 
+interface ClubRow { team_name: string; code: string; member_name: string; is_me: boolean; counts_from: string }
+
 export default function Profile() {
   const [name, setName] = useState('');
   const [home, setHome] = useState('');
@@ -14,6 +16,23 @@ export default function Profile() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [club, setClub] = useState<ClubRow[]>([]);
+  const [clubName, setClubName] = useState('');
+  const [clubCode, setClubCode] = useState('');
+  const [clubError, setClubError] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  const loadClub = async () => {
+    const { data, error: e } = await supabase.rpc('my_team');
+    if (e) setClubError(e.message); else setClub((data ?? []) as ClubRow[]);
+  };
+  useEffect(() => { loadClub(); }, []);
+  const clubAction = async (run: () => PromiseLike<{ error: { message: string } | null }>) => {
+    setClubError('');
+    const { error: e } = await run();
+    if (e) setClubError(e.message);
+    else { setClubName(''); setClubCode(''); setConfirmLeave(false); await loadClub(); }
+  };
 
   useEffect(() => {
     supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, title_style').single().then(({ data }) => {
@@ -53,6 +72,32 @@ export default function Profile() {
           <ErrorText>{error}</ErrorText>
           {saved ? <P muted>Saved.</P> : null}
           <Button testID="save-profile" title="Save" onPress={save} />
+        </Card>
+        <Card>
+          <H>Your club</H>
+          {club.length ? (
+            <>
+              <Text testID="club-name" style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{club[0]!.team_name}</Text>
+              <P muted>Club code: <Text testID="club-code" selectable style={{ fontWeight: '700', color: colors.text }}>{club[0]!.code}</Text>. Give it to pilots you want in the club.</P>
+              {club.map((m) => (
+                <Text key={m.member_name + m.counts_from} style={{ fontSize: 15, color: colors.text, marginTop: 4 }}>
+                  {m.member_name}{m.is_me ? ' (you)' : ''}{Date.parse(m.counts_from) > Date.now() ? ` · counts from ${m.counts_from.slice(0, 10)}` : ''}
+                </Text>
+              ))}
+              {confirmLeave
+                ? <Button testID="leave-club-confirm" title="Yes, leave the club" kind="danger" onPress={() => clubAction(() => supabase.rpc('leave_team'))} />
+                : <Button title="Leave club" kind="plain" onPress={() => setConfirmLeave(true)} />}
+            </>
+          ) : (
+            <>
+              <P muted>Fly with your flying club or friends on the club map. Each member who flies a hex adds a layer of armor; a rival pilot takes one off. New members count from the next Monday (Zulu). Only pilots on the competitive map add armor.</P>
+              <Field label="Club code" value={clubCode} onChangeText={setClubCode} autoCapitalize="characters" />
+              <Button testID="join-club" title="Join club" disabled={!clubCode.trim()} onPress={() => clubAction(() => supabase.rpc('join_team', { p_code: clubCode }))} />
+              <Field label="Or start a club: name" value={clubName} onChangeText={setClubName} />
+              <Button testID="create-club" title="Start club" kind="plain" disabled={!clubName.trim()} onPress={() => clubAction(() => supabase.rpc('create_team', { p_name: clubName }))} />
+            </>
+          )}
+          <ErrorText>{clubError}</ErrorText>
         </Card>
         <Card>
           <H>About {APP_NAME}</H>
