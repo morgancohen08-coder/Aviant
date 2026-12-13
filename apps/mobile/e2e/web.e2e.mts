@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import pg from 'pg';
 import { parseOurAirports } from '@airspace/core';
 import { importAirports, runUntilEmpty, supabaseStorage, syncRegions } from '@airspace/server';
-import { localSupabase } from '../../../packages/server/test/helpers.ts';
+import { localSupabase, makeEnv } from '../../../packages/server/test/helpers.ts';
 import { serveDist } from '../../../scripts/lib/serve-dist.ts';
 
 // Playwright is provided by the environment (CI installs it); load it the CommonJS way so a global install resolves.
@@ -136,6 +136,37 @@ try {
   if (!/Final standings|Late uploads still count until \d{4}-\d{2}-\d{2}/.test(await page.getByTestId('season-note').textContent() ?? '')) throw new Error('missing season note');
   await shot('5-boards');
   step('on the new-hexes board for the home airport');
+
+  // Shared flight: another pilot uploaded circuits and gives us the crew code.
+  const other = makeEnv(cfg);
+  const bee = await other.newPilot();
+  await bee.client.from('profiles').update({ display_name: 'Bee Instructor' }).eq('id', bee.id);
+  const beeFlight = await other.upload(bee, 'cybw-circuits.gpx');
+  await runUntilEmpty(deps);
+  const { data: crewCode, error: codeErr } = await bee.client.rpc('create_crew_invite', { p_flight: beeFlight.flightId });
+  if (codeErr) throw codeErr;
+  await tab('Flights');
+  await page.getByTestId('watch-flight').first().waitFor();
+  await page.waitForTimeout(500);
+  // Typed like a person would (lower case and all); the app tidies it.
+  await page.getByLabel('Crew code').pressSequentially(String(crewCode).toLowerCase());
+  await page.getByTestId('join-crew').click();
+  await page.getByTestId('reveal-skip').waitFor({ timeout: 20000 });
+  await page.getByTestId('reveal-skip').click();
+  await page.getByText(/Your map: 79 hexes/).waitFor();
+  // Only what wasn't on our map already counts as new: 7 hexes, and CYBW was already stamped.
+  if ((await page.getByTestId('reveal-new').textContent()) !== '7') throw new Error(`crew reveal new hexes: ${await page.getByTestId('reveal-new').textContent()}`);
+  if ((await page.getByTestId('reveal-airports').textContent()) !== '0') throw new Error('crew reveal should have no new airports');
+  await shot('6-crew-reveal');
+  await page.getByTestId('reveal-done').click();
+  await page.getByText("Crew on Bee Instructor's flight", { exact: false }).waitFor();
+  await runUntilEmpty(deps);
+  // Our own flight offers a code to give a crew member.
+  await page.getByTestId('add-crew').first().click();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test((await page.getByTestId('crew-code').textContent()) ?? '')) throw new Error('no crew code shown');
+  await shot('7-flights-crew');
+  await other.db.end();
+  step('shared flight: joined with a crew code, reveal played, both flights listed, own flight offers a code');
 
   // Deleting the account removes the pilot, their flights and their files.
   const uid = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;

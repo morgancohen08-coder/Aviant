@@ -1,6 +1,6 @@
 import type pg from 'pg';
 
-export type JobKind = 'process_flight' | 'verify_adsb' | 'delete_file' | 'delete_account' | 'rescore_days';
+export type JobKind = 'process_flight' | 'verify_adsb' | 'delete_file' | 'delete_account' | 'rescore_days' | 'crew_changed';
 
 export interface Job {
   id: number;

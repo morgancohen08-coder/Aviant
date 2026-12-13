@@ -101,7 +101,7 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
   // two flights at once, so more than half the time overlapping means duplicate.
   const overlap = await db.query<{ id: string }>(
     `select id from public.flights
-     where owner = $1 and id <> $2 and status in ('scored', 'flagged')
+     where id in (select fp.flight_id from public.flight_pilots fp where fp.pilot = $1) and id <> $2 and status in ('scored', 'flagged')
        and tstzrange(started_at, ended_at) && tstzrange(to_timestamp($3 / 1000.0), to_timestamp($4 / 1000.0))
        and extract(epoch from (least(ended_at, to_timestamp($4 / 1000.0)) - greatest(started_at, to_timestamp($3 / 1000.0))))
            > 0.5 * least(extract(epoch from (ended_at - started_at)), ($4 - $3) / 1000.0)
@@ -219,7 +219,7 @@ export async function retryAdsb(deps: ProcessDeps, flightId: string): Promise<st
 async function markDuplicate(db: pg.Pool, flightId: string, of: string, sha?: string): Promise<string> {
   await db.query(
     `update public.flights set status = 'duplicate', duplicate_of = $2, file_sha256 = coalesce($3, file_sha256),
-       rejection_message = 'You already uploaded this flight, so it counts once.', processed_at = now()
+       rejection_message = 'This flight is already on your account (uploaded by you, or you joined it as crew), so it counts once.', processed_at = now()
      where id = $1`,
     [flightId, of, sha ?? null],
   );

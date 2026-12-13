@@ -79,7 +79,7 @@ export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, da
     const all = (await db.query<FlightRow>(
       `select f.id, f.started_at, f.ended_at, f.airborne_sec, f.aircraft_class, f.distance_profile
        from public.flights f
-       where f.owner = $1 and ${ELIGIBLE}
+       where f.id in (select fp.flight_id from public.flight_pilots fp where fp.pilot = $1) and ${ELIGIBLE}
          and f.started_at >= to_timestamp($2 / 1000.0) and f.started_at < to_timestamp($3 / 1000.0)
        order by f.started_at, f.id`,
       [owner, dayStart - 24 * H - S.taperWindowHours * H, dayStart + 24 * H],
@@ -156,7 +156,9 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
     for (const s of seasons) await client.query('select pg_advisory_xact_lock(hashtext($1))', [`season:${s}`]);
     const before = new Map<string, Map<string, string>>();
     for (const s of seasons) before.set(s, await holdersOf(client, s, cells.map((c) => c.cell)));
-    await rescoreDays(client, f.owner, days, nowMs);
+    // Everyone who flew it: the uploader and any crew member (shared flights).
+    const pilots = (await client.query<{ pilot: string }>('select pilot from public.flight_pilots where flight_id = $1', [flightId])).rows.map((r) => r.pilot);
+    for (const p of pilots) await rescoreDays(client, p, days, nowMs);
     let taken = 0;
     await client.query('delete from public.flight_takeovers where flight_id = $1', [flightId]);
     for (const s of seasons) {
@@ -164,7 +166,8 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
       for (const c of cells) {
         if (seasonKey(c.first_time.getTime()) !== s) continue;
         const prev = before.get(s)!.get(c.cell);
-        if (after.get(c.cell) === f.owner && prev && prev !== f.owner) {
+        const now = after.get(c.cell);
+        if (now && pilots.includes(now) && prev && !pilots.includes(prev)) {
           await client.query(
             'insert into public.flight_takeovers (flight_id, cell, previous_holder) values ($1, $2, $3) on conflict do nothing',
             [flightId, c.cell, prev]);

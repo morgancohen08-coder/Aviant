@@ -23,11 +23,17 @@ const STATUS: Record<string, { label: string; color: string }> = {
   duplicate: { label: 'Already uploaded', color: colors.muted },
 };
 
+interface CrewFlight { id: string; status: string; started_at: string | null; hex_count: number | null; aircraft_class: string | null; uploader_name: string }
+type Row = (Flight & { kind: 'mine' }) | (CrewFlight & { kind: 'crew' });
+
 const classLabel = (c: string | null) => (c ? gameConfig.aircraftClasses[c as AircraftClass]?.label ?? c : '');
 
 export default function Flights() {
   const { session } = useSession();
-  const [flights, setFlights] = useState<Flight[]>([]);
+  const [flights, setFlights] = useState<Row[]>([]);
+  const [crewOf, setCrewOf] = useState<Record<string, string>>({});
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [joinCode, setJoinCode] = useState('');
   const [registration, setRegistration] = useState('');
   const [cls, setCls] = useState<AircraftClass>('trainer');
   const [busy, setBusy] = useState(false);
@@ -58,8 +64,34 @@ export default function Flights() {
     const { data, error: e } = await supabase.from('flights')
       .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration')
       .order('created_at', { ascending: false }).limit(100);
-    if (e) setError(e.message); else setFlights(data as Flight[]);
+    if (e) { setError(e.message); return; }
+    const [crew, onMine] = await Promise.all([supabase.rpc('my_crew_flights'), supabase.rpc('my_flight_crew')]);
+    const rows: Row[] = [
+      ...(data as Flight[]).map((f) => ({ ...f, kind: 'mine' as const })),
+      ...((crew.data ?? []) as CrewFlight[]).map((f) => ({ ...f, kind: 'crew' as const })),
+    ].sort((a, b) => (b.started_at ?? '').localeCompare(a.started_at ?? ''));
+    setFlights(rows);
+    setCrewOf(Object.fromEntries(((onMine.data ?? []) as { flight_id: string; crew_name: string }[]).map((r) => [r.flight_id, r.crew_name])));
   }, []);
+
+  const addCrew = async (id: string) => {
+    setError('');
+    const { data, error: e } = await supabase.rpc('create_crew_invite', { p_flight: id });
+    if (e) setError(e.message); else setCodes((c) => ({ ...c, [id]: data as string }));
+  };
+  const removeCrew = async (id: string) => {
+    setError('');
+    const { error: e } = await supabase.rpc('remove_crew', { p_flight: id });
+    if (e) setError(e.message); else load();
+  };
+  const join = async () => {
+    setError(''); setNote('');
+    const { data, error: e } = await supabase.rpc('accept_crew_invite', { p_code: joinCode });
+    if (e) { setError(e.message); return; }
+    setJoinCode('');
+    await load();
+    router.push(`/flight/${data as string}`);
+  };
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const upload = async () => {
@@ -99,6 +131,7 @@ export default function Flights() {
         onRefresh={load}
         refreshing={false}
         ListHeaderComponent={
+          <>
           <Card>
             <H>Upload a flight</H>
             <P muted>After you land, export the track (GPX or KML) from your app or device and upload it here.</P>
@@ -109,10 +142,30 @@ export default function Flights() {
             <ErrorText>{error}</ErrorText>
             {note ? <P muted>{note}</P> : null}
           </Card>
+          <Card>
+            <H>Flew with someone?</H>
+            <P muted>If another pilot uploaded the flight, ask them for its crew code and enter it here. You both get the hexes, stamps and points.</P>
+            <Field label="Crew code" value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="ABC234" />
+            <Button testID="join-crew" title="Join flight" kind="plain" onPress={join} disabled={joinCode.trim().length < 6} />
+          </Card>
+          </>
         }
         ListEmptyComponent={<Card><P muted>No flights yet.</P></Card>}
         renderItem={({ item: f }) => {
           const st = STATUS[f.status] ?? { label: f.status, color: colors.muted };
+          if (f.kind === 'crew') {
+            return (
+              <Card>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontWeight: '600', color: colors.text }}>{fmtDate(f.started_at)}</Text>
+                  <Text style={{ color: st.color }}>{st.label}</Text>
+                </View>
+                <P muted>Crew on {f.uploader_name}'s flight · {f.hex_count} hexes · {classLabel(f.aircraft_class)}</P>
+                <Button title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+                <Button title="Leave this flight" kind="danger" onPress={() => removeCrew(f.id)} />
+              </Card>
+            );
+          }
           return (
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -127,6 +180,22 @@ export default function Flights() {
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <Button testID="watch-flight" title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+              ) : null}
+              {(f.status === 'scored' || f.status === 'flagged') && crewOf[f.id] ? (
+                <View>
+                  <P muted>Crew: {crewOf[f.id]}</P>
+                  <Button title="Remove crew" kind="plain" onPress={() => removeCrew(f.id)} />
+                </View>
+              ) : null}
+              {(f.status === 'scored' || f.status === 'flagged') && !crewOf[f.id] ? (
+                codes[f.id] ? (
+                  <View style={{ marginTop: 8 }}>
+                    <Text testID="crew-code" selectable style={{ fontSize: 28, fontWeight: '700', letterSpacing: 4, color: colors.text, textAlign: 'center' }}>{codes[f.id]}</Text>
+                    <P muted>Give this code to the other pilot. They enter it under Flights, "Flew with someone?". It works once, for 7 days.</P>
+                  </View>
+                ) : (
+                  <Button testID="add-crew" title="Add crew" kind="plain" onPress={() => addCrew(f.id)} />
+                )
               ) : null}
               <Button title="Delete" kind="danger" onPress={() => remove(f.id)} />
             </Card>

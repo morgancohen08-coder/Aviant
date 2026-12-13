@@ -47,6 +47,18 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
       await rescoreDays(deps.db, job.payload.owner!, daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000), seasonClock(deps));
       return 'rescored';
     }
+    case 'crew_changed': {
+      // A crew member joined or left a flight (or it was deleted): rebuild their map and stamps, rescore their days.
+      const owner = job.payload.owner!;
+      const onFlight = (await deps.db.query('select 1 from public.flight_crew where flight_id = $1 and member = $2', [job.payload.flight_id, owner])).rowCount;
+      if (onFlight) await deps.db.query('select public.add_crew_flight_to_map($1, $2)', [job.payload.flight_id, owner]);
+      else await deps.db.query('select public.rebuild_personal_cells($1), public.rebuild_personal_airports($1)', [owner]);
+      if (job.payload.from) {
+        const from = Date.parse(job.payload.from), to = Date.parse(job.payload.to ?? job.payload.from);
+        await rescoreDays(deps.db, owner, daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000), seasonClock(deps));
+      }
+      return 'crew updated';
+    }
     case 'delete_file':
       await deps.storage.remove([job.payload.path!]);
       return 'file deleted';
