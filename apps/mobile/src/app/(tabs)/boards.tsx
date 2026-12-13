@@ -1,4 +1,4 @@
-import { crownTitle, gameConfig, type TitleStyle } from '@airspace/core';
+import { crownTitle, gameConfig, seasonStatus, type TitleStyle } from '@airspace/core';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -51,6 +51,13 @@ export default function Boards() {
 
   useFocusEffect(useCallback(() => { load(board); }, [board, load]));
   const def = BOARDS.find((x) => x.value === board)!;
+  const status = seasonStatus(season, Date.now());
+  // Set by `npm run try`, whose local worker keeps every month open for testing.
+  const testingOpen = process.env.EXPO_PUBLIC_ALL_SEASONS_OPEN === '1';
+  const seasonNote = testingOpen ? 'Testing mode: every month stays open, so older flights still count.'
+    : status.state === 'open' ? 'This month. Standings start fresh on the 1st (Zulu).'
+    : status.state === 'grace' ? `Last month. Late uploads still count until ${status.lastUploadDay} 23:59Z, then the standings are final.`
+    : status.state === 'final' ? 'Final standings.' : '';
 
   return (
     <Screen>
@@ -78,6 +85,7 @@ export default function Boards() {
         ) : (
           <Card>
             <H>{def.label} · {home ?? 'no home airport'} · {season}</H>
+            {seasonNote ? <Text testID="season-note" style={{ color: colors.muted, marginBottom: 6 }}>{seasonNote}</Text> : null}
             {!home ? <P muted>Set your home airport in Profile to see your airport's boards.</P> : null}
             {home && rows.length === 0 ? <P muted>Nobody on this board yet this month.</P> : null}
             {rows.map((r) => (

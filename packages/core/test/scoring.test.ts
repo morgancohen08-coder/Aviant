@@ -99,3 +99,24 @@ describe('distance points', () => {
     expect(perHour(tp, 'turboprop')).toBeLessThan(perHour(tr, 'trainer'));
   });
 });
+
+describe('season status', () => {
+  it('is open this month, takes late uploads for three days after, then is final', async () => {
+    const { seasonStatus } = await import('../src/index.ts');
+    expect(seasonStatus('2026-11', Date.parse('2026-11-30T23:59:00Z')).state).toBe('open');
+    expect(seasonStatus('2026-11', Date.parse('2026-12-01T00:00:00Z'))).toEqual({ state: 'grace', lastUploadDay: '2026-12-03' });
+    expect(seasonStatus('2026-11', Date.parse('2026-12-03T23:59:59Z')).state).toBe('grace');
+    expect(seasonStatus('2026-11', Date.parse('2026-12-04T00:00:00Z')).state).toBe('final');
+    expect(seasonStatus('2026-12', Date.parse('2026-11-04T00:00:00Z')).state).toBe('future');
+    expect(seasonStatus('2026-12', Date.parse('2027-01-01T00:00:00Z')).lastUploadDay).toBe('2027-01-03');
+  });
+
+  it('agrees with the server rule for closing a season', async () => {
+    const { seasonStatus } = await import('../src/index.ts');
+    const { seasonClosed } = await import('../../server/src/competitive.ts');
+    for (const t of ['2026-12-01T00:00:00Z', '2026-12-03T23:59:59Z', '2026-12-04T00:00:00Z', '2027-02-10T00:00:00Z']) {
+      const ms = Date.parse(t);
+      expect(seasonStatus('2026-11', ms).state === 'final').toBe(seasonClosed('2026-11', ms));
+    }
+  });
+});

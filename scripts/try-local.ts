@@ -73,12 +73,12 @@ await syncRegions(db);
 // 4. The web app, rebuilt when the code or settings change.
 const head = (() => { try { return execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch { return 'unknown'; } })();
 const stampFile = join(DIST, '.try-stamp');
-const stamp = JSON.stringify({ head, API_URL, ANON_KEY });
+const stamp = JSON.stringify({ head, API_URL, ANON_KEY, testing: 1 });
 if (process.argv.includes('--rebuild') || !existsSync(join(DIST, 'index.html')) || !existsSync(stampFile) || readFileSync(stampFile, 'utf8') !== stamp) {
   say('Building the app (about a minute)…');
   const built = spawnSync(npm, ['run', 'export:web'], {
     cwd: APP, stdio: 'inherit', shell: process.platform === 'win32',
-    env: { ...process.env, EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_SUPABASE_URL: API_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON_KEY },
+    env: { ...process.env, EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_SUPABASE_URL: API_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON_KEY, EXPO_PUBLIC_ALL_SEASONS_OPEN: '1' },
   });
   if (built.status !== 0) stop('The app didn\'t build. Run `npm install` in this folder and try again.');
   writeFileSync(stampFile, stamp);

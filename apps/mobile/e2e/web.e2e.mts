@@ -129,8 +129,28 @@ try {
   // earlier pilot on a reused local database, where ties go to whoever was first).
   await page.getByRole('button', { name: 'New hexes' }).click();
   await page.getByText('E2E Pilot (you)').waitFor({ timeout: 10000 });
+  // A past month says whether it's final (no countdowns, just a date).
+  if (!/Final standings|Late uploads still count until \d{4}-\d{2}-\d{2}/.test(await page.getByTestId('season-note').textContent() ?? '')) throw new Error('missing season note');
   await shot('5-boards');
   step('on the new-hexes board for the home airport');
+
+  // Deleting the account removes the pilot, their flights and their files.
+  const uid = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
+  await tab('Profile');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  await page.getByRole('button', { name: 'Yes, delete my account and every flight' }).click();
+  await page.getByTestId('sign-in').waitFor({ timeout: 20000 });
+  await runUntilEmpty(deps);
+  const left = (await db.query<{ users: number; flights: number; files: number }>(
+    `select (select count(*)::int from auth.users where id = $1) as users,
+            (select count(*)::int from public.flights where owner = $1) as flights,
+            (select count(*)::int from storage.objects where bucket_id = 'tracks' and name like $2) as files`, [uid, `${uid}/%`])).rows[0]!;
+  if (left.users || left.flights || left.files) throw new Error(`account not fully deleted: ${JSON.stringify(left)}`);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByTestId('sign-in').click();
+  await page.getByText(/invalid/i).waitFor({ timeout: 10000 });
+  step('deleted the account: pilot, flights and track files gone; can no longer sign in');
 
   if (errors.length) throw new Error(`Page errors:\n${errors.join('\n')}`);
   console.log('Web end-to-end check passed');

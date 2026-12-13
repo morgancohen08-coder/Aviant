@@ -51,6 +51,21 @@ export function scoringDay(ms: number, timeZone: string = gameConfig.scoring.tim
 /** Season key (YYYY-MM) of a moment in the scoring time zone. */
 export const seasonKey = (ms: number, timeZone?: string) => scoringDay(ms, timeZone).slice(0, 7);
 
+/**
+ * Where a monthly season stands: 'open' (this month), 'grace' (ended, late
+ * uploads still count until lastUploadDay, Zulu), or 'final'. No countdowns:
+ * the app shows a date, never a timer (principle 1).
+ */
+export function seasonStatus(season: string, nowMs: number): { state: 'open' | 'grace' | 'final' | 'future'; lastUploadDay: string } {
+  const [y, m] = season.split('-').map(Number) as [number, number];
+  const grace = gameConfig.scoring.lateUploadGraceDays;
+  const lastUploadDay = new Date(Date.UTC(y, m, grace)).toISOString().slice(0, 10); // day `grace` of the next month
+  const now = seasonKey(nowMs);
+  if (season > now) return { state: 'future', lastUploadDay };
+  if (season === now) return { state: 'open', lastUploadDay };
+  return { state: seasonKey(nowMs - grace * 86_400_000) > season ? 'final' : 'grace', lastUploadDay };
+}
+
 /** Airborne seconds flown before time t within this track (gaps and ground time excluded). */
 export function airborneSecondsBefore(track: ValidatedTrack, t: number): number {
   let sec = 0;

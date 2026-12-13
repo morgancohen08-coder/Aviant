@@ -18,7 +18,7 @@ export function processTrackFile(input: string | Uint8Array, opts?: ValidateOpti
   const cells = trackToCells(track);
   return { parsed, track, cells };
 }
-export { inferClass, classWeight, scoringDay, seasonKey, sustainedCruiseKt, airborneSecondsBefore, fatigueMultiplier, airborneDistanceProfile, distancePoints, AIRCRAFT_CLASSES, type AircraftClass } from './scoring.ts';
+export { inferClass, classWeight, scoringDay, seasonKey, seasonStatus, sustainedCruiseKt, airborneSecondsBefore, fatigueMultiplier, airborneDistanceProfile, distancePoints, AIRCRAFT_CLASSES, type AircraftClass } from './scoring.ts';
 export { parseCsv, parseCsvObjects } from './csv.ts';
 export { parseOurAirports, groundStops, nearestAirport, airportClimbCheck, type Airport, type GroundStop } from './airports.ts';
 export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMaster, parseCcar, type RegistryAircraft, type FaaRef } from './registry.ts';
