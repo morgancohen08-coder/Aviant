@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { APP_NAME } from '../brand';
 import { Button, Card, Column, Icon, P, Screen, Segmented, type IconName } from '../components/ui';
-import { colors, type } from '../theme';
+import { colors, space, type } from '../theme';
 
 type Source = 'foreflight' | 'other' | 'computer';
 
@@ -39,11 +39,13 @@ export default function GetFlightsIn() {
             <Text style={[type.hero, { color: colors.text }]}>Get your flights in</Text>
             <P muted>Record the way you already do. After you land, send the track to {APP_NAME}. There's nothing to do in the cockpit.</P>
           </View>
-          <Segmented value={src} onChange={setSrc} options={[
-            { value: 'foreflight', label: 'ForeFlight', icon: 'airplane' },
-            { value: 'other', label: 'Other apps', icon: 'apps' },
-            { value: 'computer', label: 'From a file', icon: 'document' },
-          ]} />
+          <View style={{ paddingHorizontal: space.lg }}>
+            <Segmented value={src} onChange={setSrc} options={[
+              { value: 'foreflight', label: 'ForeFlight', icon: 'airplane' },
+              { value: 'other', label: 'Other apps', icon: 'apps' },
+              { value: 'computer', label: 'From a file', icon: 'document' },
+            ]} />
+          </View>
           {src === 'foreflight' ? (
             <Card testID="guide-foreflight">
               <Step n={1} icon="settings" title="Once: let ForeFlight record by itself">
