@@ -8,6 +8,9 @@
  * Everything stays on this computer. Ctrl+C stops it; your test data is kept
  * until `npm run try:reset`.
  *
+ * `npm run try:phone` does the same but also lets a phone on the same Wi-Fi
+ * open the app in its browser (Safari on iPhone), with nothing to install.
+ *
  * Testing only: every month's boards stay open, so older flights still score
  * (in the real game a month closes three days after it ends).
  */
@@ -18,6 +21,7 @@ import pg from 'pg';
 import { parseOurAirports } from '../packages/core/src/index.ts';
 import { importAirports, runOnce, supabaseStorage, syncRegions, type ProcessDeps } from '../packages/server/src/index.ts';
 import { serveDist } from './lib/serve-dist.ts';
+import { lanAddress } from './lib/lan.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const APP = join(ROOT, 'apps', 'mobile');
@@ -52,6 +56,11 @@ const env = Object.fromEntries(
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY, DB_URL } = env as Record<string, string>;
 if (!API_URL || !ANON_KEY || !SERVICE_ROLE_KEY || !DB_URL) stop('Couldn\'t read the local database settings. Try `npm run try:reset`.');
 const db = new pg.Pool({ connectionString: DB_URL });
+const phone = process.argv.includes('--phone');
+const lan = phone ? lanAddress() : null;
+if (phone && !lan) stop('Couldn\'t find this computer\'s Wi-Fi address. Connect to Wi-Fi and try again.');
+// What the app (in a browser) uses to reach the database: this computer, or its Wi-Fi address for a phone.
+const APP_API = phone ? API_URL.replace(/127\.0\.0\.1|localhost/, lan!) : API_URL;
 
 // 3. Airports, once.
 const n = (await db.query<{ n: number }>('select count(*)::int as n from public.airports')).rows[0]?.n ?? 0;
@@ -73,19 +82,19 @@ await syncRegions(db);
 // 4. The web app, rebuilt when the code or settings change.
 const head = (() => { try { return execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch { return 'unknown'; } })();
 const stampFile = join(DIST, '.try-stamp');
-const stamp = JSON.stringify({ head, API_URL, ANON_KEY, testing: 1 });
+const stamp = JSON.stringify({ head, APP_API, ANON_KEY, testing: 1 });
 if (process.argv.includes('--rebuild') || !existsSync(join(DIST, 'index.html')) || !existsSync(stampFile) || readFileSync(stampFile, 'utf8') !== stamp) {
   say('Building the app (about a minute)…');
   const built = spawnSync(npm, ['run', 'export:web'], {
     cwd: APP, stdio: 'inherit', shell: process.platform === 'win32',
-    env: { ...process.env, EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_SUPABASE_URL: API_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON_KEY, EXPO_PUBLIC_ALL_SEASONS_OPEN: '1' },
+    env: { ...process.env, EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_SUPABASE_URL: APP_API, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ANON_KEY, EXPO_PUBLIC_ALL_SEASONS_OPEN: '1' },
   });
   if (built.status !== 0) stop('The app didn\'t build. Run `npm install` in this folder and try again.');
   writeFileSync(stampFile, stamp);
 }
 
 // 5. Serve it and open the browser.
-const server = await serveDist(DIST, PORT).catch(() => stop(`Port ${PORT} is busy. Close the other window running this, or run: PORT=8100 npm run try`));
+const server = await serveDist(DIST, PORT, phone ? '0.0.0.0' : '127.0.0.1').catch(() => stop(`Port ${PORT} is busy. Close the other window running this, or run: PORT=8100 npm run try`));
 const url = `http://127.0.0.1:${PORT}/`;
 const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
 if (!process.argv.includes('--no-open')) {
@@ -99,7 +108,12 @@ console.log(`
 ────────────────────────────────────────────────────────
   The app is running at  ${url}
   (it should have opened in your browser)
-
+${phone ? `
+  ON YOUR PHONE (same Wi-Fi as this computer), open Safari and go to:
+      http://${lan}:${PORT}/
+  Then Share > Add to Home Screen to get an app icon.
+  If this computer asks to accept incoming connections, choose Allow.
+` : ''}
   • Sign up with any email and password. Nothing is sent;
     it all stays on this computer. Make one account per
     pilot so each friend gets their own map.

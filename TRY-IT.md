@@ -48,6 +48,20 @@ Leave the Terminal window open while you play. Each upload shows up there as it'
 **Testing mode:** in this local version every month's boards stay open, so older flights still score.
 In the real game a month closes three days after it ends.
 
+## Play on your iPhone (nothing to install on the phone)
+
+1. Put your Mac and your iPhone on the **same Wi-Fi**.
+2. On the Mac, instead of `npm run try`, run:
+   ```
+   npm run try:phone
+   ```
+3. Terminal shows an address like `http://192.168.1.23:8099/` under **ON YOUR PHONE**. Type it into **Safari** on the iPhone.
+4. Optional: tap **Share > Add to Home Screen** for an app icon.
+5. If the Mac asks whether to accept incoming network connections, choose **Allow**.
+
+To upload from the phone, save the GPX or KML to the **Files** app first (AirDrop it, or save it from email), then choose it in the app.
+This is the same app as the real one, running in Safari. Anyone on the same Wi-Fi who knows the address could open it, so use it at home, not on public Wi-Fi.
+
 ## Stop, restart, start fresh
 
 - **Stop:** press **Ctrl+C** in the Terminal window. Your accounts and flights are kept.

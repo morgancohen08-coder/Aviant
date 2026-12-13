@@ -1,5 +1,9 @@
 # See the real phone app on your Mac or iPhone (free)
 
+**Easiest way to see it on your iPhone:** `npm run try:phone` (see TRY-IT.md, "Play on your iPhone"). You don't need Xcode or Expo Go, just Safari.
+The Expo Go app from the App Store can't open this app: it only supports an older Expo version (SDK 54) and ours is SDK 58.
+The steps below build the true native app and need Xcode.
+
 The browser version (TRY-IT.md) is the same app, but this shows the real iPhone screens.
 You don't need the paid Apple Developer Program or an Expo account. Everything builds on your Mac with Xcode, which is free.
 

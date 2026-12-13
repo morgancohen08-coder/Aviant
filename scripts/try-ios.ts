@@ -9,8 +9,8 @@
  * with a free Apple ID stops opening after 7 days: run this again to reinstall.
  */
 import { execSync, spawnSync } from 'node:child_process';
-import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
+import { lanAddress } from './lib/lan.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const APP = join(ROOT, 'apps', 'mobile');
@@ -31,9 +31,9 @@ if (!anon) stop('The local game server isn\'t running. In another Terminal windo
 // The Simulator shares the Mac's network; a real iPhone reaches the Mac over Wi-Fi.
 let host = '127.0.0.1';
 if (device) {
-  const lan = Object.values(networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.'));
+  const lan = lanAddress();
   if (!lan) stop('Couldn\'t find this Mac\'s Wi-Fi address. Connect the Mac and the iPhone to the same Wi-Fi and try again.');
-  host = lan!.address;
+  host = lan!;
   console.log(`\nThe iPhone will talk to this Mac at ${host}. Keep both on the same Wi-Fi. If the Mac asks whether to accept incoming connections, choose Allow.`);
 }
 

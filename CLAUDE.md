@@ -37,6 +37,7 @@
 
 - `npm run try` (scripts/try-local.ts, guide in TRY-IT.md) runs everything locally for testers. It sets `allSeasonsOpen` so old flights score; production never sets it.
 - `npm run try:ios` (scripts/try-ios.ts, guide TRY-ON-IPHONE.md) builds the native app with Xcode for the Simulator or a free-Apple-ID iPhone, no paid accounts. `LOCAL_TEST_BUILD=1` allows plain http to the Mac; store builds never set it. Apple's program is 99 USD per membership year (no monthly option); Morgan declined it for now.
+- `npm run try:phone` serves the web app on the Wi-Fi (0.0.0.0) and points it at the Mac's LAN address, so an iPhone uses it in Safari. App Store Expo Go is stuck on SDK 54 (Expo, May 2026), so Expo Go is not a path for this SDK 58 app.
 - Uploads are labelled by file name (`trackContentType`), never the browser's type: browsers often give .gpx none and storage refuses an empty Content-Type.
 
 ## Conventions
