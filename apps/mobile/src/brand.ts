@@ -1,7 +1,7 @@
 /**
  * The app's name and look in one place. The name lives in brand.json (also
  * read by app.config.ts), so renaming is a one-file change.
- * "Aerohex" is a working name, not final.
+ * "Aviant" is a working name, not final.
  */
 import brand from '../brand.json';
 

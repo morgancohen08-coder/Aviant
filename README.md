@@ -41,7 +41,9 @@ navigation and not a logbook.
 - Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
 - Weekly crown bonus (3, 2, 1) on its own crowns board, only where at least two pilots competed that week
 
-**Milestone 6, first app (in progress):** Expo app in `apps/mobile` (working name Aerohex, set in `apps/mobile/brand.json`)
+**Milestone 6, first app (in progress):** Expo app in `apps/mobile` (working name Aviant, set in `apps/mobile/brand.json`)
+
+**Milestone 7, post-flight reveal:** after an upload is scored the flight opens by itself: the route draws, new hexes pop in, hexes taken from other pilots show who they were taken from (only while that pilot is on the boards), airports are stamped and totals count up. Skippable, replayable from the flights list, and instant when the phone asks for reduced motion. One server call (`my_flight_reveal`, owner only) feeds it; the timeline is `planReveal`/`revealFrame` in core.
 
 - Sign in, upload a GPX/KML after landing (with optional private registration and aircraft class), flight list with results and delete
 - Personal map of every hex flown, airport collection, boards (hexes held, new hexes, distance, new airports, crowns) by home airport and month, region crowns this week

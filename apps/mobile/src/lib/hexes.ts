@@ -27,3 +27,37 @@ export function bounds(fc: HexFeatures): [number, number, number, number] | null
 export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron';
 /** Springbank (CYBW), the launch area. */
 export const HOME_VIEW = { lon: -114.369, lat: 51.104, zoom: 7 };
+
+/** Extra things the reveal draws on top of the hexes. */
+export interface MapOverlay {
+  /** Route lines of [lon, lat]. */
+  route?: [number, number][][];
+  /** Where the drawn route has reached. */
+  head?: [number, number] | null;
+  airports?: { lon: number; lat: number; isNew: boolean }[];
+  /** Fixed view; when set, the map doesn't refit as the hexes change. */
+  fitTo?: [number, number, number, number] | null;
+}
+
+/**
+ * Hex fill colours by `kind` property: new to you, taken from another pilot,
+ * or already on your map. Features without a kind use the plain hex colour.
+ */
+export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#1F6FEB', 'taken', '#D9480F', 'known', '#8A96A8', '#1F6FEB'] as const;
+
+export function overlayGeoJSON(o: MapOverlay) {
+  const features: GeoJSON.Feature[] = [];
+  if (o.route?.length) features.push({ type: 'Feature', properties: { role: 'route' }, geometry: { type: 'MultiLineString', coordinates: o.route } });
+  if (o.head) features.push({ type: 'Feature', properties: { role: 'head' }, geometry: { type: 'Point', coordinates: o.head } });
+  for (const a of o.airports ?? []) features.push({ type: 'Feature', properties: { role: 'airport', isNew: a.isNew }, geometry: { type: 'Point', coordinates: [a.lon, a.lat] } });
+  return { type: 'FeatureCollection' as const, features };
+}
+
+/** Bounds of route lines, padded a little. */
+export function routeBounds(lines: [number, number][][]): [number, number, number, number] | null {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const l of lines) for (const [lon, lat] of l) { w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
+  if (!Number.isFinite(w)) return null;
+  const pad = 0.03;
+  return [w - pad, s - pad, e + pad, n + pad];
+}

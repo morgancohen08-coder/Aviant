@@ -1,0 +1,152 @@
+/**
+ * The post-flight reveal: the route draws itself, new hexes pop in, hexes
+ * taken from other pilots flip with their display name, airports get
+ * stamped and the totals tick up. Skippable, and it jumps straight to the
+ * finished picture when the phone asks for reduced motion.
+ *
+ * Everything shown comes from the server (my_flight_reveal); this screen
+ * only animates it.
+ */
+import { cellsToGeoJSON, gameConfig, planReveal, revealFrame, type RevealPlan } from '@airspace/core';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ScrollView, Text, View } from 'react-native';
+import { colors } from '../../brand';
+import HexMap from '../../components/HexMap';
+import { Button, ErrorText, Loading, Screen } from '../../components/ui';
+import { routeBounds, textToH3, type HexFeatures } from '../../lib/hexes';
+import { supabase } from '../../lib/supabase';
+import { fmtDate } from '../../lib/time';
+
+interface RevealData {
+  flight: { id: string; status: string; started_at: string | null; airborne_km: number | null; airborne_sec: number | null; flags: string[] };
+  route: { coordinates: [number, number][][] } | null;
+  cells: { cell: string; new: boolean; taken: boolean; taken_from: string | null }[];
+  airports: { ident: string; name: string; lat: number; lon: number; new: boolean }[];
+  totals: { hexes: number; airports: number };
+}
+
+/** About 5 to 10 seconds, longer for longer flights. */
+const durationMs = (vertices: number) => Math.min(10_000, Math.max(5_000, 4_000 + vertices * 3));
+const FRAME_MS = 50;
+
+export default function Reveal() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [data, setData] = useState<RevealData | null>(null);
+  const [error, setError] = useState('');
+  const [progress, setProgress] = useState(0);
+  const [run, setRun] = useState(0);
+  const reduceMotion = useRef(false);
+  const skipped = useRef(false);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; }).catch(() => {});
+    supabase.rpc('my_flight_reveal', { p_flight: id }).then(({ data: d, error: e }) => {
+      if (e) setError(e.message);
+      else if (!d) setError('Flight not found.');
+      else setData(d as RevealData);
+    });
+  }, [id]);
+
+  const plan: RevealPlan | null = useMemo(() => data && planReveal({
+    route: data.route?.coordinates ?? [],
+    cells: data.cells.map((c) => ({ cell: textToH3(c.cell), isNew: c.new, taken: c.taken, takenFrom: c.taken_from })),
+    airports: data.airports.map((a) => ({ ...a, isNew: a.new })),
+    totals: data.totals,
+  }, gameConfig.hex.resolution), [data]);
+
+  // One polygon per cell, built once.
+  const polygons = useMemo(() => {
+    const m = new Map<string, HexFeatures['features'][number]>();
+    for (const c of plan?.cells ?? []) m.set(c.cell, cellsToGeoJSON([c.cell], { kind: c.taken ? 'taken' : c.isNew ? 'new' : 'known' }).features[0]!);
+    return m;
+  }, [plan]);
+  const fitTo = useMemo(() => (plan ? routeBounds(plan.lines) : null), [plan]);
+
+  // The animation clock.
+  useEffect(() => {
+    if (!plan) return;
+    skipped.current = false;
+    if (reduceMotion.current) { setProgress(1); return; }
+    const total = durationMs(plan.vertexCount);
+    let start: number | null = null, last = 0, raf = 0;
+    const tick = (t: number) => {
+      if (skipped.current) return;
+      start ??= t;
+      const p = Math.min(1, (t - start) / total);
+      if (t - last >= FRAME_MS || p >= 1) { last = t; setProgress(p); }
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    setProgress(0);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [plan, run]);
+
+  const frame = useMemo(() => (plan ? revealFrame(plan, progress) : null), [plan, progress]);
+  const hexes: HexFeatures = useMemo(
+    () => ({ type: 'FeatureCollection', features: (frame?.cells ?? []).map((c) => polygons.get(c.cell)!).filter(Boolean) }),
+    [frame, polygons],
+  );
+  const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo }), [frame, fitTo]);
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/flights'));
+  if (error) return <Screen><View style={{ padding: 16 }}><ErrorText>{error}</ErrorText><Button title="Back" kind="plain" onPress={close} /></View></Screen>;
+  if (!data || !frame) return <Screen><Loading /></Screen>;
+
+  const c = frame.counters;
+  const held = data.flight.status === 'flagged';
+  return (
+    <Screen>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
+        <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{data.flight.started_at ? fmtDate(data.flight.started_at) : 'Your flight'}</Text>
+        <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <HexMap hexes={hexes} overlay={overlay} />
+      </View>
+      <ScrollView style={{ maxHeight: 300, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: 16 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Stat testID="reveal-new" value={c.newHexes} label={c.newHexes === 1 ? 'new hex' : 'new hexes'} color={colors.accent} />
+          <Stat testID="reveal-taken" value={c.takeovers} label="taken" color="#D9480F" />
+          <Stat testID="reveal-airports" value={c.newAirports} label={c.newAirports === 1 ? 'new airport' : 'new airports'} color="#B08800" />
+        </View>
+        <Text testID="reveal-totals" style={{ marginTop: 10, color: colors.text, fontSize: 15 }}>
+          Your map: {c.totalHexes} {c.totalHexes === 1 ? 'hex' : 'hexes'} · {c.totalAirports} {c.totalAirports === 1 ? 'airport' : 'airports'}
+        </Text>
+        {frame.takenFrom.map((t) => (
+          <Text key={t.name ?? '-'} style={{ marginTop: 6, color: '#D9480F' }}>
+            Took {t.count} {t.count === 1 ? 'hex' : 'hexes'} from {t.name ?? 'another pilot'}
+          </Text>
+        ))}
+        {frame.airports.map((a) => (
+          <Text key={a.ident} style={{ marginTop: 6, color: colors.text }}>
+            {a.isNew ? '★ New stamp: ' : '✓ '}{a.ident} {a.name}
+          </Text>
+        ))}
+        {frame.done && c.hexes > 0 && c.newHexes === 0 && c.takeovers === 0 ? (
+          <Text style={{ marginTop: 6, color: colors.muted }}>All familiar sky this time. It still counts toward this month's boards.</Text>
+        ) : null}
+        {held && frame.done ? (
+          <Text style={{ marginTop: 6, color: colors.warn }}>On your map now. Held for review before it counts on the boards.</Text>
+        ) : null}
+        {frame.done ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Button title="Replay" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
+            <View style={{ flex: 1 }}><Button testID="reveal-done" title="Done" onPress={close} /></View>
+          </View>
+        ) : (
+          <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setProgress(1); }} />
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function Stat({ value, label, color, testID }: { value: number; label: string; color: string; testID: string }) {
+  return (
+    <View style={{ alignItems: 'center', flex: 1 }}>
+      <Text testID={testID} style={{ fontSize: 28, fontWeight: '700', color }}>{value}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13 }}>{label}</Text>
+    </View>
+  );
+}

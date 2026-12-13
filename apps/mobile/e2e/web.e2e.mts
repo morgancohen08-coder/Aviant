@@ -79,11 +79,33 @@ try {
   await page.getByText('Uploaded.').waitFor({ timeout: 20000 });
   step('uploaded a track');
   await runUntilEmpty(deps);
-  await tab('My map'); await tab('Flights');
+  // The flight opens by itself once it's scored: the post-flight reveal.
+  await page.getByTestId('reveal-skip').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(2500);
+  await shot('2a-reveal-playing');
+  await page.getByTestId('reveal-skip').click();
+  await page.getByTestId('reveal-done').waitFor();
+  await page.getByText('Your map: 72 hexes · 2 airports').waitFor();
+  await page.getByText('★ New stamp: CYQF Red Deer Regional Airport').waitFor();
+  await shot('2b-reveal-done');
+  if ((await page.getByTestId('reveal-new').textContent()) !== '72') throw new Error('expected 72 new hexes on the reveal');
+  if ((await page.getByTestId('reveal-airports').textContent()) !== '2') throw new Error('expected 2 new airports on the reveal');
+  if (Number(await page.locator('[data-hex-count]').last().getAttribute('data-hex-count')) !== 72) throw new Error('reveal map should end with 72 hexes');
+  await shot('2b-reveal-done');
+  step('post-flight reveal opened by itself: route, 72 new hexes, 2 new stamps, skip works');
+  await page.getByTestId('reveal-done').click();
   await page.getByTestId('flight-status').filter({ hasText: 'Scored' }).first().waitFor({ timeout: 10000 });
   await page.getByText(/72 hexes, \d+ new · 2 new airports/).waitFor();
   await shot('2-flights');
   step('the worker scored it: 72 hexes, 2 new airports');
+  // Replaying from the list plays through to the end without skipping.
+  await page.getByTestId('watch-flight').first().click();
+  await page.getByTestId('reveal-skip').waitFor();
+  await page.getByTestId('reveal-done').waitFor({ timeout: 20000 });
+  await page.getByText('Your map: 72 hexes · 2 airports').waitFor();
+  await page.getByTestId('reveal-done').click();
+  await page.getByTestId('watch-flight').first().waitFor();
+  step('replay from the flights list plays to the end');
 
   await tab('My map');
   await page.getByText('72 hexes flown').waitFor();
@@ -104,9 +126,12 @@ try {
     await page.getByRole('button', { name: '‹ Previous month' }).click();
     await page.waitForTimeout(300);
   }
+  // The new-hexes board depends only on this pilot (hexes held can go to an
+  // earlier pilot on a reused local database, where ties go to whoever was first).
+  await page.getByRole('button', { name: 'New hexes' }).click();
   await page.getByText('E2E Pilot (you)').waitFor({ timeout: 10000 });
   await shot('5-boards');
-  step('on the hexes-held board for the home airport');
+  step('on the new-hexes board for the home airport');
 
   if (errors.length) throw new Error(`Page errors:\n${errors.join('\n')}`);
   console.log('Web end-to-end check passed');

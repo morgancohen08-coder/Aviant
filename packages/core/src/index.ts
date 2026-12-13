@@ -23,3 +23,4 @@ export { parseCsv, parseCsvObjects } from './csv.ts';
 export { parseOurAirports, groundStops, nearestAirport, airportClimbCheck, type Airport, type GroundStop } from './airports.ts';
 export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMaster, parseCcar, type RegistryAircraft, type FaaRef } from './registry.ts';
 export { regionCells, crownTitle, weekStart, type Region, type TitleStyle } from './regions.ts';
+export { planReveal, revealFrame, ROUTE_SHARE, type RevealInput, type RevealPlan, type RevealFrame, type RevealCell, type RevealAirport } from './reveal.ts';

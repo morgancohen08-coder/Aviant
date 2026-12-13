@@ -1,7 +1,7 @@
 import { AIRCRAFT_CLASSES, gameConfig, type AircraftClass } from '@airspace/core';
 import * as DocumentPicker from 'expo-document-picker';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { colors } from '../../brand';
 import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
@@ -15,7 +15,7 @@ interface Flight {
 }
 
 const STATUS: Record<string, { label: string; color: string }> = {
-  pending: { label: 'Waiting', color: colors.muted },
+  queued: { label: 'Waiting', color: colors.muted },
   processing: { label: 'Processing', color: colors.muted },
   scored: { label: 'Scored', color: colors.ok },
   flagged: { label: 'On your map, held for review', color: colors.warn },
@@ -33,6 +33,26 @@ export default function Flights() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  // The flight just uploaded: when it finishes scoring, open the reveal.
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  const polls = useRef(0);
+
+  useEffect(() => {
+    if (!waitingFor) return;
+    polls.current = 0;
+    const timer = setInterval(async () => {
+      const { data } = await supabase.from('flights').select('status').eq('id', waitingFor).maybeSingle();
+      const status = (data as { status: string } | null)?.status;
+      if (status === 'scored' || status === 'flagged') {
+        setWaitingFor(null); setNote('');
+        router.push(`/flight/${waitingFor}`);
+      } else if (!status || ['rejected', 'duplicate', 'error'].includes(status) || ++polls.current > 90) {
+        setWaitingFor(null); setNote('');
+        load();
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [waitingFor]);
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('flights')
@@ -54,9 +74,10 @@ export default function Flights() {
       const path = `${session!.user.id}/${Date.now()}-${safeName}`;
       const up = await supabase.storage.from('tracks').upload(path, bytes, { contentType: asset.mimeType ?? 'application/octet-stream' });
       if (up.error) throw up.error;
-      const { error: e } = await supabase.rpc('submit_flight', { p_file_path: path, p_registration: registration.trim() || null, p_class: cls });
+      const { data: flightId, error: e } = await supabase.rpc('submit_flight', { p_file_path: path, p_registration: registration.trim() || null, p_class: cls });
       if (e) throw e;
-      setNote('Uploaded. Scoring takes a moment; pull to refresh.');
+      setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.');
+      setWaitingFor(flightId as string);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -104,6 +125,9 @@ export default function Flights() {
                 </P>
               ) : null}
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
+              {f.status === 'scored' || f.status === 'flagged' ? (
+                <Button testID="watch-flight" title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+              ) : null}
               <Button title="Delete" kind="danger" onPress={() => remove(f.id)} />
             </Card>
           );
