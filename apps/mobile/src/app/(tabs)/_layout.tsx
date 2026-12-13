@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlassTabBar, { barSpace } from '../../components/GlassTabBar';
 import { useStill } from '../../lib/motion';
+import { useGiftReady } from '../../lib/gift';
 import { useWide } from '../../components/ui';
 import { takeReturnTab } from '../../lib/returnTab';
 import { colors } from '../../theme';
@@ -17,6 +18,7 @@ export default function TabsLayout() {
   // iPad and wide windows: navigation down the side, like a sidebar; phones: tabs along the bottom.
   const wide = useWide();
   const still = useStill();
+  const giftReady = useGiftReady();
   const insets = useSafeAreaInsets();
   // Phones: a floating glass bar. Screens leave room under their content for
   // it, except the map, which runs underneath so the glass has something to show.
@@ -41,6 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'My map', tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
       <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
       <Tabs.Screen name="boards" options={{ title: 'Leaderboards', tabBarLabel: 'Leaders', tabBarIcon: icon('podium') }} />
+      <Tabs.Screen name="challenges" options={{ title: 'Challenges', tabBarIcon: icon('trophy'), tabBarBadge: giftReady ? '' : undefined, tabBarAccessibilityLabel: giftReady ? 'Challenges, gift box ready' : undefined }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings') }} />
     </Tabs>

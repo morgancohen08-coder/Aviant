@@ -121,7 +121,7 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
             }
           };
           return (
-            <TabItem key={route.key} label={label} focused={focused} still={still} onPress={onPress}
+            <TabItem key={route.key} label={label} focused={focused} still={still} onPress={onPress} dot={options.tabBarBadge !== undefined}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               testID={options.tabBarButtonTestID} icon={options.tabBarIcon} />
           );
@@ -141,8 +141,8 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
 
 type IconFn = BottomTabBarProps['descriptors'][string]['options']['tabBarIcon'];
 
-function TabItem({ label, focused, still, onPress, onLongPress, testID, icon }: {
-  label: string; focused: boolean; still: boolean; onPress: () => void; onLongPress: () => void; testID?: string; icon: IconFn;
+function TabItem({ label, focused, still, onPress, onLongPress, testID, icon, dot }: {
+  label: string; focused: boolean; still: boolean; onPress: () => void; onLongPress: () => void; testID?: string; icon: IconFn; dot?: boolean;
 }) {
   const press = useRef(new Animated.Value(1)).current;
   const lift = useRef(new Animated.Value(focused ? 1 : 0)).current;
@@ -166,7 +166,10 @@ function TabItem({ label, focused, still, onPress, onLongPress, testID, icon }: 
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
     >
       <Animated.View style={{ alignItems: 'center', transform: [{ scale: Animated.multiply(press, lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] })) }] }}>
-        {icon ? icon({ focused, color: tint, size: 23 }) : <Ionicons name="ellipse" size={23} color={tint} />}
+        <View>
+          {icon ? icon({ focused, color: tint, size: 23 }) : <Ionicons name="ellipse" size={23} color={tint} />}
+          {dot ? <View testID="tab-dot" style={{ position: 'absolute', top: -1, right: -4, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.rival, borderWidth: 1.5, borderColor: colors.card }} /> : null}
+        </View>
         <Text numberOfLines={1} style={{ fontSize: 10.5, lineHeight: 14, marginTop: 2, fontWeight: focused ? '800' : '600', color: tint }}>{label}</Text>
       </Animated.View>
     </Pressable>

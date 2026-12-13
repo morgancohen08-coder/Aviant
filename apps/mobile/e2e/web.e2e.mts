@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import pg from 'pg';
-import { parseOurAirports } from '@airspace/core';
+import { parseOurAirports, SHOP_ITEMS } from '@airspace/core';
 import { importAirports, runUntilEmpty, supabaseStorage, syncRegions } from '@airspace/server';
 import { localSupabase, makeEnv } from '../../../packages/server/test/helpers.ts';
 import { serveDist } from '../../../scripts/lib/serve-dist.ts';
@@ -164,6 +164,52 @@ try {
   await page.getByTestId('lifetime-stats').waitFor();
   step('airport stamps (passport, from Profile): CYBW and CYQF');
 
+  // Coins: gift box, weekly challenges, the shop and wearing what you bought.
+  await db.query(`insert into public.game_settings (key, value) values ('challenges_any_week', 'true') on conflict (key) do update set value = 'true'`);
+  const meId = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
+  await page.getByTestId('tab-dot').waitFor();
+  await tab('Challenges');
+  await page.getByTestId('challenge').nth(2).waitFor();
+  await page.getByTestId('challenge-view').getByRole('button', { name: 'Gift box', exact: true }).click();
+  await page.getByTestId('open-gift').click();
+  await page.getByTestId('gift-opened').waitFor();
+  await page.getByTestId('tab-dot').waitFor({ state: 'detached' });
+  if ((await page.getByTestId('coin-amount').textContent()) !== '5') throw new Error(`gift should pay 5 coins: ${await page.getByTestId('coin-amount').textContent()}`);
+  await page.waitForTimeout(500);
+  await shot('13-gift-box');
+  step('gift box: a dot on the tab until opened; day 1 paid 5 coins; once a day');
+
+  await db.query(`update public.pilot_challenges set template = case slot when 1 then 'flights-1' when 2 then 'airports-2' else 'crew-1' end where pilot = $1`, [meId]);
+  await page.getByTestId('challenge-view').getByRole('button', { name: 'Weekly', exact: true }).click();
+  await page.getByTestId('collect-1').click();
+  await page.getByTestId('coin-amount').filter({ hasText: /^25$/ }).waitFor();
+  await page.getByTestId('collect-2').click();
+  await page.getByTestId('coin-amount').filter({ hasText: /^55$/ }).waitFor();
+  await page.getByTestId('swap-3').click();
+  await page.getByRole('button', { name: 'Swap (40 coins)', exact: true }).waitFor();
+  await page.waitForTimeout(400);
+  await shot('14-challenges');
+  step('challenges: collected two (20 + 30 coins), first swap free, the next costs 40');
+
+  await db.query(`insert into public.coin_ledger (pilot, amount, reason, ref) values ($1, 1000, 'gift', 'e2e-topup')`, [meId]);
+  await page.getByTestId('challenge-view').getByRole('button', { name: 'Shop', exact: true }).click();
+  await page.getByTestId('shop-item').nth(5).waitFor();
+  await page.getByTestId('coin-packs').waitFor();
+  const buyId = (await page.locator('[data-testid^="buy-glyph-"]').first().getAttribute('data-testid'))!.slice(4);
+  const bought = SHOP_ITEMS.find((i) => i.id === buyId)!;
+  await page.waitForTimeout(400);
+  await shot('15-shop');
+  await page.getByTestId(`buy-${buyId}`).click();
+  await page.getByTestId('shop-bought').waitFor();
+  if ((await page.getByTestId('shop-owned').count()) < 1) throw new Error('bought item should show as owned');
+  await page.getByTestId('shop-wear').click();
+  await page.getByRole('button', { name: `${bought.label} symbol`, exact: true }).click();
+  await page.getByTestId('emblem-save').click();
+  await page.getByTestId('lifetime-stats').or(page.getByTestId('coin-balance')).first().waitFor();
+  const worn = (await db.query<{ emblem: { glyph: string } }>('select emblem from public.profiles where id = $1', [meId])).rows[0]!.emblem;
+  if (worn.glyph !== bought.value) throw new Error(`emblem should now use ${bought.value}: ${JSON.stringify(worn)}`);
+  step(`shop: six items today; bought the ${bought.label} for ${bought.price} coins and wore it`);
+
   await tab('Leaders');
   // The sample flight is from November 2026, so it shows on the all-time boards.
   await page.getByRole('button', { name: 'All time', exact: true }).click();
@@ -309,8 +355,7 @@ try {
   const heldPilot = await env2.newPilot();
   const held = await env2.upload(heldPilot, 'fabricated-straight-line.gpx');
   await runUntilEmpty(deps);
-  const me = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
-  await db.query('insert into public.reviewers (user_id) values ($1) on conflict do nothing', [me]);
+  await db.query('insert into public.reviewers (user_id) values ($1) on conflict do nothing', [meId]);
   await tab('Settings');
   await page.getByTestId('open-review').click({ timeout: 10000 });
   await page.getByTestId('review-count').getByText(/held flight/).waitFor({ timeout: 10000 });
@@ -351,6 +396,7 @@ try {
   if (errors.length) throw new Error(`Page errors:\n${errors.join('\n')}`);
   console.log('Web end-to-end check passed');
 } finally {
+  await db.query(`delete from public.game_settings where key = 'challenges_any_week'`).catch(() => {});
   await browser.close();
   server.close();
   await db.end();

@@ -7,9 +7,26 @@ export const EMBLEM_SHAPES = ['hex', 'circle', 'shield', 'diamond'] as const;
 export const EMBLEM_COLORS = ['#1C5CFF', '#E8452C', '#00A884', '#FFB400', '#8A3FFC', '#FF3D7F', '#0B7285', '#2B2D42', '#F76707', '#5C940D'] as const;
 export const EMBLEM_GLYPHS = ['plane', 'star', 'mountain', 'bolt', 'compass', 'wave', 'sun', 'feather', 'initials'] as const;
 
-export type EmblemShape = (typeof EMBLEM_SHAPES)[number];
-export type EmblemGlyph = (typeof EMBLEM_GLYPHS)[number];
-export interface Emblem { shape: EmblemShape; color: string; glyph: EmblemGlyph }
+/**
+ * Shop extras, bought with coins earned in the game (never with money that
+ * affects standings): aircraft symbols drawn with 3D shading, extra badge
+ * shapes, finishes and colours. Prices and the daily rotation live in shop.ts
+ * and on the server.
+ */
+export const SHOP_SHAPES = ['roundel', 'wings', 'octagon'] as const;
+export const SHOP_COLORS = ['#00B4D8', '#C9A227', '#9AA5B1', '#D6336C', '#0F172A', '#2F9E44'] as const;
+export const SHOP_GLYPHS = ['jet', 'airliner', 'biplane', 'floatplane', 'helicopter', 'glider', 'bushplane', 'balloon'] as const;
+/** How the badge is lit: flat (free) or one of the 3D finishes. */
+export const EMBLEM_FINISHES = ['flat', 'glossy', 'chrome', 'gold', 'glass'] as const;
+
+export const ALL_SHAPES = [...EMBLEM_SHAPES, ...SHOP_SHAPES] as const;
+export const ALL_COLORS = [...EMBLEM_COLORS, ...SHOP_COLORS] as const;
+export const ALL_GLYPHS = [...EMBLEM_GLYPHS, ...SHOP_GLYPHS] as const;
+
+export type EmblemShape = (typeof ALL_SHAPES)[number];
+export type EmblemGlyph = (typeof ALL_GLYPHS)[number];
+export type EmblemFinish = (typeof EMBLEM_FINISHES)[number];
+export interface Emblem { shape: EmblemShape; color: string; glyph: EmblemGlyph; finish?: EmblemFinish }
 
 /** A pilot without a chosen emblem gets a stable one from their id, so boards never look blank. */
 export function defaultEmblem(seed: string): Emblem {
@@ -25,9 +42,10 @@ export function defaultEmblem(seed: string): Emblem {
 /** The stored value if it's a valid emblem, else the default for the seed. */
 export function emblemOrDefault(value: unknown, seed: string): Emblem {
   const v = value as Partial<Emblem> | null;
-  if (v && (EMBLEM_SHAPES as readonly string[]).includes(v.shape as string)
-    && (EMBLEM_COLORS as readonly string[]).includes(v.color as string)
-    && (EMBLEM_GLYPHS as readonly string[]).includes(v.glyph as string)) return v as Emblem;
+  if (v && (ALL_SHAPES as readonly string[]).includes(v.shape as string)
+    && (ALL_COLORS as readonly string[]).includes(v.color as string)
+    && (ALL_GLYPHS as readonly string[]).includes(v.glyph as string)
+    && (v.finish === undefined || (EMBLEM_FINISHES as readonly string[]).includes(v.finish))) return v as Emblem;
   return defaultEmblem(seed);
 }
 

@@ -28,3 +28,4 @@ export { rankedReplay, clubReplay, type Touch, type RankedChange, type ClubCell 
 export * from './emblem.ts';
 export * from './milestones.ts';
 export * from './rewards.ts';
+export * from './shop.ts';

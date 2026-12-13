@@ -1,5 +1,9 @@
-/** Design your emblem: shape, colour and symbol. Shown on boards, the ranked map and your share cards. */
-import { EMBLEM_COLORS, EMBLEM_GLYPHS, EMBLEM_SHAPES, emblemOrDefault, type Emblem as EmblemT } from '@airspace/core';
+/**
+ * Design your emblem: shape, colour, symbol and finish. Shown on boards, the
+ * ranked map and your share cards. Shop extras you own appear alongside the
+ * free ones; the rest show a lock and a link to the shop.
+ */
+import { EMBLEM_COLORS, EMBLEM_GLYPHS, EMBLEM_SHAPES, emblemOrDefault, SHOP_ITEMS, type Emblem as EmblemT, type EmblemFinish, type ShopKind } from '@airspace/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -11,6 +15,8 @@ import { colors, type } from '../theme';
 
 const GLYPH_LABEL: Record<string, string> = { plane: 'Plane', star: 'Star', mountain: 'Peaks', bolt: 'Bolt', compass: 'Compass', wave: 'Waves', sun: 'Sun', feather: 'Feather', initials: 'Initials' };
 const SHAPE_LABEL: Record<string, string> = { hex: 'Hex', circle: 'Round', shield: 'Shield', diamond: 'Diamond' };
+for (const i of SHOP_ITEMS) (i.kind === 'glyph' ? GLYPH_LABEL : i.kind === 'shape' ? SHAPE_LABEL : {} as Record<string, string>)[i.value] = i.label;
+const shopValues = (kind: ShopKind) => SHOP_ITEMS.filter((i) => i.kind === kind);
 
 export default function EmblemEditor() {
   const { session } = useSession();
@@ -18,12 +24,14 @@ export default function EmblemEditor() {
   const [e, setE] = useState<EmblemT | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [owned, setOwned] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     supabase.from('profiles').select('display_name, emblem').single().then(({ data }) => {
       setName(data?.display_name ?? '');
       setE(emblemOrDefault(data?.emblem, session?.user.id ?? 'me'));
     });
+    supabase.from('pilot_items').select('item').then(({ data }) => setOwned(new Set((data ?? []).map((r) => r.item as string))));
   }, [session]);
 
   const save = async () => {
@@ -36,6 +44,12 @@ export default function EmblemEditor() {
 
   if (!e) return <Screen><Loading /></Screen>;
   const pick = (k: keyof EmblemT, v: string) => setE({ ...e, [k]: v } as EmblemT);
+  const has = (kind: ShopKind, value: string) => owned.has(SHOP_ITEMS.find((i) => i.kind === kind && i.value === value)!.id);
+  const shapes = [...EMBLEM_SHAPES, ...shopValues('shape').filter((i) => has('shape', i.value)).map((i) => i.value)] as EmblemT['shape'][];
+  const glyphs = [...EMBLEM_GLYPHS, ...shopValues('glyph').filter((i) => has('glyph', i.value)).map((i) => i.value)] as EmblemT['glyph'][];
+  const colorsList = [...EMBLEM_COLORS, ...shopValues('color').filter((i) => has('color', i.value)).map((i) => i.value)];
+  const finishes = ['flat', ...shopValues('finish').filter((i) => has('finish', i.value)).map((i) => i.value)] as EmblemFinish[];
+  const lockedCount = SHOP_ITEMS.filter((i) => !owned.has(i.id)).length;
   const option = (on: boolean) => ({
     alignItems: 'center' as const, padding: 8, borderRadius: 14, borderWidth: 2,
     borderColor: on ? colors.accent : 'transparent', backgroundColor: on ? colors.accentSoft : 'transparent',
@@ -53,7 +67,7 @@ export default function EmblemEditor() {
           <Card>
             <H>Shape</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {EMBLEM_SHAPES.map((s) => (
+              {shapes.map((s) => (
                 <Pressable key={s} accessibilityRole="button" accessibilityLabel={`${SHAPE_LABEL[s]} shape`} accessibilityState={{ selected: e.shape === s }} onPress={() => pick('shape', s)} style={option(e.shape === s)}>
                   <Emblem emblem={{ ...e, shape: s }} name={name} size={52} ring={colors.card} />
                   <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{SHAPE_LABEL[s]}</Text>
@@ -64,7 +78,7 @@ export default function EmblemEditor() {
           <Card>
             <H>Colour</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {EMBLEM_COLORS.map((c, i) => (
+              {colorsList.map((c, i) => (
                 <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Colour ${i + 1}`} accessibilityState={{ selected: e.color === c }} onPress={() => pick('color', c)}
                   style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 4, borderColor: e.color === c ? colors.text : colors.card }} />
               ))}
@@ -73,13 +87,29 @@ export default function EmblemEditor() {
           <Card>
             <H>Symbol</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {EMBLEM_GLYPHS.map((g) => (
+              {glyphs.map((g) => (
                 <Pressable key={g} accessibilityRole="button" accessibilityLabel={`${GLYPH_LABEL[g]} symbol`} accessibilityState={{ selected: e.glyph === g }} onPress={() => pick('glyph', g)} style={option(e.glyph === g)}>
                   <Emblem emblem={{ ...e, glyph: g }} name={name} size={52} ring={colors.card} />
                   <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{GLYPH_LABEL[g]}</Text>
                 </Pressable>
               ))}
             </View>
+          </Card>
+          <Card>
+            <H>Finish</H>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {finishes.map((f) => (
+                <Pressable key={f} testID={`finish-${f}`} accessibilityRole="button" accessibilityLabel={`${f === 'flat' ? 'Flat' : SHOP_ITEMS.find((i) => i.value === f)!.label} finish`} accessibilityState={{ selected: (e.finish ?? 'flat') === f }} onPress={() => pick('finish', f)} style={option((e.finish ?? 'flat') === f)}>
+                  <Emblem emblem={{ ...e, finish: f }} name={name} size={52} ring={colors.card} />
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{f === 'flat' ? 'Flat' : SHOP_ITEMS.find((i) => i.value === f)!.label.replace(' 3D', '')}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {lockedCount ? (
+              <Pressable testID="emblem-to-shop" accessibilityRole="button" accessibilityLabel="Open the shop" onPress={() => router.push('/challenges?view=shop')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+                <Text style={{ color: colors.accent, fontWeight: '700' }}>Aircraft, 3D finishes and more colours in the shop</Text>
+              </Pressable>
+            ) : null}
           </Card>
           <View style={{ marginHorizontal: 20, marginTop: 8 }}>
             <ErrorText>{error}</ErrorText>
