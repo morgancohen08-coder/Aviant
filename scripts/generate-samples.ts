@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TrackPoint } from '../packages/core/src/types.ts';
+import { circuit, departure, landing, off } from './lib/airfield.ts';
 import { hold, simulate, toGpx, toKmlGxTrack, toForeFlightKml, type Leg } from './lib/simulate.ts';
 
 const OUT = join(import.meta.dirname, '..', 'samples');
@@ -16,53 +17,6 @@ const CYBW = { lat: 51.103982, lon: -114.369378, elevFt: 3940 };
 const CYQF = { lat: 52.182201, lon: -113.893997, elevFt: 2968 };
 const CYYC = { lat: 51.118822, lon: -114.009933, elevFt: 3557 };
 const CYVR = { lat: 49.193901, lon: -123.183998, elevFt: 14 };
-
-/** Offset a position by km north and east. */
-const off = (p: { lat: number; lon: number }, northKm: number, eastKm: number) => ({
-  lat: p.lat + northKm / 111.32,
-  lon: p.lon + eastKm / (111.32 * Math.cos((p.lat * Math.PI) / 180)),
-});
-
-/** Taxi out, run-up, and a take-off roll heading east from an airport. */
-function departure(apt: { lat: number; lon: number; elevFt: number }): { start: { lat: number; lon: number; altFt: number }; legs: Leg[] } {
-  const apron = off(apt, 0.35, -0.2);
-  const hold1 = off(apt, 0, -1.0);
-  return {
-    start: { ...apron, altFt: apt.elevFt },
-    legs: [
-      { to: hold1, altFt: apt.elevFt, speedKt: 12 },
-      hold(hold1, apt.elevFt, 150),
-      { to: off(apt, 0, -0.2), altFt: apt.elevFt, speedKt: 45 }, // roll
-      { to: off(apt, 0.05, 1.2), altFt: apt.elevFt + 400, speedKt: 70 }, // lift-off and initial climb
-    ],
-  };
-}
-
-/** One left-hand circuit at 1,000 ft above the airport, ending on short final. */
-function circuit(apt: { lat: number; lon: number; elevFt: number }): Leg[] {
-  const tpa = apt.elevFt + 1000;
-  return [
-    { to: off(apt, 0.1, 3.0), altFt: apt.elevFt + 700, speedKt: 75 },
-    { to: off(apt, 2.2, 3.0), altFt: tpa, speedKt: 80 }, // crosswind
-    { to: off(apt, 2.2, -4.5), altFt: tpa, speedKt: 95 }, // downwind
-    { to: off(apt, 0, -4.5), altFt: apt.elevFt + 600, speedKt: 80 }, // base
-    { to: off(apt, 0, -1.0), altFt: apt.elevFt + 50, speedKt: 70 }, // final
-    { to: off(apt, 0, 0.0), altFt: apt.elevFt, speedKt: 60 }, // touchdown
-    { to: off(apt, 0.05, 1.2), altFt: apt.elevFt + 400, speedKt: 70 }, // touch and go
-  ];
-}
-
-function landing(apt: { lat: number; lon: number; elevFt: number }): Leg[] {
-  const tpa = apt.elevFt + 1000;
-  return [
-    { to: off(apt, 2.2, -4.5), altFt: tpa, speedKt: 95 },
-    { to: off(apt, 0, -4.5), altFt: apt.elevFt + 600, speedKt: 80 },
-    { to: off(apt, 0, -1.0), altFt: apt.elevFt + 50, speedKt: 70 },
-    { to: off(apt, 0, 0.3), altFt: apt.elevFt, speedKt: 55 },
-    { to: off(apt, 0, 0.9), altFt: apt.elevFt, speedKt: 25 },
-    { to: off(apt, 0.35, 0.6), altFt: apt.elevFt, speedKt: 10 },
-  ];
-}
 
 // 1. Circuits at Springbank: four touch-and-goes, then a full stop.
 const dep = departure(CYBW);
@@ -299,4 +253,42 @@ console.log(`Wrote samples to ${OUT}`);
     row('AAC', 'Piper', 'PA-28-235', 'Aeroplane', 'Piston', '1'),
   ];
   write('registry/tc/carscurr.txt', rows.join('\r\n') + '\r\n\r\n8 rows selected.\r\n');
+}
+
+// 12. A training flight with steep turns at altitude: two 360s of about 300 m
+// radius at 100 kt, each in under 40 seconds. Over a 30-second window the
+// aircraft hardly moves, though it never slows down.
+{
+  const d = departure(CYBW);
+  const centre = off(CYBW, 12, 14);
+  const alt = CYBW.elevFt + 2500;
+  const orbit: Leg[] = [];
+  for (let lap = 0; lap < 2; lap++) {
+    for (let k = 1; k <= 12; k++) {
+      const a = (k / 12) * 2 * Math.PI;
+      orbit.push({ to: off(centre, 0.3 * Math.cos(a), 0.3 * Math.sin(a)), altFt: alt, speedKt: 100 });
+    }
+  }
+  const steep = simulate({
+    start: d.start,
+    startTime: '2026-11-25T17:00:00Z',
+    legs: [...d.legs, { to: off(centre, 0.3, 0), altFt: alt, speedKt: 95 }, ...orbit, { to: off(CYBW, 2.2, -4.5), altFt: CYBW.elevFt + 1000, speedKt: 100 }, ...landing(CYBW).slice(1)],
+    seed: 121,
+  });
+  write('cybw-steep-turns.gpx', toGpx(steep, 'CYBW steep turns'));
+}
+
+// 13. A sharp reversal at altitude (a hairpin turn over a point of interest):
+// for a few seconds the ground speed drops below flying speed in mid-air.
+{
+  const d = departure(CYBW);
+  const turn = off(CYBW, 15, 10);
+  const alt = CYBW.elevFt + 3000;
+  const hairpin = simulate({
+    start: d.start,
+    startTime: '2026-11-26T17:00:00Z',
+    legs: [...d.legs, { to: turn, altFt: alt, speedKt: 105 }, { to: off(turn, 0.02, 0), altFt: alt, speedKt: 20 }, { to: off(CYBW, 2.2, -4.5), altFt: CYBW.elevFt + 1000, speedKt: 105 }, ...landing(CYBW).slice(1)],
+    seed: 131,
+  });
+  write('cybw-hairpin.gpx', toGpx(hairpin, 'CYBW hairpin'));
 }

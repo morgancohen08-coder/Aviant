@@ -54,6 +54,20 @@ describe('parsing', () => {
     expect(kml.points[100]!.lat).toBeCloseTo(gpx.points[100]!.lat, 6);
   });
 
+  it('keeps steep turns at altitude airborne (a fast 360 is not a stop in mid-air)', () => {
+    const v = validateTrack(parseTrackFile(sample('cybw-steep-turns.gpx')), { now: NOW });
+    const airborne = v.segments.filter((s) => s.airborne);
+    expect(airborne).toHaveLength(1);
+    // The whole flight from lift-off to touchdown is one airborne piece, turns included.
+    const mins = (airborne[0]!.points.at(-1)!.t - airborne[0]!.points[0]!.t) / 60_000;
+    expect(mins).toBeGreaterThan(15);
+  });
+
+  it('treats a few slow seconds in mid-air (a hairpin turn) as part of the flight', () => {
+    const v = validateTrack(parseTrackFile(sample('cybw-hairpin.gpx')), { now: NOW });
+    expect(v.segments.filter((s) => s.airborne)).toHaveLength(1);
+  });
+
   it('reads the ForeFlight track-log layout (Point markers, nanosecond times, accuracy arrays)', async () => {
     const gpx = parseTrackFile(sample('cybw-cyqf.gpx'));
     const ff = parseTrackFile(sample('cybw-cyqf-foreflight.kml'));

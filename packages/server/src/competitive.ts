@@ -168,8 +168,19 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
     for (const s of seasons) before.set(s, await holdersOf(client, s, cells.map((c) => c.cell)));
     // Everyone who flew it: the uploader and any crew member (shared flights).
     const pilots = (await client.query<{ pilot: string }>('select pilot from public.flight_pilots where flight_id = $1', [flightId])).rows.map((r) => r.pilot);
+    // Only the hexes these pilots hold points in on these days can change hands
+    // (before or after rescoring), and each hex replays on its own, so replaying
+    // just those keeps the cost flat however busy the month gets.
+    const touchedSql = `select distinct season, cell::text as cell from public.daily_points
+      where season = any($3::text[]) and owner = any($1::uuid[]) and day = any($2::date[])`;
+    const touched = (await client.query<{ season: string; cell: string }>(touchedSql, [pilots, days, seasons])).rows;
     for (const p of pilots) await rescoreDays(client, p, days, nowMs);
-    for (const s of seasons) if (nowMs === null || !seasonClosed(s, nowMs)) await recomputeSeason(client, s);
+    touched.push(...(await client.query<{ season: string; cell: string }>(touchedSql, [pilots, days, seasons])).rows);
+    for (const s of seasons) {
+      if (nowMs !== null && seasonClosed(s, nowMs)) continue;
+      const replay = new Set([...cells.map((c) => c.cell), ...touched.filter((t) => t.season === s).map((t) => t.cell)]);
+      await recomputeSeason(client, s, [...replay]);
+    }
     let taken = 0;
     await client.query('delete from public.flight_takeovers where flight_id = $1', [flightId]);
     for (const s of seasons) {
@@ -199,9 +210,13 @@ export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowM
 /**
  * Replay a month's ranked and club maps from daily_points, in the order the
  * hexes were flown. Only opted-in pilots count; clubs count a pilot from the
- * Monday after they joined until they leave.
+ * Monday after they joined until they leave. With `onlyCells`, just those
+ * hexes are replayed (each hex replays on its own, so the result is the same).
  */
-export async function recomputeSeason(db: pg.Pool | pg.PoolClient, season: string): Promise<void> {
+export async function recomputeSeason(db: pg.Pool | pg.PoolClient, season: string, onlyCells?: string[]): Promise<void> {
+  if (onlyCells && onlyCells.length === 0) return;
+  const only = onlyCells ? ' and dp.cell = any($2::bigint[])' : '';
+  const params: unknown[] = onlyCells ? [season, onlyCells] : [season];
   const rows = (await db.query<{ owner: string; cell: string; at: Date; flight_id: string; team: string | null }>(
     `select dp.owner, dp.cell::text as cell, dp.earned_at as at, dp.flight_id,
             (select tm.team_id::text from public.team_members tm
@@ -210,12 +225,12 @@ export async function recomputeSeason(db: pg.Pool | pg.PoolClient, season: strin
              order by tm.effective_from desc limit 1) as team
      from public.daily_points dp
      join public.profiles p on p.id = dp.owner and p.competitive_opt_in
-     where dp.season = $1`, [season])).rows;
+     where dp.season = $1${only}`, params)).rows;
   const touches: Touch[] = rows.map((r) => ({ pilot: r.owner, cell: r.cell, at: r.at.getTime(), flight: r.flight_id, team: r.team }));
   const changes = rankedReplay(touches);
   const clubs = clubReplay(touches);
-  await db.query('delete from public.ranked_changes where season = $1', [season]);
-  await db.query('delete from public.club_cells where season = $1', [season]);
+  await db.query(`delete from public.ranked_changes where season = $1${onlyCells ? ' and cell = any($2::bigint[])' : ''}`, params);
+  await db.query(`delete from public.club_cells where season = $1${onlyCells ? ' and cell = any($2::bigint[])' : ''}`, params);
   if (changes.length) {
     await db.query(
       `insert into public.ranked_changes (season, cell, holder, at, seq)

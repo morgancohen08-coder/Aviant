@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.8',
+  version: '2026-12-13.9',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -37,6 +37,12 @@ export const gameConfig = {
     minAirborneSpeedKt: 35,
     /** An airborne segment must hold minAirborneSpeedKt for this long (s). */
     minAirborneSec: 180,
+    /**
+     * A dip below flying speed shorter than this, between two fast stretches,
+     * is a tight turn or a GPS blip, not a stop: nobody lands, stops and takes
+     * off again in this time (s).
+     */
+    minStopSec: 30,
     /** And climb at least this far above the departure altitude (ft). */
     minClimbFt: 300,
     /** Allowed clock skew for "timestamps in the future" (s). */

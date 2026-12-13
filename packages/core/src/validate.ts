@@ -123,6 +123,21 @@ function windowSpeeds(points: TrackPoint[], windowMs = 30_000): number[] {
   return out;
 }
 
+/**
+ * Speed for telling flying from stopped. Over 30 seconds, to smooth GPS jitter
+ * on the ground; but well above the ground, also over 10 seconds, so a steep
+ * turn (a 360 in under 40 s barely moves the aircraft over 30 s) never looks
+ * like a stop in mid-air. Near the ground only the 30-second measure counts,
+ * so take-off and landing are judged exactly as before.
+ */
+function movingSpeeds(points: TrackPoint[], groundRefM: number | null): number[] {
+  const long = windowSpeeds(points);
+  if (groundRefM === null) return long;
+  const short = windowSpeeds(points, 10_000);
+  const high = groundRefM + cfg.minClimbFt / FT_PER_M;
+  return long.map((v, i) => (points[i]!.altM !== null && points[i]!.altM! > high ? Math.max(v, short[i]!) : v));
+}
+
 function pointSpeeds(points: TrackPoint[]): number[] {
   const out: number[] = [];
   for (let i = 1; i < points.length; i++) out.push(speedKt(points[i - 1]!, points[i]!));
@@ -136,13 +151,21 @@ function pointSpeeds(points: TrackPoint[]): number[] {
  * their endpoints; aircraft climb above it.
  */
 function classify(piece: TrackPoint[], groundRefM: number | null, cutBefore: boolean, cutAfter: boolean): Segment[] {
-  const v = windowSpeeds(piece);
+  const v = movingSpeeds(piece, groundRefM);
   const runs: { from: number; to: number; fast: boolean }[] = [];
   for (let i = 0; i < piece.length; i++) {
     const fast = v[i]! >= cfg.minAirborneSpeedKt;
     const r = runs[runs.length - 1];
     if (r && r.fast === fast) r.to = i;
     else runs.push({ from: i, to: i, fast });
+  }
+  // A short slow dip between two fast runs is a tight turn or a GPS blip, not a stop.
+  for (let k = runs.length - 2; k >= 1; k--) {
+    const r = runs[k]!;
+    if (r.fast || !runs[k - 1]!.fast || !runs[k + 1]!.fast) continue;
+    if ((piece[r.to + 1]!.t - piece[r.from - 1]!.t) / 1000 >= cfg.minStopSec) continue;
+    runs[k - 1]!.to = runs[k + 1]!.to;
+    runs.splice(k, 2);
   }
   const segs: Segment[] = runs.map((r) => {
     const points = piece.slice(r.from, r.to + 1);

@@ -234,6 +234,33 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect(map.every((c) => c.team_name === `Bravo ${tag}` && c.is_mine && c.armor === 1)).toBe(true);
   });
 
+  it('replays only the touched hexes per upload and ends up exactly where a full replay of the month does', async () => {
+    const m = isolatedSeason();
+    const d = { ...deps, now: m.now, allSeasonsOpen: true };
+    const [a, b, c] = [await pilot('Part A'), await pilot('Part B'), await pilot('Part C')];
+    const tag = Math.random().toString(36).slice(2, 7);
+    await env.db.query(`insert into public.game_settings (key, value) values ('club_join_next_week', 'true') on conflict (key) do update set value = excluded.value`);
+    await a.client.rpc('create_team', { p_name: `Part ${tag}` });
+    await env.db.query(`update public.team_members set effective_from = '-infinity' where member = $1 and left_at is null`, [a.id]);
+    // Overlapping flights in mixed upload order, same day and different days.
+    await uploadText(b, m.move('cybw-cyqf.gpx', 9));
+    await uploadText(a, m.move('cybw-circuits.gpx', 10));
+    await uploadText(c, m.move('tailwind-trainer-cybw-cyqf.gpx', 9, 18));
+    await uploadText(a, m.move('cybw-cyqf.gpx', 8));
+    await uploadText(b, m.move('cybw-circuits.gpx', 10, 20));
+    await work(d);
+    const state = async () => ({
+      ranked: (await env.db.query(`select cell::text, holder, at from public.ranked_changes where season = $1 order by cell, at, holder`, [m.season])).rows,
+      clubs: (await env.db.query(`select cell::text, team_id, armor, at from public.club_cells where season = $1 order by cell`, [m.season])).rows,
+    });
+    const partial = await state();
+    expect(partial.ranked.length).toBeGreaterThan(0);
+    expect(partial.clubs.length).toBeGreaterThan(0);
+    await env.db.query(`insert into public.jobs (kind, payload) values ('recompute_season', jsonb_build_object('season', $1::text))`, [m.season]);
+    await work(d);
+    expect(await state()).toEqual(partial);
+  });
+
   it('lets testing mode count club members from the start, and production from next Monday', async () => {
     const c = await env.db.connect();
     try {
