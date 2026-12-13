@@ -113,7 +113,7 @@ export default function MyMap() {
         <HexMap hexes={hexes} padding={{ top: 120, bottom: 220, left: 40, right: 40 }} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-          <Segmented value={mode} onChange={setMode} options={MODES} floating />
+          <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES} floating />
           {mode !== 'personal' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 10, marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
               <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setSeason(shiftSeason(season, -1))} style={{ padding: 6 }}><Icon name="chevron-back" color={colors.accent} /></Pressable>

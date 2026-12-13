@@ -66,12 +66,12 @@ async function session(name: string, opts: { width: number; height: number; dark
   await page.getByTestId('sign-in').click();
   await page.getByTestId('hex-total').waitFor({ timeout: 20000 });
   await shot('1-map-personal');
-  await page.getByRole('button', { name: 'Ranked', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Ranked', exact: true }).click();
   await toMonth();
   await shot('2-map-ranked');
-  await page.getByRole('button', { name: 'Club', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Club', exact: true }).click();
   await shot('3-map-club');
-  await page.getByRole('button', { name: 'Personal', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
   await tab('Flights');
   await page.getByTestId('watch-flight').first().waitFor();
   await shot('4-flights');
@@ -101,8 +101,8 @@ async function session(name: string, opts: { width: number; height: number; dark
   await tab('Airports');
   await page.getByTestId('stamp').first().waitFor();
   await shot('7-airports');
-  await tab('Boards');
-  for (let i = 0; i < 24 && !(await page.getByText(/· 2026-11$/).isVisible()); i++) { await page.getByRole('button', { name: '‹ Previous month' }).click(); await page.waitForTimeout(150); }
+  await tab('Leaders');
+  await page.getByRole('button', { name: 'All time', exact: true }).click();
   await page.getByRole('button', { name: 'New hexes', exact: true }).click();
   await page.getByTestId('board-row').first().waitFor();
   await shot('8-boards');

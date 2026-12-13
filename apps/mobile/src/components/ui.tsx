@@ -96,11 +96,13 @@ export function Field(props: TextInputProps & { label: string }) {
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, floating, scroll }: {
-  value: T; options: { value: T; label: string; icon?: IconName }[]; onChange: (v: T) => void; floating?: boolean; scroll?: boolean;
+export function Segmented<T extends string>({ value, options, onChange, floating, scroll, testID, soft }: {
+  value: T; options: { value: T; label: string; icon?: IconName }[]; onChange: (v: T) => void; floating?: boolean; scroll?: boolean; testID?: string;
+  /** Lighter selected state, for secondary filters under a main choice. */
+  soft?: boolean;
 }) {
   const row = (
-    <View style={{ flexDirection: 'row', flexWrap: scroll ? 'nowrap' : 'wrap', gap: space.sm, marginHorizontal: floating || scroll ? space.lg : 0, marginTop: space.md, ...(floating ? { alignSelf: 'center' } : {}) }}>
+    <View testID={testID} style={{ flexDirection: 'row', flexWrap: scroll ? 'nowrap' : 'wrap', gap: space.sm, marginHorizontal: floating || scroll ? space.lg : 0, marginTop: space.md, ...(floating ? { alignSelf: 'center' } : {}) }}>
       {options.map((o) => {
         const on = value === o.value;
         return (
@@ -115,12 +117,12 @@ export function Segmented<T extends string>({ value, options, onChange, floating
               flexGrow: floating || scroll ? 0 : 1,
               paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill,
               borderWidth: 1.5, borderColor: on ? colors.accent : colors.line,
-              backgroundColor: on ? colors.accent : colors.card,
+              backgroundColor: on ? (soft ? colors.accentSoft : colors.accent) : colors.card,
               shadowColor: '#000', shadowOpacity: floating ? 0.12 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 2 },
             }}
           >
-            {o.icon ? <Ionicons name={o.icon} size={16} color={on ? colors.accentText : colors.text} /> : null}
-            <Text style={{ fontSize: 15, fontWeight: '700', color: on ? colors.accentText : colors.text }}>{o.label}</Text>
+            {o.icon ? <Ionicons name={o.icon} size={16} color={on ? (soft ? colors.accent : colors.accentText) : colors.text} /> : null}
+            <Text style={{ fontSize: 15, fontWeight: '700', color: on ? (soft ? colors.accent : colors.accentText) : colors.text }}>{o.label}</Text>
           </Pressable>
         );
       })}

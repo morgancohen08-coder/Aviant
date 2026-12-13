@@ -69,11 +69,11 @@ try {
   step('signed up, accepted the game-only welcome, landed on an empty personal map');
 
   // Before opting in, the ranked map says why it's empty and offers the switch.
-  await page.getByRole('button', { name: 'Ranked', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Ranked', exact: true }).click();
   await page.getByTestId('opt-in-prompt').waitFor({ timeout: 10000 });
   await page.getByTestId('join-maps').click();
   await page.getByTestId('opt-in-prompt').waitFor({ state: 'detached', timeout: 10000 });
-  await page.getByRole('button', { name: 'Personal', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
   step('ranked map explains it needs the opt-in, and opting in from there works');
   // The welcome is shown once per account.
   await page.reload();
@@ -137,41 +137,38 @@ try {
   await shot('4-airports');
   step('airport stamps: CYBW and CYQF');
 
-  await tab('Boards');
-  // The sample flight is from November 2026: step back to that season.
-  for (let i = 0; i < 24 && !(await page.getByText(/· 2026-11$/).isVisible()); i++) {
-    await page.getByRole('button', { name: '‹ Previous month' }).click();
-    await page.waitForTimeout(300);
-  }
+  await tab('Leaders');
+  // The sample flight is from November 2026, so it shows on the all-time boards.
+  await page.getByRole('button', { name: 'All time', exact: true }).click();
   // The new-hexes board depends only on this pilot (hexes held can go to an
   // earlier pilot on a reused local database, where ties go to whoever was first).
-  await page.getByRole('button', { name: 'New hexes' }).click();
-  await page.getByText('E2E Pilot (you)').waitFor({ timeout: 10000 });
-  // A past month says whether it's final (no countdowns, just a date).
-  if (!/Final standings|Late uploads still count until \d{4}-\d{2}-\d{2}/.test(await page.getByTestId('season-note').textContent() ?? '')) throw new Error('missing season note');
+  await page.getByRole('button', { name: 'New hexes', exact: true }).click();
+  await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
   await shot('5-boards');
-  step('on the new-hexes board for the home airport');
+  step('on the all-time new-hexes board for the home airport');
 
-  // Ranked is won by hex-days held (by flight time); clubs have their own board.
-  await page.getByRole('button', { name: 'Hex-days held' }).click();
-  await page.getByText('E2E Pilot (you)').waitFor({ timeout: 10000 });
-  await page.getByText(/hex-days$/).first().waitFor();
-  await page.getByRole('button', { name: 'Clubs', exact: true }).click();
-  await page.getByText(/Clubs · all clubs · 2026-11/).waitFor();
-  step('hex-days board lists us; clubs board opens');
+  // Ranked is won by hex-days held (by flight time); clubs have their own board; no hours board.
+  await page.getByRole('button', { name: 'Hex-days held', exact: true }).click();
+  await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Days flown', exact: true }).click();
+  await page.getByText(/One per Zulu day/).waitFor();
+  if (await page.getByRole('button', { name: /hours/i }).count()) throw new Error('there must be no hours board');
+  await page.getByTestId('board-kind').getByRole('button', { name: 'Club', exact: true }).click();
+  await page.getByRole('button', { name: 'Hexes held', exact: true }).waitFor();
+  step('hex-days and days-flown boards list us; club boards open; no hours board');
 
   // Three maps: the ranked map shows this month's owners.
   await tab('My map');
-  await page.getByRole('button', { name: 'Ranked' }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Ranked', exact: true }).click();
   for (let i = 0; i < 24 && (await page.getByTestId('map-season').textContent()) !== '2026-11'; i++) {
     await page.getByRole('button', { name: 'Previous month', exact: true }).click();
     await page.waitForTimeout(200);
   }
   await page.getByText(/You own 72 of \d+ hexes/).waitFor({ timeout: 10000 });
   await shot('5b-ranked-map');
-  await page.getByRole('button', { name: 'Club', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Club', exact: true }).click();
   await page.getByText(/club hexes|No club hexes/).first().waitFor();
-  await page.getByRole('button', { name: 'Personal' }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
   await page.getByText('72 hexes flown').waitFor();
   step('map toggle: ranked shows our 72 hexes owned, club and personal switch');
 
@@ -191,9 +188,9 @@ try {
   await page.getByText(/counts from \d{4}-\d{2}-\d{2}/).waitFor();
   await shot('5c-club');
   await tab('My map');
-  await page.getByRole('button', { name: 'Club', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Club', exact: true }).click();
   await page.getByTestId('map-hint').getByText(/membership counts from \d{4}-\d{2}-\d{2}/).waitFor({ timeout: 10000 });
-  await page.getByRole('button', { name: 'Personal', exact: true }).click();
+  await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
   step('started a club: code shown, membership counts from next Monday');
 
   // Shared flight: another pilot uploaded circuits and gives us the crew code.
@@ -238,7 +235,9 @@ try {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await db.query('update public.profiles set competitive_opt_in = true, home_airport = $2 where id = $1', [bee.id, apt]);
   await runUntilEmpty(deps);
-  await tab('Boards');
+  await tab('Leaders');
+  await page.getByTestId('board-kind').getByRole('button', { name: 'Ranked', exact: true }).click();
+  await page.getByRole('button', { name: 'All time', exact: true }).click();
   await page.getByRole('button', { name: 'New hexes', exact: true }).click();
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Bee Instructor: report or block' }).click();

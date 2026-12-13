@@ -1,154 +1,216 @@
-import { crownTitle, emblemOrDefault, gameConfig, seasonStatus, type TitleStyle } from '@airspace/core';
-import PilotActions, { type Target } from '../../components/PilotActions';
-import { useBlocks } from '../../lib/blocks';
+/**
+ * Leaderboards: Ranked (pilots) and Club, by category and period
+ * (last 7 days, this month in Zulu time, all time), plus this week's region crowns.
+ *
+ * Safety (principles 1 and 4): no board ranks hours. "Days flown" counts one per
+ * Zulu day and "Distance" is the tapered, class-weighted distance, so long days
+ * never pull ahead.
+ */
+import { crownTitle, emblemOrDefault, gameConfig, type TitleStyle } from '@airspace/core';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { colors } from '../../theme';
-import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Segmented } from '../../components/ui';
 import Emblem from '../../components/Emblem';
+import PilotActions, { type Target } from '../../components/PilotActions';
 import ShareStory from '../../components/ShareStory';
+import { Card, Column, ErrorText, H, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
+import { useBlocks } from '../../lib/blocks';
 import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
-import { currentSeason, shiftSeason, today } from '../../lib/time';
+import { today } from '../../lib/time';
+import { colors, radius, space, type } from '../../theme';
 
-type Board = 'held' | 'new' | 'distance' | 'airports' | 'crowns' | 'clubs' | 'regions';
-const BOARDS: { value: Board; label: string; rpc?: string; col?: string; unit?: string }[] = [
-  { value: 'held', label: 'Hex-days held', rpc: 'leaderboard_held', col: 'hex_days', unit: 'hex-days' },
-  { value: 'new', label: 'New hexes', rpc: 'leaderboard_new', col: 'new_hexes', unit: 'new' },
-  { value: 'distance', label: 'Distance', rpc: 'leaderboard_distance', col: 'distance_points', unit: 'pts' },
-  { value: 'airports', label: 'New airports', rpc: 'leaderboard_airports', col: 'new_airports', unit: 'airports' },
-  { value: 'crowns', label: 'Crowns', rpc: 'leaderboard_crowns', col: 'bonus', unit: 'pts' },
-  { value: 'clubs', label: 'Clubs', rpc: 'leaderboard_clubs', col: 'hexes', unit: 'hexes' },
-  { value: 'regions', label: 'Regions' },
+type BoardKind = 'pilots' | 'clubs' | 'regions';
+type Category = 'hex_days' | 'new_hexes' | 'airports' | 'distance' | 'days_flown' | 'crowns';
+type Period = '7d' | 'month' | 'all';
+type Scope = 'home' | 'all';
+
+const CATEGORIES: { value: Category; label: string; clubLabel?: string; unit: string; icon: IconName; note: string; pilotsOnly?: boolean }[] = [
+  { value: 'hex_days', label: 'Hex-days held', clubLabel: 'Hexes held', unit: 'hex-days', icon: 'flag', note: 'One hex owned for one day is one hex-day, counted by flight time. Hold hexes longest to win.' },
+  { value: 'new_hexes', label: 'New hexes', unit: 'new', icon: 'sparkles', note: 'Hexes flown for the first time ever.' },
+  { value: 'airports', label: 'New airports', unit: 'airports', icon: 'ribbon', note: 'Airports landed at or departed from for the first time. Touch-and-goes never count.' },
+  { value: 'distance', label: 'Distance', unit: 'pts', icon: 'navigate', note: 'Distance points, weighted by aircraft class. They taper to zero after 4 to 5 airborne hours in any 12, so long days don\'t pull ahead.' },
+  { value: 'days_flown', label: 'Days flown', unit: 'days', icon: 'calendar', note: 'One per Zulu day with a flight, however long the day. Flying often beats flying long.' },
+  { value: 'crowns', label: 'Crowns', unit: 'pts', icon: 'trophy', note: 'Weekly region crowns: 3, 2 and 1 points for the top three where at least two pilots competed.', pilotsOnly: true },
+];
+const PERIODS: { value: Period; label: string }[] = [
+  { value: '7d', label: '7 days' }, { value: 'month', label: 'This month' }, { value: 'all', label: 'All time' },
 ];
 
-interface Row { rank: number; display_name: string; is_me: boolean; [k: string]: unknown }
+interface Row { rank: number; name: string; value: number; is_me: boolean; emblem: unknown; seed: string | null; members: number | null }
 interface Standing { place: number; display_name: string; title_style: TitleStyle; score: number; is_me: boolean; emblem?: unknown; seed?: string }
 
-export default function Boards() {
+const MEDAL = ['#E8B10A', '#A7B0BE', '#C7834A'];
+
+export default function Leaderboards() {
   const pilot = useMyPilot();
-  const [board, setBoard] = useState<Board>('held');
+  const blocks = useBlocks();
+  const [kind, setKind] = useState<BoardKind>('pilots');
+  const [category, setCategory] = useState<Category>('hex_days');
+  const [period, setPeriod] = useState<Period>('month');
+  const [scope, setScope] = useState<Scope>('home');
   const [home, setHome] = useState<string | null>(null);
-  const [style, setStyle] = useState<TitleStyle>('neutral');
-  const [optIn, setOptIn] = useState(false);
+  const [optIn, setOptIn] = useState(true);
   const [rows, setRows] = useState<Row[]>([]);
   const [regions, setRegions] = useState<{ id: string; name: string; week: Standing[] }[]>([]);
   const [error, setError] = useState('');
-  const [season, setSeason] = useState(currentSeason());
-
-  // Only the latest request may fill the board: a slow answer for an earlier
-  // board or month must not overwrite the one now on screen.
-  const latest = useRef(0);
-  const blocks = useBlocks();
+  const [loading, setLoading] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
-  const load = useCallback(async (b: Board) => {
+  const cats = CATEGORIES.filter((c) => kind !== 'clubs' || !c.pilotsOnly);
+  const cat = cats.find((c) => c.value === category) ?? cats[0]!;
+  // Crowns are weekly bonuses added up by month, so they have no 7-day board.
+  const periods = cat.value === 'crowns' ? PERIODS.filter((p) => p.value !== '7d') : PERIODS;
+  const per = periods.some((p) => p.value === period) ? period : 'month';
+
+  // Only the latest request may fill the board: a slow answer for an earlier choice is dropped.
+  const latest = useRef(0);
+  const load = useCallback(async () => {
     const req = ++latest.current;
-    const stale = () => req !== latest.current;
-    setError('');
-    const { data: prof } = await supabase.from('profiles').select('home_airport, competitive_opt_in, title_style').single();
-    if (stale()) return;
-    setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in); setStyle((prof?.title_style as TitleStyle) ?? 'neutral');
-    if (b === 'regions') {
+    setError(''); setLoading(true);
+    const { data: prof } = await supabase.from('profiles').select('home_airport, competitive_opt_in').single();
+    if (req !== latest.current) return;
+    setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in);
+    if (kind === 'regions') {
       const out = [];
       for (const r of gameConfig.regions.areas) {
         const { data, error: e } = await supabase.rpc('region_standings', { p_kind: 'area', p_id: r.id, p_period: 'week', p_date: today() });
         if (e) { setError(e.message); break; }
         out.push({ id: r.id, name: r.name, week: (data as Standing[]).slice(0, 3) });
       }
-      if (!stale()) setRegions(out);
+      if (req === latest.current) { setRegions(out); setLoading(false); }
       return;
     }
-    const def = BOARDS.find((x) => x.value === b)!;
-    if (b === 'clubs') {
-      // Clubs compete everywhere, not per home airport.
-      const { data, error: e } = await supabase.rpc('leaderboard_clubs', { p_season: season });
-      if (stale()) return;
-      if (e) setError(e.message);
-      else setRows((data as (Row & { team_name: string; is_mine: boolean })[]).map((r) => ({ ...r, display_name: `${r.team_name} (${r.members} pilots, armor ${r.armor})`, is_me: r.is_mine })));
-      return;
-    }
-    if (!prof?.home_airport) { setRows([]); return; }
-    const { data, error: e } = await supabase.rpc(def.rpc!, { p_airport: prof.home_airport, p_season: season });
-    if (stale()) return;
-    if (e) setError(e.message); else setRows(data as Row[]);
-  }, [season]);
+    const { data, error: e } = await supabase.rpc('leaderboard', {
+      p_board: kind, p_category: cat.value, p_period: per, p_scope: kind === 'clubs' ? 'all' : scope,
+    });
+    if (req !== latest.current) return;
+    setLoading(false);
+    if (e) { setError(e.message); setRows([]); } else setRows(data as Row[]);
+  }, [kind, cat.value, per, scope]);
 
-  useFocusEffect(useCallback(() => { load(board); blocks.reload(); }, [board, load, blocks.reload]));
-  const def = BOARDS.find((x) => x.value === board)!;
-  const myRow = rows.find((r) => r.is_me);
-  const status = seasonStatus(season, Date.now());
-  // Set by `npm run try`, whose local worker keeps every month open for testing.
-  const testingOpen = process.env.EXPO_PUBLIC_ALL_SEASONS_OPEN === '1';
-  const seasonNote = testingOpen ? 'Testing mode: every month stays open, so older flights still count.'
-    : status.state === 'open' ? 'This month. Standings start fresh on the 1st (Zulu).'
-    : status.state === 'grace' ? `Last month. Late uploads still count until ${status.lastUploadDay} 23:59Z, then the standings are final.`
-    : status.state === 'final' ? 'Final standings.' : '';
+  useFocusEffect(useCallback(() => { load(); blocks.reload(); }, [load, blocks.reload]));
+
+  const visible = rows.filter((r) => !(r.seed && blocks.seeds.has(r.seed)));
+  const podium = visible.filter((r) => r.rank <= 3).slice(0, 3);
+  const rest = visible.filter((r) => !podium.includes(r));
+  const mine = visible.find((r) => r.is_me);
+  const unit = cat.unit;
+  const label = kind === 'clubs' ? cat.clubLabel ?? cat.label : cat.label;
+  const periodLabel = PERIODS.find((p) => p.value === per)!.label;
+  const fmt = (v: number) => (Number.isInteger(Number(v)) ? String(Number(v)) : Number(v).toFixed(1));
+  const open = (r: Row) => setTarget(kind === 'clubs' ? { kind: 'club', name: r.name } : { kind: 'pilot', seed: String(r.seed), name: r.name });
+
+  const avatar = (r: Row, size: number) => kind === 'clubs'
+    ? <View style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: r.is_me ? colors.you : colors.rival, alignItems: 'center', justifyContent: 'center' }}><Icon name="shield" size={size * 0.5} color="#FFFFFF" /></View>
+    : <Emblem emblem={emblemOrDefault(r.emblem, r.seed ?? r.name)} name={r.name} size={size} ring={colors.card} />;
 
   return (
     <Screen>
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <Column>
-        <Segmented scroll value={board} onChange={setBoard} options={BOARDS.map((b) => ({ value: b.value, label: b.label }))} />
-        {board !== 'regions' ? (
-          <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 20 }}>
-            <View style={{ flex: 1 }}><Button title="‹ Previous month" kind="plain" onPress={() => setSeason(shiftSeason(season, -1))} /></View>
-            <View style={{ flex: 1 }}><Button title="Next month ›" kind="plain" onPress={() => setSeason(shiftSeason(season, 1))} disabled={season >= currentSeason()} /></View>
+          <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg }}>
+            <Segmented testID="board-kind" value={kind} onChange={setKind} options={[
+              { value: 'pilots', label: 'Ranked', icon: 'trophy' },
+              { value: 'clubs', label: 'Club', icon: 'shield' },
+              { value: 'regions', label: 'Regions', icon: 'ribbon' },
+            ]} />
           </View>
-        ) : null}
-        {!optIn ? <Card><P muted>You're not on the boards. Turn on "Show me on the competitive map" in Profile to join. Your personal map works either way.</P></Card> : null}
-        <ErrorText>{error}</ErrorText>
-        {board === 'regions' ? (
-          regions.map((r) => (
-            <Card key={r.id}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="ribbon" color={colors.fresh} /><H>{r.name} · this week</H></View>
-              {r.week.length === 0 ? <P muted>Unclaimed this week.</P> : r.week.filter((s) => !s.seed || !blocks.seeds.has(s.seed)).map((s) => (
-                <Pressable accessibilityRole="button" key={s.place} disabled={s.is_me || !s.seed} accessibilityLabel={`${s.display_name}: report or block`} onPress={() => s.seed && setTarget({ kind: 'pilot', seed: s.seed, name: s.display_name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-                  <Emblem emblem={emblemOrDefault(s.emblem, s.seed ?? s.display_name)} name={s.display_name} size={34} ring={colors.card} />
-                  <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
-                    {crownTitle(s.place, s.title_style)} {s.display_name}{s.is_me ? ' (you)' : ''}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontWeight: '700' }}>{Number(s.score).toFixed(1)} hex-days</Text>
-                </Pressable>
-              ))}
-            </Card>
-          ))
-        ) : (
-          <Card>
-            <H>{def.label} · {board === 'clubs' ? 'all clubs' : home ?? 'no home airport'} · {season}</H>
-            {seasonNote ? <Text testID="season-note" style={{ color: colors.muted, marginBottom: 6 }}>{seasonNote}</Text> : null}
-            {board === 'held' ? <P muted>One hex owned for one day is one hex-day, counted by flight time. Hold hexes longest to win.</P> : null}
-            {board === 'clubs' ? <P muted>Hexes your club holds on the club map this month. Each pilot adds a layer of armor (up to {gameConfig.clubs.maxArmor}).</P> : null}
-            {!home && board !== 'clubs' ? <P muted>Set your home airport in Profile to see your airport's boards.</P> : null}
-            {(home || board === 'clubs') && rows.length === 0 ? <P muted>Nobody on this board yet this month.</P> : null}
-            {rows.filter((r) => !(typeof r.seed === 'string' && blocks.seeds.has(r.seed))).map((r) => (
-              <Pressable accessibilityRole="button" key={`${r.rank}-${r.display_name}`} testID="board-row" disabled={r.is_me}
-                accessibilityLabel={r.is_me ? undefined : `${board === 'clubs' ? String(r.team_name) : r.display_name}: report${board === 'clubs' ? '' : ' or block'}`}
-                onPress={() => setTarget(board === 'clubs' ? { kind: 'club', name: String(r.team_name) } : { kind: 'pilot', seed: String(r.seed), name: r.display_name })}
-                style={{
-                flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 8, marginHorizontal: -8,
-                borderRadius: 12, backgroundColor: r.is_me ? colors.accentSoft : 'transparent',
-              }}>
-                <Text style={{ width: 30, textAlign: 'center', fontSize: 17, fontWeight: '900', color: r.rank <= 3 ? colors.text : colors.muted }}>{r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</Text>
-                {board === 'clubs'
-                  ? <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: r.is_me ? colors.you : colors.rival, alignItems: 'center', justifyContent: 'center' }}><Icon name="shield" size={18} color="#FFFFFF" /></View>
-                  : <Emblem emblem={emblemOrDefault(r.emblem, (r.seed as string) ?? r.display_name)} name={r.display_name} size={34} ring={colors.card} />}
-                <Text style={{ flex: 1, color: colors.text, fontWeight: r.is_me ? '800' : '500', fontSize: 15 }}>{r.display_name}{r.is_me ? (board === 'clubs' ? ' (your club)' : ' (you)') : ''}</Text>
-                <Text style={{ color: colors.text, fontWeight: '800' }}>{String(r[def.col!])} <Text style={{ color: colors.muted, fontWeight: '600' }}>{def.unit}</Text></Text>
-              </Pressable>
-            ))}
-            {myRow && pilot ? <ShareStory testID="board-share" label={`Share your #${myRow.rank}`} story={{
-              kind: 'rank',
-              kicker: `${def.label} · ${board === 'clubs' ? 'all clubs' : home ?? ''} · ${season}`,
-              headline: `#${myRow.rank}`,
-              subtitle: board === 'clubs' ? `${myRow.display_name}` : myRow.rank <= 3 && board === 'crowns' ? crownTitle(myRow.rank, style) ?? def.label : def.label,
-              stats: [{ label: def.unit ?? '', value: String(myRow[def.col!]) }, { label: 'pilots on the board', value: String(rows.length) }],
-              pilot,
-            }} /> : null}
-          </Card>
-        )}
-        <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={blocks.reload} />
-        <Card><P muted>Tap a pilot or club to report a name or block a pilot. Seasons and days run on Zulu time. Points count fully for your first 4 airborne hours in any 12, then taper to zero at 5.</P></Card>
+          {kind !== 'regions' ? (
+            <>
+              <Segmented scroll soft value={cat.value} onChange={setCategory} options={cats.map((c) => ({ value: c.value, label: kind === 'clubs' ? c.clubLabel ?? c.label : c.label, icon: c.icon }))} />
+              <View style={{ paddingHorizontal: space.lg }}>
+                <Segmented soft value={per} onChange={setPeriod} options={periods} />
+                {kind === 'pilots' ? (
+                  <Segmented soft value={scope} onChange={setScope} options={[
+                    { value: 'home', label: home ? `Near ${home}` : 'My airport', icon: 'location' },
+                    { value: 'all', label: 'Everyone', icon: 'globe' },
+                  ]} />
+                ) : null}
+              </View>
+            </>
+          ) : null}
+
+          {!optIn ? <Card><P muted>You're not on the boards. Turn on "Show me on the competitive map" in Settings to join. Your personal map works either way.</P></Card> : null}
+          {kind === 'pilots' && scope === 'home' && !home ? <Card><P muted>Set your home airport in Settings to see pilots near you, or pick Everyone.</P></Card> : null}
+          <ErrorText>{error}</ErrorText>
+
+          {kind === 'regions' ? (
+            regions.map((r) => (
+              <Card key={r.id}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name="ribbon" color={colors.fresh} /><H>{r.name} · this week</H></View>
+                {r.week.length === 0 ? <P muted>Unclaimed this week.</P> : r.week.filter((s) => !s.seed || !blocks.seeds.has(s.seed)).map((s) => (
+                  <Pressable accessibilityRole="button" key={s.place} disabled={s.is_me || !s.seed} accessibilityLabel={`${s.display_name}: report or block`}
+                    onPress={() => s.seed && setTarget({ kind: 'pilot', seed: s.seed, name: s.display_name })}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
+                    <Emblem emblem={emblemOrDefault(s.emblem, s.seed ?? s.display_name)} name={s.display_name} size={38} ring={colors.card} />
+                    <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
+                      {crownTitle(s.place, s.title_style)} {s.display_name}{s.is_me ? ' (you)' : ''}
+                    </Text>
+                    <Text style={{ color: colors.muted, fontWeight: '700' }}>{Number(s.score).toFixed(1)} hex-days</Text>
+                  </Pressable>
+                ))}
+              </Card>
+            ))
+          ) : (
+            <>
+              <Card testID="board">
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <H>{label}</H>
+                  <Text testID="board-period" style={{ color: colors.muted, fontWeight: '700', marginBottom: space.md }}>{periodLabel}</Text>
+                </View>
+                {!loading && visible.length === 0 ? <P muted>Nobody on this board yet{per === '7d' ? ' this week' : per === 'month' ? ' this month' : ''}.</P> : null}
+
+                {podium.length ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: space.md, marginTop: space.sm, marginBottom: space.lg }}>
+                    {[podium[1], podium[0], podium[2]].map((r, i) => r ? (
+                      <Pressable key={`${r.rank}-${r.name}`} testID="board-row" accessibilityRole="button" disabled={r.is_me}
+                        accessibilityLabel={r.is_me ? `${r.name} (you)` : `${r.name}: report${kind === 'clubs' ? '' : ' or block'}`}
+                        onPress={() => open(r)}
+                        style={{ flex: 1, alignItems: 'center', gap: space.sm, paddingTop: space.md, paddingBottom: space.md, borderRadius: radius.button,
+                          backgroundColor: r.is_me ? colors.accentSoft : colors.raised, minHeight: i === 1 ? 190 : 160 }}>
+                        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: MEDAL[r.rank - 1] ?? colors.line, alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>{r.rank}</Text>
+                        </View>
+                        {avatar(r, i === 1 ? 64 : 50)}
+                        <Text numberOfLines={2} style={{ textAlign: 'center', fontWeight: '800', color: colors.text, paddingHorizontal: space.xs }}>{r.name}{r.is_me ? ' (you)' : ''}</Text>
+                        <Text style={[type.number, { fontWeight: '900', fontSize: 18, color: colors.accent }]}>{fmt(r.value)} <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '700' }}>{unit}</Text></Text>
+                      </Pressable>
+                    ) : <View key={`empty-${i}`} style={{ flex: 1 }} />)}
+                  </View>
+                ) : null}
+
+                {rest.map((r) => (
+                  <Pressable key={`${r.rank}-${r.name}`} testID="board-row" accessibilityRole="button" disabled={r.is_me}
+                    accessibilityLabel={r.is_me ? `${r.name} (you)` : `${r.name}: report${kind === 'clubs' ? '' : ' or block'}`}
+                    onPress={() => open(r)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.md, marginHorizontal: -space.sm,
+                      borderRadius: radius.button, backgroundColor: r.is_me ? colors.accentSoft : 'transparent' }}>
+                    <Text style={[type.number, { width: 28, textAlign: 'center', fontSize: 16, fontWeight: '800', color: colors.muted }]}>{r.rank}</Text>
+                    {avatar(r, 38)}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontWeight: r.is_me ? '800' : '600', fontSize: 15 }}>{r.name}{r.is_me ? ' (you)' : ''}</Text>
+                      {kind === 'clubs' && r.members != null ? <Text style={{ color: colors.muted, fontSize: 13 }}>{r.members} {r.members === 1 ? 'pilot' : 'pilots'}</Text> : null}
+                    </View>
+                    <Text style={[type.number, { color: colors.text, fontWeight: '800', fontSize: 15 }]}>{fmt(r.value)} <Text style={{ color: colors.muted, fontWeight: '600' }}>{unit}</Text></Text>
+                  </Pressable>
+                ))}
+
+                {mine && pilot ? <ShareStory testID="board-share" label={`Share your #${mine.rank}`} story={{
+                  kind: 'rank',
+                  kicker: `${label} · ${periodLabel}`,
+                  headline: `#${mine.rank}`,
+                  subtitle: kind === 'clubs' ? mine.name : scope === 'home' && home ? `Near ${home}` : 'Everyone',
+                  stats: [{ label: unit, value: fmt(mine.value) }, { label: kind === 'clubs' ? 'clubs on the board' : 'pilots on the board', value: String(visible.length) }],
+                  pilot,
+                }} /> : null}
+              </Card>
+              <Card><P muted>{cat.note}{per === 'month' ? ' Months run on Zulu time and start fresh on the 1st.' : ''}</P></Card>
+            </>
+          )}
+          <View style={{ paddingHorizontal: space.lg + 4, marginTop: space.lg }}>
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>Tap a pilot or club to report a name or block a pilot.</Text>
+          </View>
+          <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={blocks.reload} />
         </Column>
       </ScrollView>
     </Screen>
