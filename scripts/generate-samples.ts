@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TrackPoint } from '../packages/core/src/types.ts';
-import { hold, simulate, toGpx, toKmlGxTrack, type Leg } from './lib/simulate.ts';
+import { hold, simulate, toGpx, toKmlGxTrack, toForeFlightKml, type Leg } from './lib/simulate.ts';
 
 const OUT = join(import.meta.dirname, '..', 'samples');
 mkdirSync(OUT, { recursive: true });
@@ -90,6 +90,7 @@ const xc = simulate({
 });
 write('cybw-cyqf.gpx', toGpx(xc, 'CYBW to CYQF'));
 write('cybw-cyqf.kml', toKmlGxTrack(xc, 'CYBW to CYQF'));
+write('cybw-cyqf-foreflight.kml', toForeFlightKml(xc, 'CYBW - CYQF'));
 
 // 3. The same cross-country with a 12-minute GPS gap.
 const t0 = xc[0]!.t;

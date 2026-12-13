@@ -40,16 +40,25 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviewer, setReviewer] = useState(false);
+  // Save stays off until your profile has loaded, so a slow or failed load can never blank your name.
+  const [loaded, setLoaded] = useState(false);
   const blocks = useBlocks();
 
   // Reloaded each time the tab opens: the opt-in can also be turned on from the map.
   useFocusEffect(useCallback(() => {
-    supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, title_style, discoverable').single().then(({ data }) => {
-      if (!data) return;
-      setName(data.display_name); setHome(data.home_airport ?? ''); setOptIn(data.competitive_opt_in); setStyle(data.title_style); setFindable(data.discoverable);
-    });
+    let live = true;
+    const load = (tries: number) => {
+      supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, title_style, discoverable').single().then(({ data }) => {
+        if (!live) return;
+        if (!data) { if (tries > 0) setTimeout(() => live && load(tries - 1), 1000); else setError('Couldn’t load your profile. Check your connection and open Settings again.'); return; }
+        setName(data.display_name); setHome(data.home_airport ?? ''); setOptIn(data.competitive_opt_in); setStyle(data.title_style); setFindable(data.discoverable);
+        setLoaded(true); setError('');
+      });
+    };
+    load(3);
     blocks.reload();
     supabase.rpc('is_reviewer').then(({ data }) => setReviewer(data === true));
+    return () => { live = false; };
   }, [blocks.reload]));
 
   const save = async () => {
@@ -139,7 +148,7 @@ export default function Settings() {
               <Segmented value={style} onChange={setStyle} options={(['king', 'queen', 'neutral'] as const).map((v) => ({ value: v, label: [1, 2, 3].map((p) => crownTitle(p, v)).join(' / ') }))} />
               <ErrorText>{error}</ErrorText>
               {saved ? <P muted>Saved.</P> : null}
-              <Button testID="save-profile" title="Save" onPress={save} />
+              <Button testID="save-profile" title={loaded ? 'Save' : 'Loading…'} onPress={save} disabled={!loaded} />
             </Card>
           </Section>
 

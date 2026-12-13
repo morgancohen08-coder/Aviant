@@ -7,6 +7,7 @@ import { emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import Banner from '../../components/Banner';
 import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
@@ -48,7 +49,12 @@ export default function PilotProfile() {
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-            <Banner frame={p.frame_id}><Emblem emblem={emblem} name={p.display_name} size={104} ring={colors.card} /></Banner>
+            <Banner frame={p.frame_id}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+                <Emblem emblem={emblem} name={p.display_name} size={104} ring={colors.card} />
+                <AircraftAvatar testID="public-avatar" kind={avatarKind(emblem)} color={emblem.color} size={104} heading={20} />
+              </View>
+            </Banner>
           </View>
           <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
             <Text testID="public-name" style={[type.title, { color: colors.text }]}>{p.display_name}</Text>

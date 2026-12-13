@@ -54,6 +54,19 @@ describe('parsing', () => {
     expect(kml.points[100]!.lat).toBeCloseTo(gpx.points[100]!.lat, 6);
   });
 
+  it('reads the ForeFlight track-log layout (Point markers, nanosecond times, accuracy arrays)', async () => {
+    const gpx = parseTrackFile(sample('cybw-cyqf.gpx'));
+    const ff = parseTrackFile(sample('cybw-cyqf-foreflight.kml'));
+    expect(ff.format).toBe('kml');
+    expect(ff.points.length).toBe(gpx.points.length); // start/end Points are not track points
+    expect(ff.points.every((p) => p.altM !== -100000)).toBe(true);
+    expect(ff.points[100]!.t).toBe(gpx.points[100]!.t); // nanoseconds are dropped, not misread
+    const [a, b] = [validateTrack(ff, { now: NOW }), validateTrack(gpx, { now: NOW })];
+    expect(a.segments.map((s) => [s.airborne, s.points.length])).toEqual(b.segments.map((s) => [s.airborne, s.points.length]));
+    expect(a.flags).toEqual(b.flags);
+    expect(sameFlightScore(ff.points, gpx.points)).toBe(1);
+  });
+
   it('accepts bytes with a UTF-8 byte-order mark', () => {
     const withBom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), sample('cybw-circuits.gpx')]);
     expect(parseTrackFile(withBom).points.length).toBeGreaterThan(1000);

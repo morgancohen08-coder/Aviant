@@ -63,10 +63,18 @@ const tab = async (name: string) => {
   await t.click();
 };
 // Settings opens from the gear on Profile.
+// Waits until the profile has loaded (Save reads "Save", not "Loading…"); reopens once if it's slow.
 const openSettings = async () => {
-  await tab('Profile');
-  await page.getByTestId('open-settings').filter({ visible: true }).first().click();
-  await page.getByTestId('save-profile').waitFor();
+  for (let attempt = 0; ; attempt++) {
+    await tab('Profile');
+    await page.getByTestId('open-settings').filter({ visible: true }).first().click();
+    try {
+      await page.getByTestId('save-profile').filter({ hasText: /^Save$/ }).waitFor({ timeout: 12000 });
+      return;
+    } catch (e) {
+      if (attempt >= 1) throw e;
+    }
+  }
 };
 
 try {

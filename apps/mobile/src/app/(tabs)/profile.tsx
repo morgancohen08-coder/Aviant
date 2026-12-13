@@ -9,6 +9,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { colors, radius, space, type } from '../../theme';
 import Banner from '../../components/Banner';
+import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import Emblem from '../../components/Emblem';
 import ShareStory from '../../components/ShareStory';
 import type { Story } from '../../components/StoryCard';
@@ -93,12 +94,20 @@ export default function Profile() {
         {/* Hero: banner (your frame), emblem (tap to redesign), name, title and level. */}
         <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
           <Banner testID="profile-banner" frame={wear.frame}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
             <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
               {pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={104} ring={colors.card} /> : <View style={{ width: 104, height: 104 }} />}
               <View style={{ position: 'absolute', right: -4, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card }}>
                 <Icon name="brush" size={15} color={colors.accentText} />
               </View>
             </Pressable>
+            {/* Your aircraft, as it flies on your map. */}
+            {pilot ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose your aircraft" onPress={() => router.push('/emblem')}>
+                <AircraftAvatar testID="profile-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={104} heading={20} />
+              </Pressable>
+            ) : null}
+            </View>
           </Banner>
         </View>
         <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>

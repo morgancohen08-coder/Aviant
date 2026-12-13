@@ -9,6 +9,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Coin, { Coins } from '../../components/Coin';
+import { AircraftAvatar, type AircraftKind } from '../../components/Aircraft';
 import Emblem from '../../components/Emblem';
 import { Button, Card, Column, ErrorText, P, Screen, Section } from '../../components/ui';
 import { useMyPilot } from '../../lib/pilot';
@@ -99,7 +100,12 @@ function Shop({ onBalance }: { onBalance: (n: number) => void }) {
             return (
               <View key={i.id} testID="shop-item" style={{ width: '46%', flexGrow: 1, minWidth: 140, padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center' }}>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{KIND_LABEL[i.kind]}</Text>
-                <View style={{ height: 96, justifyContent: 'center' }}>{e && pilot ? <Emblem emblem={e} name={pilot.name} size={84} ring={colors.card} /> : null}</View>
+                <View style={{ height: 96, justifyContent: 'center' }}>
+                  {/* Aircraft show as they'd fly on your map; other items on your badge. */}
+                  {e && pilot ? (i.kind === 'glyph'
+                    ? <AircraftAvatar testID="shop-aircraft" kind={i.value as AircraftKind} color={e.color} size={88} heading={20} />
+                    : <Emblem emblem={e} name={pilot.name} size={84} ring={colors.card} />) : null}
+                </View>
                 <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{i.label}</Text>
                 {i.owned ? <Text testID="shop-owned" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>Owned</Text> : (
                   <View style={{ alignSelf: 'stretch' }}>

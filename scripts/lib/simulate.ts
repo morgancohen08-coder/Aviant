@@ -117,3 +117,63 @@ ${coords}
 </kml>
 `;
 }
+
+/**
+ * The layout of a ForeFlight track-log KML, as seen in published exports:
+ * start/end Point placemarks (altitude -100000 when unknown), a gx:Track with
+ * extrude, altitudeMode and gx:interpolate, timestamps with nanosecond
+ * fractions, per-point accuracy arrays in ExtendedData, and a Source note.
+ * Only the layout is copied; the points are our own simulated flight.
+ */
+export function toForeFlightKml(points: TrackPoint[], name: string): string {
+  const nanos = (t: number, i: number) => new Date(t).toISOString().replace(/\.(\d{3})Z$/, (_, ms) => `.${ms}${String(100000 + ((i * 7919) % 900000)).slice(0, 6)}Z`);
+  const whens = points.map((p, i) => `                <when>${nanos(p.t, i)}</when>`).join('\n');
+  const coords = points.map((p) => `                <gx:coord>${p.lon.toFixed(6)} ${p.lat.toFixed(6)} ${(p.altM ?? 0).toFixed(1)}</gx:coord>`).join('\n');
+  const acc = points.map((_, i) => `                        <gx:value>${(3 + (i % 5)).toFixed(1)}</gx:value>`).join('\n');
+  const first = points[0]!, last = points[points.length - 1]!;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+    <Document>
+        <name>${name}</name>
+        <Schema id="trackSchema">
+            <gx:SimpleArrayField name="acc_horiz" type="float"><displayName>Horizontal Accuracy</displayName></gx:SimpleArrayField>
+        </Schema>
+        <Placemark>
+            <name>Start</name>
+            <Point>
+                <coordinates>${first.lon.toFixed(6)},${first.lat.toFixed(6)},-100000.0</coordinates>
+            </Point>
+        </Placemark>
+        <Placemark>
+            <name>${name}</name>
+            <gx:Track>
+                <extrude>1</extrude>
+                <altitudeMode>absolute</altitudeMode>
+                <gx:interpolate>1</gx:interpolate>
+${whens}
+${coords}
+                <ExtendedData>
+                    <SchemaData schemaUrl="#trackSchema">
+                        <gx:SimpleArrayData name="acc_horiz">
+${acc}
+                        </gx:SimpleArrayData>
+                    </SchemaData>
+                </ExtendedData>
+            </gx:Track>
+        </Placemark>
+        <Placemark>
+            <name>End</name>
+            <Point>
+                <coordinates>${last.lon.toFixed(6)},${last.lat.toFixed(6)},${(last.altM ?? 0).toFixed(1)}</coordinates>
+            </Point>
+        </Placemark>
+        <ExtendedData>
+            <Data name="source">
+                <displayName>Source</displayName>
+                <value>ForeFlight Web</value>
+            </Data>
+        </ExtendedData>
+    </Document>
+</kml>
+`;
+}
