@@ -76,10 +76,16 @@ export class FakeAdsb implements AdsbProvider {
  * A month no other test run uses (ranked holders are global per month), in the
  * past so hold time is complete. Samples dated November 2026 are moved into it.
  */
+const usedSeasons = new Set<string>();
 export function isolatedSeason() {
-  const year = 1960 + Math.floor(Math.random() * 60);
-  const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, '0');
-  const season = `${year}-${month}`;
+  // Picked from about 10,000 past months, never twice in one process, so tests
+  // running side by side (and data left from earlier local runs) rarely meet.
+  let season: string;
+  do {
+    const year = 1100 + Math.floor(Math.random() * 900);
+    season = `${year}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
+  } while (usedSeasons.has(season));
+  usedSeasons.add(season);
   return {
     season,
     /** A sample's text with its November 2026 dates moved into this month (optionally to another day/hour). */
