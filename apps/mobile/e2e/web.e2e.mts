@@ -112,7 +112,7 @@ try {
   step('post-flight reveal opened by itself: route, 72 new hexes, 2 new stamps, skip works');
   await page.getByTestId('reveal-done').click();
   await page.getByTestId('flight-status').filter({ hasText: 'Scored' }).first().waitFor({ timeout: 10000 });
-  await page.getByText(/72 hexes, \d+ new · 2 new airports/).waitFor();
+  if ((await page.getByTestId('flight-hexes').first().textContent()) !== '72' || (await page.getByTestId('flight-new-airports').first().textContent()) !== '2') throw new Error('flight card should show 72 hexes and 2 new airports');
   await shot('2-flights');
   step('the worker scored it: 72 hexes, 2 new airports');
   // Replaying from the list plays through to the end without skipping.

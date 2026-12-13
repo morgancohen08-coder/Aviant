@@ -1,14 +1,15 @@
-import { AIRCRAFT_CLASSES, gameConfig, trackContentType, type AircraftClass } from '@airspace/core';
+import { AIRCRAFT_CLASSES, gameConfig, type AircraftClass } from '@airspace/core';
 import * as DocumentPicker from 'expo-document-picker';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { colors } from '../../brand';
-import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
+import { colors } from '../../theme';
+import { Button, Card, ErrorText, Field, H, Icon, P, Screen, Segmented, Stat, Title } from '../../components/ui';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { heldReason } from '../../lib/held';
 import { fmtDate } from '../../lib/time';
+import { uploadTrack } from '../../lib/upload';
 
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
@@ -43,6 +44,11 @@ export default function Flights() {
   // The flight just uploaded: when it finishes scoring, open the reveal.
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const polls = useRef(0);
+  // Arriving from "Send To Aviant": wait for that flight, then open its reveal.
+  const { waitFor } = useLocalSearchParams<{ waitFor?: string }>();
+  useEffect(() => {
+    if (waitFor) { setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.'); setWaitingFor(waitFor); router.setParams({ waitFor: undefined }); }
+  }, [waitFor]);
 
   useEffect(() => {
     if (!waitingFor) return;
@@ -103,12 +109,7 @@ export default function Flights() {
     setBusy(true);
     try {
       const bytes = asset.file ? await asset.file.arrayBuffer() : await (await fetch(asset.uri)).arrayBuffer();
-      const safeName = asset.name.replace(/[^A-Za-z0-9._-]/g, '_');
-      const path = `${session!.user.id}/${Date.now()}-${safeName}`;
-      const up = await supabase.storage.from('tracks').upload(path, bytes, { contentType: trackContentType(asset.name) });
-      if (up.error) throw up.error;
-      const { data: flightId, error: e } = await supabase.rpc('submit_flight', { p_file_path: path, p_registration: registration.trim() || null, p_class: cls });
-      if (e) throw e;
+      const flightId = await uploadTrack(session!.user.id, bytes, asset.name, registration, cls);
       setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.');
       setWaitingFor(flightId as string);
       await load();
@@ -131,27 +132,36 @@ export default function Flights() {
         keyExtractor={(f) => f.id}
         onRefresh={load}
         refreshing={false}
+        contentContainerStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center', paddingBottom: 24 }}
         ListHeaderComponent={
           <>
           <Card>
-            <H>Upload a flight</H>
-            <P muted>After you land, export the track (GPX or KML) from your app or device and upload it here.</P>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="cloud-upload" size={24} color={colors.accentText} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Title>Add a flight</Title>
+              </View>
+            </View>
+            <P muted>After you land, send the track from ForeFlight (Send To › Open KML in…) or upload a GPX or KML file here.</P>
+            <Button title="How to send from ForeFlight and other apps" kind="plain" icon="help-circle" onPress={() => router.push('/get-flights-in')} />
             <Field label="Registration (optional, kept private)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
             <Text style={{ fontSize: 13, color: colors.muted }}>Aircraft class</Text>
             <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: gameConfig.aircraftClasses[c].label }))} />
-            <Button testID="upload" title={busy ? 'Uploading…' : 'Choose track file'} onPress={upload} disabled={busy} />
+            <Button testID="upload" title={busy ? 'Uploading…' : 'Choose track file'} icon="document-attach" onPress={upload} disabled={busy} />
             <ErrorText>{error}</ErrorText>
             {note ? <P muted>{note}</P> : null}
           </Card>
           <Card>
-            <H>Flew with someone?</H>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="people" color={colors.accent} /><H>Flew with someone?</H></View>
             <P muted>If another pilot uploaded the flight, ask them for its crew code and enter it here. You both get the hexes, stamps and points.</P>
             <Field label="Crew code" value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="ABC234" />
             <Button testID="join-crew" title="Join flight" kind="plain" onPress={join} disabled={joinCode.trim().length < 6} />
           </Card>
           </>
         }
-        ListEmptyComponent={<Card><P muted>No flights yet.</P></Card>}
+        ListEmptyComponent={<Card><P muted>No flights yet. Your first one starts your map and your airport collection.</P></Card>}
         renderItem={({ item: f }) => {
           const st = STATUS[f.status] ?? { label: f.status, color: colors.muted };
           if (f.kind === 'crew') {
@@ -169,20 +179,25 @@ export default function Flights() {
           }
           return (
             <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontWeight: '600', color: colors.text }}>{fmtDate(f.started_at ?? f.created_at)}</Text>
-                <Text testID="flight-status" style={{ color: st.color }}>{st.label}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{fmtDate(f.started_at ?? f.created_at)}</Text>
+                <Text testID="flight-status" style={{ color: st.color, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{st.label}</Text>
               </View>
               {f.status === 'scored' || f.status === 'flagged' ? (
-                <P muted>
-                  {f.hex_count} hexes, {f.new_hex_count} new · {f.new_airport_count ?? 0} new airports · {classLabel(f.aircraft_class)}{f.class_bumped ? ' (moved up from your choice by the track or register)' : ''}
-                </P>
+                <>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                    <Stat testID="flight-hexes" value={f.hex_count ?? 0} label="hexes" />
+                    <Stat value={f.new_hex_count ?? 0} label="new" tint={colors.accent} />
+                    <Stat testID="flight-new-airports" value={f.new_airport_count ?? 0} label="new airports" />
+                  </View>
+                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6 }}>{classLabel(f.aircraft_class)}{f.class_bumped ? ' (moved up from your choice by the track or register)' : ''}</Text>
+                </>
               ) : null}
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
               {f.status === 'flagged' ? <P muted>{f.held_reviewed_at ? 'Reviewed: it stays on your personal map only.' : heldReason(f.flags)}{f.held_review_note ? ` Reviewer's note: ${f.held_review_note}` : ''}</P> : null}
               {f.hold_cleared_by ? <P muted>{f.hold_cleared_by === 'adsb' ? 'It looked computer-made, but the ADS-B check confirmed it, so it counts.' : `A reviewer confirmed it, so it counts.${f.held_review_note ? ` Note: ${f.held_review_note}` : ''}`}</P> : null}
               {f.status === 'scored' || f.status === 'flagged' ? (
-                <Button testID="watch-flight" title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+                <Button testID="watch-flight" title="Watch flight" icon="play-circle" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
               ) : null}
               {(f.status === 'scored' || f.status === 'flagged') && crewOf[f.id] ? (
                 <View>
@@ -197,10 +212,10 @@ export default function Flights() {
                     <P muted>Give this code to the other pilot. They enter it under Flights, "Flew with someone?". It works once, for 7 days.</P>
                   </View>
                 ) : (
-                  <Button testID="add-crew" title="Add crew" kind="plain" onPress={() => addCrew(f.id)} />
+                  <Button testID="add-crew" title="Add crew" icon="person-add" kind="plain" onPress={() => addCrew(f.id)} />
                 )
               ) : null}
-              <Button title="Delete" kind="danger" onPress={() => remove(f.id)} />
+              <Button title="Delete" icon="trash" kind="danger" onPress={() => remove(f.id)} />
             </Card>
           );
         }}

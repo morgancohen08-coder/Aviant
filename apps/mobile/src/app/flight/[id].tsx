@@ -11,12 +11,15 @@ import { cellsToGeoJSON, gameConfig, planReveal, revealFrame, type RevealPlan } 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, Text, View } from 'react-native';
-import { colors } from '../../brand';
+import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { Button, ErrorText, Loading, Screen } from '../../components/ui';
 import { routeBounds, textToH3, type HexFeatures } from '../../lib/hexes';
 import { heldReason } from '../../lib/held';
 import { supabase } from '../../lib/supabase';
+import { useMyPilot } from '../../lib/pilot';
+import ShareStory from '../../components/ShareStory';
+import type { Story } from '../../components/StoryCard';
 import { fmtDate } from '../../lib/time';
 
 interface RevealData {
@@ -39,6 +42,7 @@ export default function Reveal() {
   const [run, setRun] = useState(0);
   const reduceMotion = useRef(false);
   const skipped = useRef(false);
+  const pilot = useMyPilot();
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; }).catch(() => {});
@@ -90,6 +94,22 @@ export default function Reveal() {
   );
   const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo }), [frame, fitTo]);
 
+  // The share card: this flight's hexes as a shape, and its numbers. No route, times or registration.
+  const story: Story | null = useMemo(() => {
+    if (!plan || !data || !pilot) return null;
+    const n = plan.cells.length, fresh = plan.cells.filter((x) => x.isNew).length, taken = plan.cells.filter((x) => x.taken).length;
+    const month = data.flight.started_at ? new Date(data.flight.started_at).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+    return {
+      kind: 'flight',
+      kicker: fresh > 0 ? `New ground · ${month}` : `Back in the air · ${month}`,
+      headline: `${n} hexes`,
+      subtitle: fresh > 0 ? `${fresh} never flown before` : 'Familiar sky, still counts',
+      stats: [{ label: 'new hexes', value: String(fresh) }, { label: 'taken', value: String(taken) }, { label: 'new airports', value: String(data.airports.filter((a) => a.new).length) }],
+      cells: plan.cells.map((x) => ({ cell: x.cell, tone: x.taken ? 'taken' : x.isNew ? 'new' : 'known' })),
+      pilot,
+    };
+  }, [plan, data, pilot]);
+
   const close = () => (router.canGoBack() ? router.back() : router.replace('/flights'));
   if (error) return <Screen><View style={{ padding: 16 }}><ErrorText>{error}</ErrorText><Button title="Back" kind="plain" onPress={close} /></View></Screen>;
   if (!data || !frame) return <Screen><Loading /></Screen>;
@@ -99,7 +119,7 @@ export default function Reveal() {
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
-        <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{data.flight.started_at ? fmtDate(data.flight.started_at) : 'Your flight'}</Text>
+        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{data.flight.started_at ? fmtDate(data.flight.started_at) : 'Your flight'}</Text>
         <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
       </View>
       <View style={{ flex: 1 }}>
@@ -108,14 +128,14 @@ export default function Reveal() {
       <ScrollView style={{ maxHeight: 300, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: 16 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Stat testID="reveal-new" value={c.newHexes} label={c.newHexes === 1 ? 'new hex' : 'new hexes'} color={colors.accent} />
-          <Stat testID="reveal-taken" value={c.takeovers} label="taken" color="#D9480F" />
-          <Stat testID="reveal-airports" value={c.newAirports} label={c.newAirports === 1 ? 'new airport' : 'new airports'} color="#B08800" />
+          <Stat testID="reveal-taken" value={c.takeovers} label="taken" color={colors.rival} />
+          <Stat testID="reveal-airports" value={c.newAirports} label={c.newAirports === 1 ? 'new airport' : 'new airports'} color={colors.warn} />
         </View>
         <Text testID="reveal-totals" style={{ marginTop: 10, color: colors.text, fontSize: 15 }}>
           Your map: {c.totalHexes} {c.totalHexes === 1 ? 'hex' : 'hexes'} · {c.totalAirports} {c.totalAirports === 1 ? 'airport' : 'airports'}
         </Text>
         {frame.takenFrom.map((t) => (
-          <Text key={t.name ?? '-'} style={{ marginTop: 6, color: '#D9480F' }}>
+          <Text key={t.name ?? '-'} style={{ marginTop: 6, color: colors.rival, fontWeight: '700' }}>
             Took {t.count} {t.count === 1 ? 'hex' : 'hexes'} from {t.name ?? 'another pilot'}
           </Text>
         ))}
@@ -131,10 +151,13 @@ export default function Reveal() {
           <Text testID="reveal-held" style={{ marginTop: 6, color: colors.warn }}>{heldReason(data.flight.flags)}</Text>
         ) : null}
         {frame.done ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button title="Replay" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
-            <View style={{ flex: 1 }}><Button testID="reveal-done" title="Done" onPress={close} /></View>
-          </View>
+          <>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}><Button title="Replay" icon="refresh" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
+              <View style={{ flex: 1 }}><ShareStory testID="reveal-share" story={story} /></View>
+            </View>
+            <Button testID="reveal-done" title="Done" onPress={close} />
+          </>
         ) : (
           <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setProgress(1); }} />
         )}
@@ -146,7 +169,7 @@ export default function Reveal() {
 function Stat({ value, label, color, testID }: { value: number; label: string; color: string; testID: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text testID={testID} style={{ fontSize: 28, fontWeight: '700', color }}>{value}</Text>
+      <Text testID={testID} style={{ fontSize: 32, fontWeight: '900', color }}>{value}</Text>
       <Text style={{ color: colors.muted, fontSize: 13 }}>{label}</Text>
     </View>
   );

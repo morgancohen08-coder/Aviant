@@ -25,3 +25,5 @@ export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMast
 export { regionCells, crownTitle, weekStart, type Region, type TitleStyle } from './regions.ts';
 export { planReveal, revealFrame, ROUTE_SHARE, type RevealInput, type RevealPlan, type RevealFrame, type RevealCell, type RevealAirport } from './reveal.ts';
 export { rankedReplay, clubReplay, type Touch, type RankedChange, type ClubCell } from './territory.ts';
+export * from './emblem.ts';
+export * from './milestones.ts';

@@ -1,10 +1,13 @@
-import type { TitleStyle } from '@airspace/core';
-import { crownTitle } from '@airspace/core';
+import { crownTitle, explorerLevel, milestones, nextUp, type ProgressStats, type TitleStyle } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
-import { APP_NAME, colors } from '../../brand';
-import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { APP_NAME } from '../../brand';
+import { colors, type } from '../../theme';
+import Emblem from '../../components/Emblem';
+import ShareStory from '../../components/ShareStory';
+import { useMyPilot } from '../../lib/pilot';
+import { Button, Card, Chip, Column, ErrorText, Field, H, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 
 interface ClubRow { team_name: string; code: string; member_name: string; is_me: boolean; counts_from: string }
@@ -23,6 +26,12 @@ export default function Profile() {
   const [clubError, setClubError] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [reviewer, setReviewer] = useState(false);
+  const [stats, setStats] = useState<ProgressStats | null>(null);
+  const pilot = useMyPilot();
+  const all = stats ? milestones(stats) : [];
+  const earned = all.filter((m) => m.earned);
+  // The most impressive earned milestone (last in each ladder is the hardest): offered as a share card.
+  const latest = earned.length ? earned[earned.length - 1]! : null;
 
   const loadClub = async () => {
     const { data, error: e } = await supabase.rpc('my_team');
@@ -43,6 +52,7 @@ export default function Profile() {
     });
     loadClub();
     supabase.rpc('is_reviewer').then(({ data }) => setReviewer(data === true));
+    supabase.rpc('my_progress').then(({ data }) => { if (data) setStats(data as ProgressStats); });
   }, []));
 
   const save = async () => {
@@ -62,6 +72,48 @@ export default function Profile() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        <Column>
+        {/* Hero: your emblem (tap to redesign), name and explorer level. */}
+        <View style={{ alignItems: 'center', paddingTop: 24, paddingBottom: 4 }}>
+          <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
+            {pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={112} ring={colors.card} /> : <View style={{ width: 112, height: 112 }} />}
+            <View style={{ position: 'absolute', right: -4, bottom: -2, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.bg }}>
+              <Icon name="brush" size={16} color={colors.accentText} />
+            </View>
+          </Pressable>
+          <Text style={[type.title, { color: colors.text, marginTop: 10 }]}>{name}</Text>
+          {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level} · ${stats.hexes} hexes · ${stats.airports} airports`} /> : null}
+        </View>
+        {stats ? (
+          <Card testID="milestones">
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <H>Milestones</H>
+              <Text style={{ color: colors.muted, fontWeight: '700' }}>{earned.length} earned</Text>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {nextUp(all).map((m) => (
+                <View key={m.id} testID={`milestone-${m.id}`} style={{ width: '48%', flexGrow: 1, minWidth: 150, padding: 12, borderRadius: 14, backgroundColor: m.earned ? colors.accentSoft : colors.raised, borderWidth: 1.5, borderColor: m.earned ? colors.accent : colors.line }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Icon name={(m.earned ? m.icon : `${m.icon}-outline`) as IconName} size={18} color={m.earned ? colors.accent : colors.muted} />
+                    <Text style={{ flex: 1, fontWeight: '800', color: colors.text }}>{m.title}</Text>
+                    {m.earned ? <Icon name="checkmark-circle" size={18} color={colors.ok} /> : null}
+                  </View>
+                  <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>{m.goal}</Text>
+                  {!m.earned ? (
+                    <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 8 }}>
+                      <View style={{ height: 5, borderRadius: 3, width: `${Math.round(m.progress * 100)}%`, backgroundColor: colors.accent }} />
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+            {latest && pilot ? <ShareStory testID="milestone-share" label={`Share "${latest.title}"`} story={{
+              kind: 'milestone', kicker: 'Milestone unlocked', headline: latest.title.length > 14 ? '★' : latest.title, subtitle: latest.title.length > 14 ? latest.title : latest.goal,
+              stats: [{ label: 'hexes', value: String(stats.hexes) }, { label: 'airports', value: String(stats.airports) }, { label: 'flights', value: String(stats.flights) }],
+              pilot,
+            }} /> : null}
+          </Card>
+        ) : null}
         <Card>
           <H>Your profile</H>
           <Field label="Display name (shown on boards)" value={name} onChangeText={setName} />
@@ -120,6 +172,7 @@ export default function Profile() {
             ? <Button title="Yes, delete my account and every flight" kind="danger" onPress={deleteAccount} />
             : <Button title="Delete account" kind="danger" onPress={() => setConfirmDelete(true)} />}
         </Card>
+        </Column>
       </ScrollView>
     </Screen>
   );

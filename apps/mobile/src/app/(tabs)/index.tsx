@@ -1,19 +1,19 @@
-import { gameConfig } from '@airspace/core';
-import { useFocusEffect } from 'expo-router';
+import { explorerLevel, gameConfig } from '@airspace/core';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { colors } from '../../brand';
+import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
-import { Button, ErrorText, Screen, Segmented } from '../../components/ui';
+import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { hexGeoJSON, ownedGeoJSON, type HexFeatures } from '../../lib/hexes';
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason } from '../../lib/time';
 
 type Mode = 'personal' | 'ranked' | 'club';
-const MODES: { value: Mode; label: string }[] = [
-  { value: 'personal', label: 'Personal' },
-  { value: 'ranked', label: 'Ranked' },
-  { value: 'club', label: 'Club' },
+const MODES: { value: Mode; label: string; icon: IconName }[] = [
+  { value: 'personal', label: 'Personal', icon: 'compass' },
+  { value: 'ranked', label: 'Ranked', icon: 'trophy' },
+  { value: 'club', label: 'Club', icon: 'shield' },
 ];
 
 /**
@@ -99,32 +99,71 @@ export default function MyMap() {
     for (const wait of [1500, 4000, 8000]) setTimeout(() => load(mode, season), wait);
   };
 
+  const lvl = explorerLevel(mode === 'personal' ? hexes.features.length : 0);
+  const legend = (solid: boolean, color: string, label: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 18, height: 14, borderRadius: 3, backgroundColor: color + '55', borderWidth: 2, borderColor: color, borderStyle: solid ? 'solid' : 'dashed' }} />
+      <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
+    </View>
+  );
+
   return (
     <Screen>
-      <View style={{ paddingBottom: 8, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
-        <Segmented value={mode} onChange={setMode} options={MODES} />
-        {mode !== 'personal' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 6 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setSeason(shiftSeason(season, -1))}><Text style={{ fontSize: 18, color: colors.accent, paddingHorizontal: 8 }}>‹</Text></Pressable>
-            <Text testID="map-season" style={{ fontSize: 15, color: colors.text }}>{season}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={season >= currentSeason()} onPress={() => setSeason(shiftSeason(season, 1))}><Text style={{ fontSize: 18, color: season >= currentSeason() ? colors.line : colors.accent, paddingHorizontal: 8 }}>›</Text></Pressable>
-          </View>
-        ) : null}
-      </View>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} />
-      </View>
-      <View style={{ padding: 12, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
-        <Text testID="hex-total" style={{ fontSize: 15, color: colors.text }}>{summary}</Text>
-        {mode !== 'personal' && optIn === false ? (
-          <View testID="opt-in-prompt" style={{ marginBottom: 8 }}>
-            <Text style={{ fontSize: 15, color: colors.text }}>You're not on the ranked and club maps yet, so your hexes don't show here. Other pilots would see your display name on the boards, never your tracks or registration. You can turn it off in Profile.</Text>
-            <Button testID="join-maps" title="Put me on the ranked and club maps" onPress={joinMaps} />
-          </View>
-        ) : null}
-        {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text, marginTop: 4 }}>{hint}</Text> : null}
-        {mode !== 'personal' ? <Text style={{ fontSize: 13, color: colors.muted, marginTop: 4 }}>Blue is yours, orange is someone else's. Starts fresh on the 1st (Zulu). Only pilots who opted in appear.</Text> : null}
-        <ErrorText>{error}</ErrorText>
+        <HexMap hexes={hexes} padding={{ top: 120, bottom: 220, left: 40, right: 40 }} />
+        {/* Floating controls over the map. */}
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+          <Segmented value={mode} onChange={setMode} options={MODES} floating />
+          {mode !== 'personal' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 10, marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setSeason(shiftSeason(season, -1))} style={{ padding: 6 }}><Icon name="chevron-back" color={colors.accent} /></Pressable>
+              <Text testID="map-season" style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{season}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={season >= currentSeason()} onPress={() => setSeason(shiftSeason(season, 1))} style={{ padding: 6 }}><Icon name="chevron-forward" color={season >= currentSeason() ? colors.line : colors.accent} /></Pressable>
+            </View>
+          ) : null}
+        </View>
+        {/* The card at the bottom: what you're looking at, a legend, and what to do next. */}
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+          <Column>
+            <Card style={{ marginBottom: 12 }}>
+              {mode === 'personal' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+                  <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: colors.accentText, fontSize: 22, fontWeight: '900' }}>{lvl.level}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text testID="hex-total" style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{summary}</Text>
+                    <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>Explorer level {lvl.level} · {lvl.next - hexes.features.length} new hexes to level {lvl.level + 1}</Text>
+                    <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 6 }}>
+                      <View style={{ height: 6, borderRadius: 3, width: `${Math.round(lvl.progress * 100)}%`, backgroundColor: colors.accent }} />
+                    </View>
+                  </View>
+                </View>
+              ) : (
+                <Text testID="hex-total" style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{summary}</Text>
+              )}
+              {mode === 'personal' && hexes.features.length === 0 ? (
+                <Button testID="get-flights-in" title="How to get your flights in" icon="cloud-upload" onPress={() => router.push('/get-flights-in')} />
+              ) : null}
+              {mode !== 'personal' ? (
+                <View style={{ flexDirection: 'row', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
+                  {legend(true, colors.you, mode === 'club' ? 'Your club' : 'Yours')}
+                  {legend(false, colors.rival, mode === 'club' ? 'Other clubs' : 'Other pilots')}
+                  {mode === 'club' ? <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '600' }}>Darker = more armor</Text> : null}
+                </View>
+              ) : null}
+              {mode !== 'personal' && optIn === false ? (
+                <View testID="opt-in-prompt" style={{ marginTop: 8 }}>
+                  <P>You're not on the ranked and club maps yet, so your hexes don't show here. Other pilots would see your display name and emblem on the boards, never your tracks or registration. You can turn it off in Profile.</P>
+                  <Button testID="join-maps" title="Put me on the ranked and club maps" icon="flag" onPress={joinMaps} />
+                </View>
+              ) : null}
+              {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text, marginTop: 8 }}>{hint}</Text> : null}
+              {mode !== 'personal' ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>Starts fresh on the 1st (Zulu). Only pilots who opted in appear.</Text> : null}
+              <ErrorText>{error}</ErrorText>
+            </Card>
+          </Column>
+        </View>
       </View>
     </Screen>
   );

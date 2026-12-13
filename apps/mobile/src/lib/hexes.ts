@@ -18,13 +18,21 @@ export function bounds(fc: HexFeatures): [number, number, number, number] | null
   return Number.isFinite(w) ? [w, s, e, n] : null;
 }
 
+import { colors, scheme } from '../theme';
+
 /**
- * Basemap style. Default: OpenFreeMap's Positron style (free, no API key,
- * commercial use allowed, OpenStreetMap data; no SLA). To switch provider
- * (Stadia Maps, MapTiler, or self-hosted Protomaps), set
- * EXPO_PUBLIC_MAP_STYLE_URL to that provider's MapLibre style URL.
+ * Basemap style. Default: OpenFreeMap (free, no API key, commercial use
+ * allowed, OpenStreetMap data; no SLA): Positron in light mode, its dark
+ * style in dark mode. To switch provider (Stadia Maps, MapTiler, or
+ * self-hosted Protomaps), set EXPO_PUBLIC_MAP_STYLE_URL (and
+ * EXPO_PUBLIC_MAP_STYLE_URL_DARK) to that provider's MapLibre style URL.
+ * If the dark style fails to load, the map falls back to the light one.
  */
-export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron';
+export const MAP_STYLE_LIGHT = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron';
+export const MAP_STYLE_DARK = process.env.EXPO_PUBLIC_MAP_STYLE_URL_DARK || 'https://tiles.openfreemap.org/styles/dark';
+export const mapStyle = () => (scheme === 'dark' ? MAP_STYLE_DARK : MAP_STYLE_LIGHT);
+/** Kept for older imports. */
+export const MAP_STYLE = MAP_STYLE_LIGHT;
 /** Springbank (CYBW), the launch area. */
 export const HOME_VIEW = { lon: -114.369, lat: 51.104, zoom: 7 };
 
@@ -40,12 +48,20 @@ export interface MapOverlay {
 }
 
 /**
- * Hex fill colours by `kind` property: new to you, taken from another pilot,
- * or already on your map. Features without a kind use the plain hex colour.
+ * Hex colours by `kind`: new to you, taken from another pilot, already on your
+ * map, yours (ranked/club) or someone else's. Never colour alone: rivals'
+ * hexes also get a dashed outline (hexLineDash) and the maps carry a legend.
  */
-export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#1F6FEB', 'taken', '#D9480F', 'known', '#8A96A8', 'mine', '#1F6FEB', 'rival', '#D9480F', '#1F6FEB'] as const;
-/** Fill opacity: a feature's own `opacity` (club armor shows as depth), else 0.35. */
-export const HEX_OPACITY = ['coalesce', ['get', 'opacity'], 0.35] as const;
+export const hexFill = () => ['match', ['get', 'kind'],
+  'new', colors.fresh, 'taken', colors.rival, 'known', colors.muted,
+  'mine', colors.you, 'rival', colors.rival, colors.hex] as const;
+/** Fill opacity: a feature's own `opacity` (club armor shows as depth), else 0.38. */
+export const HEX_OPACITY = ['coalesce', ['get', 'opacity'], 0.38] as const;
+/** Kept for older imports (light colours). */
+export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#FFB400', 'taken', '#E8452C', 'known', '#8A96A8', 'mine', '#1C5CFF', 'rival', '#E8452C', '#1C5CFF'] as const;
+/** Solid outlines for everything except rivals' hexes. */
+export const SOLID_FILTER = ['!=', ['get', 'kind'], 'rival'] as const;
+export const DASHED_FILTER = ['==', ['get', 'kind'], 'rival'] as const;
 
 /** Hexes coloured yours / someone else's, with an optional opacity each. */
 export function ownedGeoJSON(rows: { cell: string; mine: boolean; opacity?: number }[]): HexFeatures {

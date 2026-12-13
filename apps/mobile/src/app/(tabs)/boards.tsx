@@ -1,9 +1,12 @@
-import { crownTitle, gameConfig, seasonStatus, type TitleStyle } from '@airspace/core';
+import { crownTitle, emblemOrDefault, gameConfig, seasonStatus, type TitleStyle } from '@airspace/core';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { colors } from '../../brand';
-import { Button, Card, ErrorText, H, P, Screen, Segmented } from '../../components/ui';
+import { colors } from '../../theme';
+import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Segmented } from '../../components/ui';
+import Emblem from '../../components/Emblem';
+import ShareStory from '../../components/ShareStory';
+import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason, today } from '../../lib/time';
 
@@ -19,11 +22,13 @@ const BOARDS: { value: Board; label: string; rpc?: string; col?: string; unit?: 
 ];
 
 interface Row { rank: number; display_name: string; is_me: boolean; [k: string]: unknown }
-interface Standing { place: number; display_name: string; title_style: TitleStyle; score: number; is_me: boolean }
+interface Standing { place: number; display_name: string; title_style: TitleStyle; score: number; is_me: boolean; emblem?: unknown; seed?: string }
 
 export default function Boards() {
+  const pilot = useMyPilot();
   const [board, setBoard] = useState<Board>('held');
   const [home, setHome] = useState<string | null>(null);
+  const [style, setStyle] = useState<TitleStyle>('neutral');
   const [optIn, setOptIn] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [regions, setRegions] = useState<{ id: string; name: string; week: Standing[] }[]>([]);
@@ -37,9 +42,9 @@ export default function Boards() {
     const req = ++latest.current;
     const stale = () => req !== latest.current;
     setError('');
-    const { data: prof } = await supabase.from('profiles').select('home_airport, competitive_opt_in').single();
+    const { data: prof } = await supabase.from('profiles').select('home_airport, competitive_opt_in, title_style').single();
     if (stale()) return;
-    setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in);
+    setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in); setStyle((prof?.title_style as TitleStyle) ?? 'neutral');
     if (b === 'regions') {
       const out = [];
       for (const r of gameConfig.regions.areas) {
@@ -67,6 +72,7 @@ export default function Boards() {
 
   useFocusEffect(useCallback(() => { load(board); }, [board, load]));
   const def = BOARDS.find((x) => x.value === board)!;
+  const myRow = rows.find((r) => r.is_me);
   const status = seasonStatus(season, Date.now());
   // Set by `npm run try`, whose local worker keeps every month open for testing.
   const testingOpen = process.env.EXPO_PUBLIC_ALL_SEASONS_OPEN === '1';
@@ -78,7 +84,8 @@ export default function Boards() {
   return (
     <Screen>
       <ScrollView>
-        <Segmented value={board} onChange={setBoard} options={BOARDS.map((b) => ({ value: b.value, label: b.label }))} />
+        <Column>
+        <Segmented scroll value={board} onChange={setBoard} options={BOARDS.map((b) => ({ value: b.value, label: b.label }))} />
         {board !== 'regions' ? (
           <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
             <View style={{ flex: 1 }}><Button title="‹ Previous month" kind="plain" onPress={() => setSeason(shiftSeason(season, -1))} /></View>
@@ -90,11 +97,15 @@ export default function Boards() {
         {board === 'regions' ? (
           regions.map((r) => (
             <Card key={r.id}>
-              <H>{r.name} · this week</H>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="ribbon" color={colors.fresh} /><H>{r.name} · this week</H></View>
               {r.week.length === 0 ? <P muted>Unclaimed this week.</P> : r.week.map((s) => (
-                <Text key={s.place} style={{ fontSize: 15, color: colors.text, fontWeight: s.is_me ? '700' : '400' }}>
-                  {crownTitle(s.place, s.title_style)} {s.display_name} · {Number(s.score).toFixed(1)} pts
-                </Text>
+                <View key={s.place} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+                  <Emblem emblem={emblemOrDefault(s.emblem, s.seed ?? s.display_name)} name={s.display_name} size={34} ring={colors.card} />
+                  <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
+                    {crownTitle(s.place, s.title_style)} {s.display_name}{s.is_me ? ' (you)' : ''}
+                  </Text>
+                  <Text style={{ color: colors.muted, fontWeight: '700' }}>{Number(s.score).toFixed(1)} hex-days</Text>
+                </View>
               ))}
             </Card>
           ))
@@ -107,14 +118,30 @@ export default function Boards() {
             {!home && board !== 'clubs' ? <P muted>Set your home airport in Profile to see your airport's boards.</P> : null}
             {(home || board === 'clubs') && rows.length === 0 ? <P muted>Nobody on this board yet this month.</P> : null}
             {rows.map((r) => (
-              <View key={`${r.rank}-${r.display_name}`} testID="board-row" style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.line }}>
-                <Text style={{ color: colors.text, fontWeight: r.is_me ? '700' : '400' }}>{r.rank}. {r.display_name}{r.is_me ? (board === 'clubs' ? ' (your club)' : ' (you)') : ''}</Text>
-                <Text style={{ color: colors.muted }}>{String(r[def.col!])} {def.unit}</Text>
+              <View key={`${r.rank}-${r.display_name}`} testID="board-row" style={{
+                flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 8, marginHorizontal: -8,
+                borderRadius: 12, backgroundColor: r.is_me ? colors.accentSoft : 'transparent',
+              }}>
+                <Text style={{ width: 30, textAlign: 'center', fontSize: 17, fontWeight: '900', color: r.rank <= 3 ? colors.text : colors.muted }}>{r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</Text>
+                {board === 'clubs'
+                  ? <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: r.is_me ? colors.you : colors.rival, alignItems: 'center', justifyContent: 'center' }}><Icon name="shield" size={18} color="#FFFFFF" /></View>
+                  : <Emblem emblem={emblemOrDefault(r.emblem, (r.seed as string) ?? r.display_name)} name={r.display_name} size={34} ring={colors.card} />}
+                <Text style={{ flex: 1, color: colors.text, fontWeight: r.is_me ? '800' : '500', fontSize: 15 }}>{r.display_name}{r.is_me ? (board === 'clubs' ? ' (your club)' : ' (you)') : ''}</Text>
+                <Text style={{ color: colors.text, fontWeight: '800' }}>{String(r[def.col!])} <Text style={{ color: colors.muted, fontWeight: '600' }}>{def.unit}</Text></Text>
               </View>
             ))}
+            {myRow && pilot ? <ShareStory testID="board-share" label={`Share your #${myRow.rank}`} story={{
+              kind: 'rank',
+              kicker: `${def.label} · ${board === 'clubs' ? 'all clubs' : home ?? ''} · ${season}`,
+              headline: `#${myRow.rank}`,
+              subtitle: board === 'clubs' ? `${myRow.display_name}` : myRow.rank <= 3 && board === 'crowns' ? crownTitle(myRow.rank, style) ?? def.label : def.label,
+              stats: [{ label: def.unit ?? '', value: String(myRow[def.col!]) }, { label: 'pilots on the board', value: String(rows.length) }],
+              pilot,
+            }} /> : null}
           </Card>
         )}
         <Card><P muted>Seasons and days run on Zulu time. Points count fully for your first 4 airborne hours in any 12, then taper to zero at 5.</P></Card>
+        </Column>
       </ScrollView>
     </Screen>
   );
