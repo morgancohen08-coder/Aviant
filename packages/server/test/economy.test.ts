@@ -115,6 +115,10 @@ describe.runIf(cfg)('coins, gift box, challenges and shop (local Supabase)', () 
     // A finish not owned is refused; an unknown key is refused.
     expect((await p.client.from('profiles').update({ emblem: { ...base, glyph: glyph.value, finish: 'gold' } }).eq('id', p.id)).error).not.toBeNull();
     expect((await p.client.from('profiles').update({ emblem: { ...base, url: 'x' } }).eq('id', p.id)).error).not.toBeNull();
+    // Every shop aircraft, the newest included, needs buying first.
+    for (const g of ['fighter', 'trijet', 'quadjet', 'quadprop', 'gyroplane'].filter((v) => v !== glyph.value)) {
+      expect((await q.client.from('profiles').update({ emblem: { ...base, glyph: g } }).eq('id', q.id)).error?.message, g).toMatch(/shop first/);
+    }
     // Someone else still can't wear it.
     expect((await q.client.from('profiles').update({ emblem: { ...base, glyph: glyph.value } }).eq('id', q.id)).error?.message).toMatch(/shop first/);
     expect((await p.client.from('pilot_items').insert({ pilot: q.id, item: glyph.id })).error).not.toBeNull();

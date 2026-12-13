@@ -12,12 +12,19 @@
 import { useEffect, useId, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import { Circle, Defs, Ellipse, G, LinearGradient, Line, Path, RadialGradient, Rect, Stop, Svg } from 'react-native-svg';
+import type { EmblemGlyph } from '@airspace/core';
 import { useStill } from '../lib/motion';
 
 export type AircraftKind =
   | 'plane' | 'twin' | 'floatplane' | 'helicopter' | 'ultralight' | 'motorglider'
   | 'jet' | 'fighter' | 'bizjet' | 'cargo' | 'airliner' | 'trijet' | 'quadjet' | 'turboprop' | 'quadprop'
   | 'biplane' | 'glider' | 'bushplane' | 'gyroplane' | 'balloon';
+
+// The aircraft drawn here and the symbols core and the database accept must match:
+// adding one in only one place fails the typecheck.
+type CoreAircraft = Exclude<EmblemGlyph, 'initials'>;
+const sameAircraftLists: [CoreAircraft] extends [AircraftKind] ? ([AircraftKind] extends [CoreAircraft] ? true : never) : never = true;
+void sameAircraftLists;
 
 /** The avatar for an emblem: its aircraft, or the single engine for initials. */
 export const avatarKind = (e: { glyph: string }): AircraftKind => (e.glyph === 'initials' ? 'plane' : (e.glyph as AircraftKind));

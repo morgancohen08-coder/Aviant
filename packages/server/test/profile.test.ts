@@ -3,7 +3,7 @@
  * Skipped when no local Supabase is running.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EMBLEM_COLORS, EMBLEM_GLYPHS, EMBLEM_SHAPES } from '@airspace/core';
+import { ALL_GLYPHS, EMBLEM_COLORS, EMBLEM_GLYPHS, EMBLEM_SHAPES } from '@airspace/core';
 import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
 import { localSupabase, makeEnv } from './helpers.ts';
 
@@ -30,6 +30,14 @@ describe.runIf(cfg)('emblems and progress (local Supabase)', () => {
       const res = await env.db.query<{ ok: boolean }>('select public.valid_emblem($1::jsonb) as ok', [JSON.stringify({ shape, color, glyph })]);
       expect(res.rows[0]!.ok).toBe(true);
     }
+    // Every aircraft (free and shop) is a valid symbol in the database.
+    for (const glyph of ALL_GLYPHS) {
+      const res = await env.db.query<{ ok: boolean }>('select public.valid_emblem($1::jsonb) as ok', [JSON.stringify({ shape: 'hex', color: '#1C5CFF', glyph })]);
+      expect(res.rows[0]!.ok, glyph).toBe(true);
+    }
+    // A new free aircraft can be worn without buying anything.
+    const free = await pilot.client.from('profiles').update({ emblem: { shape: 'hex', color: '#1C5CFF', glyph: 'ultralight' } }).eq('id', pilot.id);
+    expect(free.error).toBeNull();
     const ok = await pilot.client.from('profiles').update({ emblem: { shape: 'shield', color: '#8A3FFC', glyph: 'initials' } }).eq('id', pilot.id);
     expect(ok.error).toBeNull();
 
