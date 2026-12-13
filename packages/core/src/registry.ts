@@ -1,4 +1,5 @@
 import { gameConfig } from './config.ts';
+import { parseCsv } from './csv.ts';
 import type { AircraftClass } from './scoring.ts';
 
 const MPH_TO_KT = 0.868976;
@@ -29,7 +30,7 @@ export interface RegistryAircraft {
  * pistons with no speed are high-performance. Jets and anything unknown → null
  * (the pilot's claim and the track speed decide).
  */
-export function classFromRegister(engineType: string, engines: number | null, cruiseKtas: number | null): AircraftClass | null {
+export function classFromRegister(engineType: string, engines: number | null, cruiseKtas: number | null, model = ''): AircraftClass | null {
   const c = gameConfig.aircraftClasses;
   const piston = ['reciprocating', 'electric', 'rotary', '2-cycle', '4-cycle'].includes(engineType);
   if (engineType === 'turboprop') return 'turboprop';
@@ -40,7 +41,8 @@ export function classFromRegister(engineType: string, engines: number | null, cr
     return 'turboprop';
   }
   if (engines && engines >= 2) return 'high_performance';
-  return null;
+  const known = gameConfig.modelClasses.find((m) => new RegExp(m.model, 'i').test(model.trim()));
+  return known ? known.class : null;
 }
 
 // FAA Releasable Aircraft Database, ardata.pdf: TYPE ENGINE codes.
@@ -117,8 +119,46 @@ export function parseFaaMaster(text: string, refs: Map<string, FaaRef>): Registr
       engineType: ref.engineType,
       engines: ref.engines,
       cruiseKtas: ref.cruiseKtas,
-      aircraftClass: classFromRegister(ref.engineType, ref.engines, ref.cruiseKtas),
+      aircraftClass: classFromRegister(ref.engineType, ref.engines, ref.cruiseKtas, ref.model),
       source: 'faa',
+    });
+  }
+  return out;
+}
+
+// Transport Canada CCAR, carslayout.txt: carscurr.txt has no header row; the
+// columns below are 0-based positions of the 47 fields it lists.
+const CCAR = { mark: 46, make: 3, model: 4, category: 10, engine: 15, engines: 17, status: 38, columns: 47 } as const;
+const CCAR_ENGINE: Record<string, string> = {
+  'Piston': 'reciprocating', 'Turbo Prop': 'turboprop', 'Turbo Fan': 'turbofan', 'Turbo Jet': 'turbojet',
+  'Turbo Shaft': 'turboshaft', 'Electric': 'electric',
+};
+
+/**
+ * carscurr.txt (aircraft details only; the owner file is never read).
+ * Registered aeroplanes only. Data provided by the Government of Canada under
+ * the Open Government Licence; attribution is required in the app.
+ */
+export function parseCcar(text: string): RegistryAircraft[] {
+  const out: RegistryAircraft[] = [];
+  for (const f of parseCsv(text)) {
+    if (f.length !== CCAR.columns) continue; // blank and "N rows selected." lines
+    if (f[CCAR.status]!.trim() !== 'Registered' || f[CCAR.category]!.trim() !== 'Aeroplane') continue;
+    const mark = f[CCAR.mark]!.trim().toUpperCase();
+    if (!/^[A-Z]{3,4}$/.test(mark)) continue;
+    const engineType = CCAR_ENGINE[f[CCAR.engine]!.trim()] ?? 'unknown';
+    const engines = Number(f[CCAR.engines]) || null;
+    const model = f[CCAR.model]!.trim();
+    out.push({
+      registration: mark.length === 4 ? `C-${mark}` : `CF-${mark}`,
+      country: 'CA',
+      make: f[CCAR.make]!.trim(),
+      model,
+      engineType,
+      engines,
+      cruiseKtas: null,
+      aircraftClass: classFromRegister(engineType, engines, null, model),
+      source: 'tc-ccar',
     });
   }
   return out;

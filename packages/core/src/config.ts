@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.4',
+  version: '2026-12-13.5',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -121,6 +121,16 @@ export const gameConfig = {
    * alone never bumps an honest pilot.
    */
   classWindAllowanceKt: 40,
+  /**
+   * Single-engine piston models whose published max cruise is above the
+   * trainer limit, for when a register lists no speed (the Canadian register
+   * never does). Model names are matched case-insensitively from the start.
+   * Only models with a checked published speed go here.
+   */
+  modelClasses: [
+    { model: '^SR22', class: 'high_performance', note: 'Cirrus SR22 183 KTAS, SR22T 213 KTAS (cirrusaircraft.com)' },
+    { model: '^G36$', class: 'high_performance', note: 'Beechcraft Bonanza G36 174 KTAS (AeroCorner list)' },
+  ] as readonly { model: string; class: 'trainer' | 'high_performance' | 'turboprop'; note: string }[],
   /** Ground speed must be held this long to move a flight up a class (s). */
   classSustainSec: 300,
 

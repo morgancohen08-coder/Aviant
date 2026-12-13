@@ -16,7 +16,8 @@
     "db:stop": "supabase stop",
     "worker": "tsx packages/server/src/worker.ts",
     "airports": "tsx scripts/import-airports.ts",
-    "registry:faa": "tsx scripts/import-faa-registry.ts"
+    "registry:faa": "tsx scripts/import-faa-registry.ts",
+    "registry:tc": "tsx scripts/import-tc-registry.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -31,7 +31,23 @@ navigation and not a logbook.
 - Each pilot's airport collection (stamps), rebuilt when a flight is deleted, and a new-airports-this-season board
 - US aircraft types from the FAA register (`npm run registry:faa <unzipped dir>`): the register's class is a floor under the pilot's claim. Only make, model, engine and speed are stored, never owner details. Against the real file: 271,903 fixed-wing aircraft; 107,694 have no class (single pistons with no listed speed, and jets), so the claim and track decide for those
 
-Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), the Canadian register, the app.
+- Canadian aircraft types from Transport Canada's register (`npm run registry:tc <carscurr.txt>`; the owner file is never read). 29,532 registered aeroplanes in the current file; the register lists no speeds, so classes come from engine type, engine count and a short list of checked models (SR22, G36)
+
+**Milestone 5, regions and crowns (done):**
+
+- Starter regions drawn by hand in config: NW Practice Area, Carstairs, Longview (centres and sizes are first guesses for local pilots to adjust)
+- Weekly (Monday 00:00Z) and monthly standings: most points in a region's hexes; ties go to whoever got there first
+- Every airport is a region too, crowned by distinct Zulu days with a landing. Circuits and touch-and-goes add nothing
+- Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
+- Weekly crown bonus (3, 2, 1) on its own crowns board, only where at least two pilots competed that week
+
+Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), the app.
+
+## Data sources and attribution
+
+- Airports: [OurAirports](https://ourairports.com/data/), public domain.
+- US aircraft: FAA Releasable Aircraft Database. The FAA page states no licence terms.
+- Canadian aircraft: Transport Canada, Canadian Civil Aircraft Register, under the Open Government Licence. The app must show: "Contains data provided by the Government of Canada", must not suggest endorsement, and must not use government logos. Owner data is never imported.
 
 All sample tracks in `samples/` are **synthetic** (generated around Springbank, CYBW).
 No real ForeFlight or Garmin Pilot file has been tested yet.

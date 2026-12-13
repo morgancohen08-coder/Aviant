@@ -107,6 +107,18 @@ describe.runIf(cfg)('airports and aircraft types (local Supabase)', () => {
     expect(await flight(c172.flightId)).toMatchObject({ registry_class: 'trainer', aircraft_class: 'trainer', class_bumped: false });
     const sr22t = await env.upload(a, 'cybw-cyqf.gpx', 'N22TST', 'high_performance');
     await work();
-    expect(await flight(sr22t.flightId)).toMatchObject({ registry_class: null, aircraft_class: 'high_performance', class_bumped: false });
+    expect(await flight(sr22t.flightId)).toMatchObject({ registry_class: 'high_performance', aircraft_class: 'high_performance', class_bumped: false });
+    const jet = await env.upload(a, 'tailwind-trainer-cybw-cyqf.gpx', 'N525JT', 'trainer');
+    await work();
+    expect(await flight(jet.flightId)).toMatchObject({ registry_class: null, aircraft_class: 'trainer', class_bumped: false });
+  });
+
+  it('looks up Canadian registrations from the Transport Canada register', async () => {
+    const { parseCcar } = await import('@airspace/core');
+    await importRegistry(env.db, parseCcar(readFileSync(join(SAMPLES, 'registry/tc/carscurr.txt'), 'latin1')));
+    const a = await pilot('Canuck');
+    const { flightId } = await env.upload(a, 'cybw-circuits.gpx', 'C-GPCX', 'trainer');
+    await work();
+    expect(await flight(flightId)).toMatchObject({ registry_class: 'turboprop', aircraft_class: 'turboprop', class_bumped: true });
   });
 });

@@ -1,0 +1,10 @@
+"GTRN","Continuing Registration","","Cessna","172S","","","","","","Aeroplane","","","","","Piston","","1","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","GTRN"
+"FSRT","Continuing Registration","","Cirrus","SR22T","","","","","","Aeroplane","","","","","Piston","","1","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","FSRT"
+"GPCX","Continuing Registration","","Pilatus","PC-12/47E","","","","","","Aeroplane","","","","","Turbo Prop","","1","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","GPCX"
+"ITWN","Continuing Registration","","Piper","PA-34-220T","","","","","","Aeroplane","","","","","Piston","","2","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","ITWN"
+"GJET","Continuing Registration","","Cessna","525","","","","","","Aeroplane","","","","","Turbo Fan","","2","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","GJET"
+"GHEL","Continuing Registration","","Robinson","R44 II","","","","","","Helicopter","","","","","Piston","","1","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","GHEL"
+"FOLD","Continuing Registration","","Piper","PA-28-140","","","","","","Aeroplane","","","","","Piston","","1","","","","","","","","","","","","","","","","","","","","","Registration Cancelled","","","","","","","","FOLD"
+" AAC","Continuing Registration","","Piper","PA-28-235","","","","","","Aeroplane","","","","","Piston","","1","","","","","","","","","","","","","","","","","","","","","Registered","","","","","","","","AAC"
+
+8 rows selected.

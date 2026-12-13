@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { classFromRegister, groundStops, nearestAirport, normalizeRegistration, parseCsv, parseFaaAcftRef, parseFaaMaster, parseOurAirports, processTrackFile } from '../src/index.ts';
+import { parseCcar, classFromRegister, groundStops, nearestAirport, normalizeRegistration, parseCsv, parseFaaAcftRef, parseFaaMaster, parseOurAirports, processTrackFile } from '../src/index.ts';
 
 const SAMPLES = join(import.meta.dirname, '..', '..', '..', 'samples');
 const text = (p: string) => readFileSync(join(SAMPLES, p), 'utf8');
@@ -57,7 +57,7 @@ describe('aircraft register', () => {
     expect(by['N172TS']).toMatchObject({ make: 'CESSNA', model: '172S', engineType: 'reciprocating', cruiseKtas: 122, aircraftClass: 'trainer' });
     expect(by['N12PCT']!.aircraftClass).toBe('turboprop');
     expect(by['N58BT']!.aircraftClass).toBe('high_performance'); // twin piston, no speed listed
-    expect(by['N22TST']!.aircraftClass).toBeNull(); // single piston, no speed: pilot claim and track decide
+    expect(by['N22TST']!.aircraftClass).toBe('high_performance'); // no speed listed, but SR22T is a known model
     expect(by['N525JT']!.aircraftClass).toBeNull(); // jet: not a game class
     expect(by['N44RT']).toBeUndefined(); // helicopter: fixed-wing only
     expect(JSON.stringify(rows)).not.toMatch(/PLACEHOLDER|TESTVILLE/);
@@ -68,5 +68,20 @@ describe('aircraft register', () => {
     expect(classFromRegister('reciprocating', 1, 213)).toBe('high_performance');
     expect(classFromRegister('turboprop', 1, null)).toBe('turboprop');
     expect(classFromRegister('turbofan', 2, 400)).toBeNull();
+  });
+});
+
+describe('Canadian register (Transport Canada CCAR)', () => {
+  const rows = parseCcar(readFileSync(join(SAMPLES, 'registry/tc/carscurr.txt'), 'latin1'));
+  const by = Object.fromEntries(rows.map((r) => [r.registration, r]));
+  it('keeps registered aeroplanes only', () => {
+    expect(Object.keys(by).sort()).toEqual(['C-FSRT', 'C-GJET', 'C-GPCX', 'C-GTRN', 'C-ITWN', 'CF-AAC']);
+  });
+  it('classes by engine, engine count and known models (the register has no speeds)', () => {
+    expect(by['C-GPCX']!.aircraftClass).toBe('turboprop');
+    expect(by['C-ITWN']!.aircraftClass).toBe('high_performance'); // twin piston
+    expect(by['C-FSRT']!.aircraftClass).toBe('high_performance'); // SR22T, from modelClasses
+    expect(by['C-GTRN']!.aircraftClass).toBeNull(); // single piston, no speed: claim and track decide
+    expect(by['C-GJET']!.aircraftClass).toBeNull(); // jet
   });
 });

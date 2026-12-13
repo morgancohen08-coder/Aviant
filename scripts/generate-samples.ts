@@ -246,3 +246,26 @@ console.log(`Wrote samples to ${OUT}`);
   ];
   write('registry/faa/MASTER.txt', [mHeader.join(','), ...masters.map((r) => r.join(','))].join('\r\n') + '\r\n');
 }
+
+// 11. A tiny synthetic extract in the layout of Transport Canada's carscurr.txt
+// (carslayout.txt): 47 quoted columns, no header, Latin-1, trailing count line.
+{
+  mkdirSync(join(OUT, 'registry', 'tc'), { recursive: true });
+  const row = (mark: string, make: string, model: string, category: string, engine: string, engines: string, status = 'Registered') => {
+    const f = new Array<string>(47).fill('');
+    f[0] = mark.padStart(4, ' '); f[1] = 'Continuing Registration'; f[3] = make; f[4] = model; f[10] = category;
+    f[15] = engine; f[17] = engines; f[38] = status; f[46] = mark;
+    return f.map((v) => `"${v}"`).join(',');
+  };
+  const rows = [
+    row('GTRN', 'Cessna', '172S', 'Aeroplane', 'Piston', '1'),
+    row('FSRT', 'Cirrus', 'SR22T', 'Aeroplane', 'Piston', '1'),
+    row('GPCX', 'Pilatus', 'PC-12/47E', 'Aeroplane', 'Turbo Prop', '1'),
+    row('ITWN', 'Piper', 'PA-34-220T', 'Aeroplane', 'Piston', '2'),
+    row('GJET', 'Cessna', '525', 'Aeroplane', 'Turbo Fan', '2'),
+    row('GHEL', 'Robinson', 'R44 II', 'Helicopter', 'Piston', '1'),
+    row('FOLD', 'Piper', 'PA-28-140', 'Aeroplane', 'Piston', '1', 'Registration Cancelled'),
+    row('AAC', 'Piper', 'PA-28-235', 'Aeroplane', 'Piston', '1'),
+  ];
+  write('registry/tc/carscurr.txt', rows.join('\r\n') + '\r\n\r\n8 rows selected.\r\n');
+}
