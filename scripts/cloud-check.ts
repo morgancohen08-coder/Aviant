@@ -20,7 +20,7 @@ const db = new pg.Pool({ connectionString: url, max: 1 });
 type Row = { ok: boolean | 'warn'; what: string; detail: string };
 const rows: Row[] = [];
 const check = (ok: Row['ok'], what: string, detail: string) => rows.push({ ok, what, detail });
-const one = async <T>(sql: string): Promise<T | undefined> => (await db.query(sql)).rows[0] as T | undefined;
+const one = async <T>(sql: string, params: unknown[] = []): Promise<T | undefined> => (await db.query(sql, params)).rows[0] as T | undefined;
 
 try {
   const files = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]!).sort();
@@ -41,10 +41,16 @@ try {
   const regions = await one<{ n: number }>('select count(*)::int as n from public.regions');
   check((regions?.n ?? 0) > 0 ? true : 'warn', 'Regions', `${regions?.n ?? 0} (the worker syncs them from config when it starts)`);
 
-  const settings = await one<{ club_join_next_week: boolean }>('select club_join_next_week from public.game_settings limit 1').catch(() => undefined);
-  check(settings?.club_join_next_week !== false, 'Club timing', settings?.club_join_next_week === false
+  // game_settings is key/value; the worker writes these when it starts.
+  const setting = async (key: string) => (await one<{ v: unknown }>('select value as v from public.game_settings where key = $1', [key]).catch(() => undefined))?.v;
+  const joinNextWeek = await setting('club_join_next_week');
+  check(joinNextWeek !== false, 'Club timing', joinNextWeek === false
     ? 'clubs count at once (try mode). Production should count from next Monday: start the worker without testing mode'
     : 'clubs count from the next Monday');
+  const anyWeek = await setting('challenges_any_week');
+  check(anyWeek !== true, 'Challenges', anyWeek === true
+    ? 'old flights count toward this week (try mode). Production must not: start the worker without testing mode'
+    : 'only this week\'s flights count');
 
   const reviewers = await one<{ n: number }>('select count(*)::int as n from public.reviewers');
   check((reviewers?.n ?? 0) > 0 ? true : 'warn', 'Reviewers', `${reviewers?.n ?? 0} (add with: npm run reviewer -- add <email>)`);

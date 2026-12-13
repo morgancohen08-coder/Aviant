@@ -37,7 +37,7 @@ navigation and not a logbook.
 
 **Milestone 5, regions and crowns (done):**
 
-- Starter regions drawn by hand in config: NW Practice Area, Carstairs, Longview (centres and sizes are first guesses for local pilots to adjust)
+- The Calgary area split into 8 named sectors (Airdrie & Carstairs, Beiseker, Strathmore, Blackie, Okotoks & High River, Longview & Turner Valley, Bragg Creek, Cochrane & NW Practice Area): a ring 20 to 70 km around CYYC, every hex given to the nearest sector centre, so borders follow hex edges. The city and the CYYC control zone are in no region (updated in milestone 11)
 - Weekly (Monday 00:00Z) and monthly standings: most hex-days held in a region's hexes (milestone 8); ties go to whoever got there first
 - Every airport is a region too, crowned by distinct Zulu days with a landing. Circuits and touch-and-goes add nothing
 - Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
@@ -79,9 +79,21 @@ navigation and not a logbook.
 - Safety for names others see (App Store guideline 1.2): a name filter, report and block from any board row, blocked pilots in Profile, and operator moderation (`npm run moderate -- reports`). Suspended pilots leave the boards; their own map stays
 - Original app icon (`scripts/make-icons.mjs`), support contact and policy links from `brand.json`, and the store guide with privacy-label answers [STORE.md](STORE.md)
 
+**Milestone 11, look, feel and engagement:**
+
+- Tabs: Map, Flights, Leaders, Challenges, Profile, Settings. On phones a floating glass tab bar with a bubble that springs to the active tab: Apple's Liquid Glass on iOS 26+ (`expo-glass-effect`), blur on older iOS and web, frosted on Android, solid with Reduce Transparency. Every animation is skipped with Reduce motion (app switch or phone setting). **Liquid Glass and haptics are untested** (need an iOS 26 device or simulator)
+- Settings: colour theme (triadic: yours, other pilots, new/club), Auto/Light/Dark, Reduce motion, and "Let other pilots find my profile" (off by default). Default is white with blue accents
+- Leaders tab: Ranked and Club boards; hex-days held, new hexes, new airports, distance, days flown, crowns; 7 days, this month, all time; near my home airport, everyone, or people I follow. No hours board (principle 4)
+- Reveal: your emblem leads the route; a stamp drops at each new airport and, right after scoring, flies into your passport on the way out
+- Profile: banner, lifetime totals (hours included, personal only), achievements like Steam's that unlock titles (Aviator, Navigator, Captain...) and banner frames, worn only after the server checks them; the passport moved to its own screen
+- Coins, all cosmetic: 3 weekly challenges (first swap free, then 40 coins), a 7-day gift box for logging in (one missed day forgiven, a quiet dot on the tab, never a notification), and a daily shop of 6 original items (3D aircraft symbols, badge shapes, finishes, colours), the same for everyone each Zulu day. Coin packs are a stub until App Store / Google Play purchases exist
+- Find pilots: opt-in public profiles (name, emblem, title, frame, club and counts; never flights, places, times or registrations), search by name, follow, block
+- Map: Calgary sector borders and tappable names that zoom in and show this week's crowns
+- Share cards in five styles (Sky, Midnight, Sunset, Paper, and Clear, a transparent sticker), laid out inside Instagram's safe area
+
 **Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
 
-Not done yet (needs Morgan's accounts): a real Flightradar24 token, the cloud project, store builds, and testing on a real iPhone.
+Not done yet (needs Morgan's accounts): a real Flightradar24 token, the cloud project, store builds, in-app purchases for coin packs, a Meta app ID for direct Instagram Stories sharing, and testing on a real iPhone.
 
 ## Data sources and attribution
 
