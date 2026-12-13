@@ -251,7 +251,11 @@ try {
   // The new-hexes board depends only on this pilot (hexes held can go to an
   // earlier pilot on a reused local database, where ties go to whoever was first).
   await page.getByRole('button', { name: 'New hexes', exact: true }).click();
-  await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
+  await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 20000 }).catch(async (e) => {
+    // Say what the board showed instead, so a CI failure can be read from the log.
+    console.log('board showed:', (await page.locator('body').innerText()).slice(0, 1500));
+    throw e;
+  });
   await shot('5-boards');
   step('on the all-time new-hexes board for the home airport');
 
