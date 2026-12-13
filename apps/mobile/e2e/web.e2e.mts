@@ -267,9 +267,15 @@ try {
   if (worn.glyph !== bought.value) throw new Error(`emblem should now use ${bought.value}: ${JSON.stringify(worn)}`);
   step(`shop tab: six items today and coin packs; bought the ${bought.label} for ${bought.price} coins and wore it`);
 
-  await tab('Leaders');
+  // Coming back from the emblem screen, the app can still be settling (CI has
+  // shown it back on My map): retry until the Leaderboards screen is up.
+  for (let i = 0; ; i++) {
+    await tab('Leaders');
+    if (await page.getByTestId('board-kind').filter({ visible: true }).first().waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+    if (i === 2) throw new Error('Leaderboards tab did not open');
+  }
   // The sample flight is from November 2026, so it shows on the all-time boards.
-  await page.getByRole('button', { name: 'All time', exact: true }).click();
+  await page.getByRole('button', { name: 'All time', exact: true }).filter({ visible: true }).first().click();
   // The new-hexes board depends only on this pilot (hexes held can go to an
   // earlier pilot on a reused local database, where ties go to whoever was first).
   await page.getByRole('button', { name: 'New hexes', exact: true }).click();
