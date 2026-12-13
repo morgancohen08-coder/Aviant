@@ -21,6 +21,8 @@ export type TrackErrorCode =
   | 'FILE_EMPTY'
   | 'FILE_TOO_LARGE'
   | 'UNKNOWN_FORMAT'
+  | 'ZIPPED_FILE'
+  | 'UNSUPPORTED_FORMAT'
   | 'MALFORMED_XML'
   | 'NO_TRACK'
   | 'ROUTE_NOT_TRACK'

@@ -53,3 +53,4 @@
 - No terrain model. A drive over a mountain pass that starts or ends away from any listed airport is only caught by the track-only check.
 - Fabrication flags catch generated straight lines, not careful fakes.
 - KML layout is based on the gx:Track standard; real ForeFlight exports are untested.
+- KMZ, CSV and IGC are recognised and refused with a plain message (ZIPPED_FILE, UNSUPPORTED_FORMAT); support waits for real files.

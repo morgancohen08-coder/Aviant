@@ -126,7 +126,16 @@ process.on('SIGTERM', shutdown);
 while (running) {
   try {
     const r = await runOnce(deps);
-    if (r) console.log(`  ${new Date().toLocaleTimeString()}  ${labels[r.job.kind] ?? r.job.kind}: ${r.outcome}`);
+    if (r) {
+      let detail = r.outcome;
+      if (r.job.kind === 'process_flight') {
+        const f = (await db.query<{ status: string; hex_count: number | null; new_hex_count: number | null; rejection_message: string | null }>(
+          'select status, hex_count, new_hex_count, rejection_message from public.flights where id = $1', [r.job.payload.flight_id])).rows[0];
+        if (f?.rejection_message) detail = `${f.status}. ${f.rejection_message}`;
+        else if (f?.hex_count != null) detail = `${f.status}, ${f.hex_count} hexes (${f.new_hex_count ?? 0} new)`;
+      }
+      console.log(`  ${new Date().toLocaleTimeString()}  ${labels[r.job.kind] ?? r.job.kind}: ${detail}`);
+    }
     else await new Promise((res) => setTimeout(res, 1500));
   } catch (e) {
     if (!running) break;

@@ -238,6 +238,10 @@ write('no-timestamps.kml', `<?xml version="1.0" encoding="UTF-8"?>
 write('truncated.gpx', toGpx(circuits.slice(0, 200), 'Truncated').slice(0, 5000));
 write('not-a-track.gpx', 'Flight from CYBW to CYQF, 1.2 hours.\n');
 write('empty.gpx', '');
+// Other formats pilots may try to upload: each gets its own plain message.
+writeFileSync(join(OUT, 'zipped-track.kmz'), new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00]));
+write('glider-log.igc', 'AXXX001 Example logger\nHFDTE141126\nHFPLTPILOTINCHARGE: Sample\nB1700005106424N11422334WA0120001203\nB1700015106425N11422335WA0120001203\n');
+write('track-log.csv', 'Timestamp,Latitude,Longitude,Altitude,Speed\n2026-11-14T17:00:00Z,51.1070,-114.3722,1203,0\n2026-11-14T17:00:01Z,51.1071,-114.3723,1203,0\n');
 
 console.log(`Wrote samples to ${OUT}`);
 

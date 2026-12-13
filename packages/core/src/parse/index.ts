@@ -32,12 +32,23 @@ export function parseTrackFile(input: string | Uint8Array): ParsedTrack {
   if (size > gameConfig.upload.maxFileBytes) {
     throw new TrackError('FILE_TOO_LARGE', `The file is over ${gameConfig.upload.maxFileBytes / 1024 / 1024} MB.`);
   }
+  const head = typeof input === 'string' ? null : input.subarray(0, 4);
+  if (head && head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
+    throw new TrackError('ZIPPED_FILE', 'This file is compressed (a KMZ or ZIP). Export the flight as GPX or KML instead, or unzip it first.');
+  }
   let src = typeof input === 'string' ? input : new TextDecoder('utf-8').decode(input);
   src = src.replace(/^﻿/, '');
   if (!src.trim()) throw new TrackError('FILE_EMPTY', 'The file is empty.');
 
   const root = src.slice(0, 2000).match(/<\s*(?:[\w-]+:)?(gpx|kml)[\s>]/i)?.[1]?.toLowerCase();
   if (!root) {
+    const first = src.trimStart().slice(0, 500);
+    if (/^A\w{3}/.test(first) && /^HF/m.test(first)) {
+      throw new TrackError('UNSUPPORTED_FORMAT', 'IGC files from gliding loggers aren’t supported yet. Export the flight as GPX or KML.');
+    }
+    if (/^[^\n]*,[^\n]*\n/.test(first) && /lat/i.test(first.split('\n')[0]!)) {
+      throw new TrackError('UNSUPPORTED_FORMAT', 'CSV track logs aren’t supported yet. Export the same flight as GPX or KML.');
+    }
     throw new TrackError('UNKNOWN_FORMAT', 'This isn’t a GPX or KML file. Export your flight as GPX or KML and try again.');
   }
   const valid = XMLValidator.validate(src);

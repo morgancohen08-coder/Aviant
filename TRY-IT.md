@@ -42,6 +42,7 @@ Leave the Terminal window open while you play. Each upload shows up there as it'
 - On **Profile**, set a display name and home airport (e.g. CYBW), and turn on **Show me on the competitive map and boards**, then tap **Save**.
 - On **Flights**, choose a GPX or KML file exported after the flight (ForeFlight, Garmin Pilot, SkyDemon, CloudAhoy and so on).
   When it's scored, the post-flight reveal opens by itself.
+  KMZ, CSV and IGC files aren't supported yet; the app says so. If an app only offers those, send me one and I'll add it.
 - The **Boards** tab opens on this month; use **‹ Previous month** for older flights.
 
 **Testing mode:** in this local version every month's boards stay open, so older flights still score.

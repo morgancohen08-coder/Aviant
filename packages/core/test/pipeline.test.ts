@@ -65,6 +65,9 @@ describe('parsing', () => {
     ['truncated.gpx', 'MALFORMED_XML'],
     ['route-only.gpx', 'ROUTE_NOT_TRACK'],
     ['no-timestamps.kml', 'NO_TIMESTAMPS'],
+    ['zipped-track.kmz', 'ZIPPED_FILE'],
+    ['glider-log.igc', 'UNSUPPORTED_FORMAT'],
+    ['track-log.csv', 'UNSUPPORTED_FORMAT'],
   ] as const)('rejects %s with %s', (file, code) => {
     expectRejected(() => parseTrackFile(sample(file)), code);
   });
