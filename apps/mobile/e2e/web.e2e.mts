@@ -111,6 +111,30 @@ try {
   if (Number(await page.locator('[data-hex-count]').last().getAttribute('data-hex-count')) !== 72) throw new Error('reveal map should end with 72 hexes');
   await shot('2b-reveal-done');
   step('post-flight reveal opened by itself: emblem leads the route, 72 new hexes, 2 new stamps, skip works');
+  // Share card: five styles; Clear exports with a see-through background, inside the safe area.
+  await page.getByTestId('reveal-share').click();
+  await page.getByTestId('story-card').waitFor();
+  const cornerAlpha = () => page.evaluate(async () => {
+    const svg = document.querySelector('[data-testid="story-card"] svg') as SVGSVGElement;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('width', '1080'); clone.setAttribute('height', '1920'); clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+    const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+    return g.getImageData(8, 8, 1, 1).data[3];
+  });
+  if ((await cornerAlpha()) !== 255) throw new Error('sky card should be opaque');
+  await page.getByTestId('story-style-clear').click();
+  await page.waitForTimeout(300);
+  if ((await cornerAlpha()) !== 0) throw new Error('clear card should have a transparent background');
+  await shot('2d-story-clear');
+  await page.getByTestId('story-style-paper').click();
+  await page.waitForTimeout(300);
+  await shot('2e-story-paper');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  step('share card: five styles; Clear exports see-through');
   await page.getByTestId('reveal-done').click();
   await page.getByTestId('stamp-collect').waitFor();
   await page.waitForTimeout(1400);

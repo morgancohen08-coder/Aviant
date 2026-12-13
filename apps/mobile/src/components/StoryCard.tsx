@@ -5,11 +5,17 @@
  *
  * Privacy: only what the pilot chooses to share. No route line, no times, no
  * registration; the flight card shows its hexes as a shape, without a basemap.
+ *
+ * Layout keeps everything inside Instagram's safe area (about 250 px clear at
+ * the top and bottom, where the app draws its own bars) with 110 px sides.
+ * Styles: theme sky, midnight, sunset, paper (light) and clear (transparent
+ * background, a sticker to lay over your own photo).
  */
 import { cellsToGeoJSON, type Emblem as EmblemT } from '@airspace/core';
+import type React from 'react';
 import { Defs, G, LinearGradient, Polygon, Rect, Stop, Svg, Text as SvgText } from 'react-native-svg';
 import { APP_NAME } from '../brand';
-import { dusk } from '../theme';
+import { heroGradient } from '../theme';
 import { EmblemShapes } from './Emblem';
 
 export interface Story {
@@ -26,10 +32,29 @@ export interface Story {
   pilot: { name: string; emblem: EmblemT };
 }
 
+export type StoryStyle = 'sky' | 'midnight' | 'sunset' | 'paper' | 'clear';
+interface Look { bg: string[] | null; ink: string; soft: number; grid: number; shadow: boolean; tone: Record<'new' | 'taken' | 'known', string>; hexStroke: string; ring: string }
+export const STORY_STYLES: { id: StoryStyle; label: string; swatch: string[] }[] = [
+  { id: 'sky', label: 'Sky', swatch: [] },
+  { id: 'midnight', label: 'Midnight', swatch: ['#0B1230', '#1C2B6B'] },
+  { id: 'sunset', label: 'Sunset', swatch: ['#FF7A59', '#C2348A'] },
+  { id: 'paper', label: 'Paper', swatch: ['#FFFFFF', '#EEF2FA'] },
+  { id: 'clear', label: 'Clear', swatch: [] },
+];
+function look(style: StoryStyle): Look {
+  const warm = { new: '#FFC83D', taken: '#FF6A4D', known: 'rgba(255,255,255,0.55)' };
+  switch (style) {
+    case 'midnight': return { bg: ['#060B22', '#0B1230', '#1C2B6B'], ink: '#FFFFFF', soft: 0.82, grid: 0.06, shadow: false, tone: { ...warm, new: '#5EE6FF' }, hexStroke: '#060B22', ring: '#FFFFFF' };
+    case 'sunset': return { bg: ['#FFB25B', '#FF7A59', '#C2348A', '#5B2A86'], ink: '#FFFFFF', soft: 0.9, grid: 0.08, shadow: false, tone: { ...warm, new: '#FFF2A8' }, hexStroke: '#5B2A86', ring: '#FFFFFF' };
+    case 'paper': return { bg: ['#FFFFFF', '#F3F6FC'], ink: '#101828', soft: 0.75, grid: 0.05, shadow: false, tone: { new: '#1A5CFF', taken: '#E0336B', known: 'rgba(16,24,40,0.25)' }, hexStroke: '#FFFFFF', ring: '#FFFFFF' };
+    case 'clear': return { bg: null, ink: '#FFFFFF', soft: 0.95, grid: 0, shadow: true, tone: { ...warm, known: 'rgba(255,255,255,0.75)' }, hexStroke: 'rgba(0,0,0,0.55)', ring: '#FFFFFF' };
+    default: return { bg: heroGradient(), ink: '#FFFFFF', soft: 0.88, grid: 0.08, shadow: false, tone: warm, hexStroke: '#1B1150', ring: '#FFFFFF' };
+  }
+}
+
 const W = 1080, H = 1920;
 /** Exported images use the system sans-serif (SVG would otherwise fall back to a serif). */
 const FONT = 'Helvetica Neue, Helvetica, Arial, sans-serif';
-const TONE = { new: '#FFC83D', taken: '#FF6A4D', known: 'rgba(255,255,255,0.55)' };
 
 function hexShape(cells: NonNullable<Story['cells']>, box: { x: number; y: number; w: number; h: number }) {
   const rings = cells.map((c) => ({ ...c, ring: cellsToGeoJSON([c.cell]).features[0]!.geometry.coordinates[0] as [number, number][] }));
@@ -47,44 +72,63 @@ function hexShape(cells: NonNullable<Story['cells']>, box: { x: number; y: numbe
   }));
 }
 
-export default function StoryCard({ story, width = 270 }: { story: Story; width?: number }) {
-  const shape = story.cells?.length ? hexShape(story.cells, { x: 120, y: 760, w: 840, h: 640 }) : [];
+/** Text with an optional soft shadow (for the clear style over any photo). */
+function T({ shadow, ...p }: React.ComponentProps<typeof SvgText> & { shadow: boolean }) {
+  return (
+    <>
+      {shadow ? <SvgText {...p} x={Number(p.x) + 3} y={Number(p.y) + 4} fill="#000000" opacity={0.45} /> : null}
+      <SvgText {...p} />
+    </>
+  );
+}
+
+export default function StoryCard({ story, width = 270, style = 'sky' }: { story: Story; width?: number; style?: StoryStyle }) {
+  const L = look(style);
+  const sh = L.shadow;
+  const shape = story.cells?.length ? hexShape(story.cells, { x: 150, y: 700, w: 780, h: 560 }) : [];
+  const headSize = story.headline.length > 8 ? 140 : 190;
   return (
     <Svg width={width} height={(width * H) / W} viewBox={`0 0 ${W} ${H}`}>
-      <Defs>
-        <LinearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1">
-          {dusk.map((c, i) => <Stop key={c} offset={i / (dusk.length - 1)} stopColor={c} />)}
-        </LinearGradient>
-      </Defs>
-      <Rect x={0} y={0} width={W} height={H} fill="url(#sky)" />
-      {/* Faint hex grid texture across the sky. */}
-      <G opacity={0.08}>
-        {Array.from({ length: 9 }, (_, row) => Array.from({ length: 6 }, (_, col) => {
-          const cx = col * 210 + (row % 2 ? 105 : 0), cy = row * 182 + 120, r = 100;
-          const pts = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 6 + (k * Math.PI) / 3; return `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`; }).join(' ');
-          return <Polygon key={`${row}-${col}`} points={pts} fill="none" stroke="#FFFFFF" strokeWidth={4} />;
-        }))}
-      </G>
-      <SvgText fontFamily={FONT} x={96} y={210} fill="#FFFFFF" fontSize={44} fontWeight="800" letterSpacing={6}>{story.kicker.toUpperCase()}</SvgText>
-      <SvgText fontFamily={FONT} x={90} y={420} fill="#FFFFFF" fontSize={story.headline.length > 8 ? 150 : 210} fontWeight="900">{story.headline}</SvgText>
-      <SvgText fontFamily={FONT} x={96} y={520} fill="#FFFFFF" fontSize={58} fontWeight="700" opacity={0.92}>{story.subtitle}</SvgText>
+      {L.bg ? (
+        <>
+          <Defs>
+            <LinearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1">
+              {L.bg.map((c, i) => <Stop key={c + i} offset={i / (L.bg!.length - 1)} stopColor={c} />)}
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={W} height={H} fill="url(#sky)" />
+        </>
+      ) : null}
+      {/* Faint hex grid texture. */}
+      {L.grid ? (
+        <G opacity={L.grid}>
+          {Array.from({ length: 9 }, (_, row) => Array.from({ length: 6 }, (_, col) => {
+            const cx = col * 210 + (row % 2 ? 105 : 0), cy = row * 182 + 120, r = 100;
+            const pts = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 6 + (k * Math.PI) / 3; return `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`; }).join(' ');
+            return <Polygon key={`${row}-${col}`} points={pts} fill="none" stroke={L.ink} strokeWidth={4} />;
+          }))}
+        </G>
+      ) : null}
+      <T shadow={sh} fontFamily={FONT} x={110} y={330} fill={L.ink} fontSize={40} fontWeight="800" letterSpacing={6} opacity={L.soft}>{story.kicker.toUpperCase()}</T>
+      <T shadow={sh} fontFamily={FONT} x={104} y={330 + headSize * 0.95} fill={L.ink} fontSize={headSize} fontWeight="900">{story.headline}</T>
+      <T shadow={sh} fontFamily={FONT} x={110} y={330 + headSize * 0.95 + 80} fill={L.ink} fontSize={54} fontWeight="700" opacity={L.soft}>{story.subtitle}</T>
       {shape.length ? (
-        <G>{shape.map((p, i) => <Polygon key={i} points={p.points} fill={TONE[p.tone]} stroke="#1B1150" strokeWidth={3} strokeLinejoin="round" />)}</G>
+        <G>{shape.map((p, i) => <Polygon key={i} points={p.points} fill={L.tone[p.tone]} stroke={L.hexStroke} strokeWidth={3} strokeLinejoin="round" />)}</G>
       ) : (
-        <G opacity={0.95}><EmblemShapes emblem={story.pilot.emblem} name={story.pilot.name} x={290} y={720} size={500} ring="#FFFFFF" /></G>
+        <G><EmblemShapes emblem={story.pilot.emblem} name={story.pilot.name} x={315} y={720} size={450} ring={L.ring} /></G>
       )}
       <G>
         {story.stats.slice(0, 3).map((s, i) => (
-          <G key={s.label} transform={`translate(${96 + i * 310} 1500)`}>
-            <SvgText fontFamily={FONT} x={0} y={0} fill="#FFFFFF" fontSize={96} fontWeight="900">{s.value}</SvgText>
-            <SvgText fontFamily={FONT} x={0} y={56} fill="#FFFFFF" fontSize={36} fontWeight="700" opacity={0.85}>{s.label}</SvgText>
+          <G key={s.label} transform={`translate(${110 + i * 300} 1400)`}>
+            <T shadow={sh} fontFamily={FONT} x={0} y={0} fill={L.ink} fontSize={88} fontWeight="900">{s.value}</T>
+            <T shadow={sh} fontFamily={FONT} x={0} y={52} fill={L.ink} fontSize={34} fontWeight="700" opacity={L.soft}>{s.label}</T>
           </G>
         ))}
       </G>
-      <G transform="translate(96 1690)">
-        <EmblemShapes emblem={story.pilot.emblem} name={story.pilot.name} size={120} ring="#FFFFFF" />
-        <SvgText fontFamily={FONT} x={150} y={58} fill="#FFFFFF" fontSize={50} fontWeight="800">{story.pilot.name}</SvgText>
-        <SvgText fontFamily={FONT} x={150} y={108} fill="#FFFFFF" fontSize={34} fontWeight="600" opacity={0.85}>{`${APP_NAME} · a game for pilots, not for navigation`}</SvgText>
+      <G transform="translate(110 1530)">
+        <EmblemShapes emblem={story.pilot.emblem} name={story.pilot.name} size={110} ring={L.ring} />
+        <T shadow={sh} fontFamily={FONT} x={140} y={52} fill={L.ink} fontSize={46} fontWeight="800">{story.pilot.name}</T>
+        <T shadow={sh} fontFamily={FONT} x={140} y={100} fill={L.ink} fontSize={30} fontWeight="600" opacity={L.soft}>{`${APP_NAME} · a game for pilots, not for navigation`}</T>
       </G>
     </Svg>
   );
