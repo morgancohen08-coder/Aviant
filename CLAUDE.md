@@ -57,6 +57,6 @@
 
 ## Known limits
 - No terrain model. A drive over a mountain pass that starts or ends away from any listed airport is only caught by the track-only check.
-- Fabrication flags catch generated straight lines, not careful fakes. A flagged ('held') flight is on the personal map only; nobody reviews holds yet, so it never reaches Ranked, Club or the boards. The app says so on the flight, reveal and maps. Synthetic test files need GPS wander to score.
+- Fabrication flags catch generated straight lines, not careful fakes. A flagged ('held') flight is on the personal map only until it's confirmed: an ADS-B pass clears it (`holds.clearOnAdsbPass`; ADS-B verifies the pilot's own upload, never adds territory), or a reviewer clears or keeps it (Profile > Review held flights; reviewers are added only by the operator with `npm run reviewer -- add <email>`; they see the path and display name, never the registration). The app explains holds on the flight, reveal and maps. Synthetic test files need GPS wander to score.
 - KML layout is based on the gx:Track standard; real ForeFlight exports are untested.
 - KMZ, CSV and IGC are recognised and refused with a plain message (ZIPPED_FILE, UNSUPPORTED_FORMAT); support waits for real files.

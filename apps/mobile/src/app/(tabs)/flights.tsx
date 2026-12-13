@@ -12,7 +12,7 @@ import { fmtDate } from '../../lib/time';
 
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
-  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null; flags: string[] | null;
+  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null; flags: string[] | null; hold_cleared_by: string | null; held_reviewed_at: string | null; held_review_note: string | null;
 }
 
 const STATUS: Record<string, { label: string; color: string }> = {
@@ -63,7 +63,7 @@ export default function Flights() {
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('flights')
-      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration,flags')
+      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration,flags,hold_cleared_by,held_reviewed_at,held_review_note')
       .order('created_at', { ascending: false }).limit(100);
     if (e) { setError(e.message); return; }
     const [crew, onMine] = await Promise.all([supabase.rpc('my_crew_flights'), supabase.rpc('my_flight_crew')]);
@@ -179,7 +179,8 @@ export default function Flights() {
                 </P>
               ) : null}
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
-              {f.status === 'flagged' ? <P muted>{heldReason(f.flags)}</P> : null}
+              {f.status === 'flagged' ? <P muted>{f.held_reviewed_at ? 'Reviewed: it stays on your personal map only.' : heldReason(f.flags)}{f.held_review_note ? ` Reviewer's note: ${f.held_review_note}` : ''}</P> : null}
+              {f.hold_cleared_by ? <P muted>{f.hold_cleared_by === 'adsb' ? 'It looked computer-made, but the ADS-B check confirmed it, so it counts.' : `A reviewer confirmed it, so it counts.${f.held_review_note ? ` Note: ${f.held_review_note}` : ''}`}</P> : null}
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <Button testID="watch-flight" title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
               ) : null}

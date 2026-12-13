@@ -14,6 +14,7 @@ function Gate() {
       <Stack.Protected guard={!!session && !!onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="flight/[id]" />
+        <Stack.Screen name="review" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />

@@ -1,6 +1,6 @@
 import type { TitleStyle } from '@airspace/core';
 import { crownTitle } from '@airspace/core';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { APP_NAME, colors } from '../../brand';
@@ -22,6 +22,7 @@ export default function Profile() {
   const [clubCode, setClubCode] = useState('');
   const [clubError, setClubError] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [reviewer, setReviewer] = useState(false);
 
   const loadClub = async () => {
     const { data, error: e } = await supabase.rpc('my_team');
@@ -41,6 +42,7 @@ export default function Profile() {
       setName(data.display_name); setHome(data.home_airport ?? ''); setOptIn(data.competitive_opt_in); setStyle(data.title_style);
     });
     loadClub();
+    supabase.rpc('is_reviewer').then(({ data }) => setReviewer(data === true));
   }, []));
 
   const save = async () => {
@@ -101,6 +103,12 @@ export default function Profile() {
           )}
           <ErrorText>{clubError}</ErrorText>
         </Card>
+        {reviewer ? (
+          <Card>
+            <H>Reviewer</H>
+            <Button testID="open-review" title="Review held flights" kind="plain" onPress={() => router.push('/review')} />
+          </Card>
+        ) : null}
         <Card>
           <H>About {APP_NAME}</H>
           <P muted>A game only: not for navigation and not an official logbook. Nothing to do in the cockpit; upload after you land.</P>

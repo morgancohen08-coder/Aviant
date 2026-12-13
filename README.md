@@ -62,6 +62,8 @@ navigation and not a logbook.
   - Club: clubs anyone can start (code to join, up to 30 pilots, one club at a time, counts from the next Monday 00:00Z). Each club pilot who flies a hex adds 1 armor (cap 5); a rival pilot takes 1 off; once flown a hex is never empty, so a steal jumps straight to 1 for the new club. Two pilots in one aircraft count once. Resets monthly. Clubs board: hexes held
 - Each month is replayed from scratch when anything changes (upload, delete, crew, opt-in), so the order of uploads never matters
 
+**Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
+
 Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), store builds.
 
 ## Data sources and attribution

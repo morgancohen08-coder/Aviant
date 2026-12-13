@@ -227,6 +227,32 @@ try {
   await other.db.end();
   step('shared flight: joined with a crew code, reveal played, both flights listed, own flight offers a code');
 
+  // Reviewing held flights: the operator makes us a reviewer; we clear another pilot's held flight.
+  const env2 = makeEnv(cfg);
+  const heldPilot = await env2.newPilot();
+  const held = await env2.upload(heldPilot, 'fabricated-straight-line.gpx');
+  await runUntilEmpty(deps);
+  const me = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
+  await db.query('insert into public.reviewers (user_id) values ($1) on conflict do nothing', [me]);
+  await tab('Profile');
+  await page.getByTestId('open-review').click({ timeout: 10000 });
+  await page.getByTestId('review-count').getByText(/held flight/).waitFor({ timeout: 10000 });
+  // Oldest first: decide until ours is cleared (a reused local database may hold older test flights).
+  for (let i = 0; i < 50; i++) {
+    const st = (await db.query<{ status: string }>('select status from public.flights where id = $1', [held.flightId])).rows[0]!.status;
+    if (st === 'scored') break;
+    const before = await page.getByTestId('review-count').textContent();
+    await shot('8-review');
+    await page.getByTestId('review-clear').click();
+    await page.waitForFunction((b) => document.querySelector('[data-testid="review-count"]')?.textContent !== b, before);
+  }
+  await runUntilEmpty(deps);
+  const cleared = (await db.query('select status, hold_cleared_by from public.flights where id = $1', [held.flightId])).rows[0];
+  if (cleared.status !== 'scored' || cleared.hold_cleared_by !== 'review') throw new Error(`review didn't clear the flight: ${JSON.stringify(cleared)}`);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await env2.db.end();
+  step('reviewer cleared a held flight; it scores');
+
   // Deleting the account removes the pilot, their flights and their files.
   const uid = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
   await tab('Profile');

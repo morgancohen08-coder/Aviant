@@ -2,7 +2,7 @@ import { gameConfig } from '@airspace/core';
 import type { AdsbProvider } from '@airspace/core';
 import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
-import { daysBetween, recomputeSeason, rescoreDays, seasonClosed } from './competitive.ts';
+import { daysBetween, recomputeSeason, rescoreDays, scoreFlightCompetitive, seasonClosed } from './competitive.ts';
 import { processFlight, retryAdsb, seasonClock, type ProcessDeps } from './process-flight.ts';
 import { supabaseStorage } from './storage.ts';
 import { syncRegions } from './regions.ts';
@@ -70,6 +70,13 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
         await recomputeDays(deps, days);
       }
       return 'crew updated';
+    }
+    case 'hold_cleared': {
+      // A reviewer cleared a held flight: score it now.
+      const f = (await deps.db.query('select status from public.flights where id = $1', [job.payload.flight_id])).rows[0];
+      if (f?.status !== 'scored') return 'skipped';
+      await scoreFlightCompetitive(deps.db, job.payload.flight_id!, seasonClock(deps));
+      return 'scored after review';
     }
     case 'recompute_season':
       await recomputeDays(deps, [`${job.payload.season}-01`]);

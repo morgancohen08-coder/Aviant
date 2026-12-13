@@ -200,10 +200,14 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
     client.release();
   }
 
-  // ADS-B first: a failed check keeps the flight out of competitive scoring.
-  if (flight.registration && deps.adsb) await verifyWithAdsb(deps, flightId, flight.registration, track);
-  if (status === 'scored') await scoreFlightCompetitive(db, flightId, seasonClock(deps));
-  return status;
+  // ADS-B first: a failed check keeps the flight out of competitive scoring; a pass can clear a hold.
+  let final: string = status;
+  if (flight.registration && deps.adsb) {
+    await verifyWithAdsb(deps, flightId, flight.registration, track);
+    if (status === 'flagged' && await clearHoldIfAdsbPassed(db, flightId)) final = 'scored';
+  }
+  if (final === 'scored') await scoreFlightCompetitive(db, flightId, seasonClock(deps));
+  return final;
 }
 
 /** Re-run only the ADS-B check (after a provider error). Re-reads the stored upload. */
@@ -214,8 +218,20 @@ export async function retryAdsb(deps: ProcessDeps, flightId: string): Promise<st
   if (!f || !f.registration || !deps.adsb || !['scored', 'flagged'].includes(f.status)) return 'skipped';
   const { track } = processTrackFile(await deps.storage.download(f.file_path), { now: deps.now?.() });
   await verifyWithAdsb(deps, flightId, f.registration, track);
-  if (f.status === 'scored') await scoreFlightCompetitive(deps.db, flightId, seasonClock(deps));
-  return 'checked';
+  const cleared = f.status === 'flagged' && await clearHoldIfAdsbPassed(deps.db, flightId);
+  if (f.status === 'scored' || cleared) await scoreFlightCompetitive(deps.db, flightId, seasonClock(deps));
+  return cleared ? 'checked, hold cleared' : 'checked';
+}
+
+/** A held flight whose latest ADS-B check passed scores like any other (config holds.clearOnAdsbPass). */
+async function clearHoldIfAdsbPassed(db: pg.Pool, flightId: string): Promise<boolean> {
+  if (!gameConfig.holds.clearOnAdsbPass) return false;
+  const r = await db.query(
+    `update public.flights f set status = 'scored', hold_cleared_by = 'adsb'
+     where f.id = $1 and f.status = 'flagged'
+       and (select c.result from public.adsb_checks c where c.flight_id = f.id order by c.checked_at desc, c.id desc limit 1) = 'pass'`,
+    [flightId]);
+  return (r.rowCount ?? 0) > 0;
 }
 
 async function markDuplicate(db: pg.Pool, flightId: string, of: string, sha?: string): Promise<string> {

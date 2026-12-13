@@ -43,6 +43,15 @@ export const gameConfig = {
     futureToleranceSec: 3600,
   },
 
+  holds: {
+    /**
+     * A held flight (looks computer-made) is cleared when the pilot gave a
+     * registration and the flight passes the ADS-B check. ADS-B verifies the
+     * pilot's own upload here; it never adds territory by itself.
+     */
+    clearOnAdsbPass: true as boolean,
+  },
+
   fabrication: {
     /** Coefficient of variation of airborne speed below this is suspicious. */
     minSpeedVariation: 0.01,
