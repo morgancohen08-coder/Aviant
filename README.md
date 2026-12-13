@@ -98,6 +98,13 @@ navigation and not a logbook.
 - A short bio on your profile (filtered like names; others see it only on a public profile)
 - Upload order can't be gamed: deleting a flight and uploading it again restores exactly the same totals, and an older flight uploaded later no longer makes its hexes "new this week"
 
+**Milestone 14, more aircraft and polish:**
+
+- Seven more aircraft (see above); your 3D aircraft now sits beside your badge on Profile and public profiles, and shop aircraft are shown as they'd fly
+- The stamp that drops on the reveal casts a round shadow (no square box behind it)
+- The reveal keeps Replay, Share and Done on screen on every size, and the map keeps the whole route in view
+- Settings can't save before your profile has loaded, so a slow connection can never blank your name
+
 **Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
 
 Not done yet (needs Morgan's accounts): a real Flightradar24 token, the cloud project, store builds, in-app purchases for coin packs, a Meta app ID for direct Instagram Stories sharing, and testing on a real iPhone.
@@ -109,7 +116,7 @@ Not done yet (needs Morgan's accounts): a real Flightradar24 token, the cloud pr
 - Canadian aircraft: Transport Canada, Canadian Civil Aircraft Register, under the Open Government Licence. The app must show: "Contains data provided by the Government of Canada", must not suggest endorsement, and must not use government logos. Owner data is never imported.
 
 All sample tracks in `samples/` are **synthetic** (generated around Springbank, CYBW).
-No real ForeFlight or Garmin Pilot file has been tested yet.
+No real ForeFlight or Garmin Pilot file from one of our pilots has been tested yet. The KML reader is checked against the structure of published ForeFlight track-log exports (sample `cybw-cyqf-foreflight.kml`: start/end markers, nanosecond times, accuracy arrays).
 
 ## Run it
 
