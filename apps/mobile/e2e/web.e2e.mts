@@ -169,7 +169,13 @@ try {
   // Start a club: we get a code, and membership counts from next Monday.
   await tab('Profile');
   const clubName = `E2E Club ${Date.now() % 100000}`;
-  await page.getByLabel('Or start a club: name').pressSequentially(clubName);
+  // The tab can still be settling when it opens; type again until the app has the name.
+  const clubField = page.getByLabel('Or start a club: name');
+  for (let i = 0; i < 5 && !(await page.getByTestId('create-club').isEnabled()); i++) {
+    await page.waitForTimeout(500);
+    await clubField.fill('');
+    await clubField.pressSequentially(clubName);
+  }
   await page.getByTestId('create-club').click();
   await page.getByTestId('club-name').getByText(clubName).waitFor({ timeout: 10000 });
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test((await page.getByTestId('club-code').textContent()) ?? '')) throw new Error('no club code shown');
