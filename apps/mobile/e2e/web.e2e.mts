@@ -44,8 +44,8 @@ await db.query(`update public.jobs set status = 'done' where status = 'pending'`
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 400, height: 820 }, deviceScaleFactor: SHOTS ? 2 : 1 });
-// The default map style's host isn't reachable here; serve a plain background style instead.
-await page.route('**/style.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8eef3' } }] }) }));
+// Map tiles come from the internet, which this test doesn't depend on: serve a plain background style instead.
+await page.route(/tiles\.openfreemap\.org|style\.json/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8eef3' } }] }) }));
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 if (process.env.DEBUG_MAP) page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 300)));

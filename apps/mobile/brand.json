@@ -1,1 +1,6 @@
-{ "name": "Aerohex", "slug": "aerohex", "scheme": "aerohex" }
+{
+  "name": "Aerohex",
+  "slug": "aerohex",
+  "scheme": "aerohex",
+  "bundleId": "app.aerohex.mobile"
+}

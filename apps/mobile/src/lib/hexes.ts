@@ -18,6 +18,12 @@ export function bounds(fc: HexFeatures): [number, number, number, number] | null
   return Number.isFinite(w) ? [w, s, e, n] : null;
 }
 
-export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_URL ?? 'https://demotiles.maplibre.org/style.json';
+/**
+ * Basemap style. Default: OpenFreeMap's Positron style (free, no API key,
+ * commercial use allowed, OpenStreetMap data; no SLA). To switch provider
+ * (Stadia Maps, MapTiler, or self-hosted Protomaps), set
+ * EXPO_PUBLIC_MAP_STYLE_URL to that provider's MapLibre style URL.
+ */
+export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron';
 /** Springbank (CYBW), the launch area. */
 export const HOME_VIEW = { lon: -114.369, lat: 51.104, zoom: 7 };
