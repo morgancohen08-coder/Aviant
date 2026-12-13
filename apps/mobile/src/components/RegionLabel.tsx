@@ -4,7 +4,7 @@ import { colors } from '../theme';
 
 export default function RegionLabel({ name, selected, onPress }: { name: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable testID="region-label" accessibilityRole="button" accessibilityLabel={`${name} region`} onPress={onPress}
+    <Pressable testID="region-label" accessibilityRole="button" accessibilityLabel={`${name} region`} hitSlop={10} onPress={onPress}
       style={({ pressed }) => ({
         paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999,
         backgroundColor: selected ? colors.accent : colors.card, borderWidth: 1, borderColor: selected ? colors.accent : colors.line,

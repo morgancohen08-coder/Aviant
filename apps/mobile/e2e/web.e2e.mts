@@ -51,7 +51,17 @@ await page.addInitScript({ content: "Object.defineProperty(File.prototype, 'type
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 if (process.env.DEBUG_MAP) page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 300)));
-const shot = async (name: string) => { if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
+// Screen readers: every visible control on a screen we photograph must have a name.
+// (A string, so the bundler adds no helpers inside the page.)
+const UNNAMED = `(() => [...document.querySelectorAll('[role="button"], button, a[href], [role="tab"], [role="switch"], [role="checkbox"], input, textarea')]
+  .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; })
+  .filter((el) => !(el.getAttribute('aria-label') || el.innerText || el.placeholder || el.getAttribute('aria-labelledby') || '').trim())
+  .map((el) => (el.getAttribute('data-testid') || el.tagName.toLowerCase()) + ' ' + el.outerHTML.slice(0, 100)))()`;
+const checkNames = async (where: string) => {
+  const bad = (await page.evaluate(UNNAMED)) as string[];
+  if (bad.length) throw new Error(`unnamed controls on ${where}:\n  ${bad.join('\n  ')}`);
+};
+const shot = async (name: string) => { await checkNames(name); if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
 const step = (s: string) => console.log(`✓ ${s}`);
 // A tab in the glass bar; from a pushed screen (Settings, Find pilots…) go back to the tabs first.
 const tab = async (name: string) => {

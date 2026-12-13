@@ -43,7 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="challenges" options={{ title: 'Challenges', tabBarIcon: icon('trophy'), tabBarBadge: giftReady ? '' : undefined, tabBarAccessibilityLabel: giftReady ? 'Challenges, daily reward ready' : undefined }} />
       <Tabs.Screen name="shop" options={{ title: 'Shop', tabBarIcon: icon('bag-handle') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle'), headerRight: () => (
-        <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ paddingHorizontal: 16 }}>
+        <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
           <Ionicons name="settings-outline" size={23} color={colors.accent} />
         </Pressable>
       ) }} />

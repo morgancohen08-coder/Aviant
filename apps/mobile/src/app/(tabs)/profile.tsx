@@ -132,7 +132,7 @@ export default function Profile() {
             </Card>
           ) : (
             <Pressable testID="bio" accessibilityRole="button" accessibilityLabel={bio ? `Bio: ${bio}. Edit` : 'Add a bio'} onPress={() => { setDraftBio(bio); setEditingBio(true); }}
-              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, justifyContent: 'center', paddingHorizontal: space.md }}>
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.sm }}>
               <Text style={{ fontSize: 15, lineHeight: 21, color: bio ? colors.text : colors.accent, fontWeight: bio ? '500' : '700', textAlign: 'center', flexShrink: 1 }}>{bio || 'Add a bio'}</Text>
               <Icon name="pencil" size={14} color={colors.muted} />
             </Pressable>
@@ -195,7 +195,7 @@ export default function Profile() {
           </Section>
         ) : null}
 
-        <Section title="Passport" right={<Pressable testID="open-passport" accessibilityRole="button" accessibilityLabel="See all stamps" onPress={() => router.push('/airports')}><Text style={{ color: colors.accent, fontWeight: '700' }}>See all {stats?.airports ?? ''}</Text></Pressable>}>
+        <Section title="Passport" right={<Pressable testID="open-passport" accessibilityRole="button" accessibilityLabel="See all stamps" hitSlop={8} style={{ paddingVertical: 8, paddingLeft: 8 }} onPress={() => router.push('/airports')}><Text style={{ color: colors.accent, fontWeight: '700' }}>See all {stats?.airports ?? ''}</Text></Pressable>}>
           <Card>
             {stamps.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>

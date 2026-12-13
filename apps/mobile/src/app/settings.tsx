@@ -113,7 +113,7 @@ export default function Settings() {
                       onPress={() => pickIcon(i.id)}
                       style={{ alignItems: 'center', gap: 6, opacity: iconsWork || on ? 1 : 0.85 }}>
                       <View style={{ padding: 3, borderRadius: 19, borderWidth: 2.5, borderColor: on ? colors.accent : 'transparent' }}>
-                        <Image source={ICON_PREVIEWS[i.id]} style={{ width: 58, height: 58, borderRadius: 14 }} />
+                        <Image source={ICON_PREVIEWS[i.id]} accessibilityIgnoresInvertColors alt="" style={{ width: 58, height: 58, borderRadius: 14 }} />
                       </View>
                       <Text style={{ fontSize: 12, fontWeight: on ? '800' : '600', color: on ? colors.accent : colors.muted }}>{i.name}</Text>
                     </Pressable>

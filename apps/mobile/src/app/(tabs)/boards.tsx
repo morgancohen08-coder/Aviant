@@ -13,7 +13,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
 import ShareStory from '../../components/ShareStory';
-import { Card, Column, ErrorText, H, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
+import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { useBlocks } from '../../lib/blocks';
 import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
@@ -48,7 +48,10 @@ export default function Leaderboards() {
   const [kind, setKind] = useState<BoardKind>('pilots');
   const [category, setCategory] = useState<Category>('hex_days');
   const [period, setPeriod] = useState<Period>('month');
-  const [scope, setScope] = useState<Scope>('home');
+  const [scope, setScopeState] = useState<Scope>('home');
+  // Without a home airport, "near me" is empty: start on Everyone until the pilot picks.
+  const scopePicked = useRef(false);
+  const setScope = (s: Scope) => { scopePicked.current = true; setScopeState(s); };
   const [home, setHome] = useState<string | null>(null);
   const [optIn, setOptIn] = useState(true);
   // Rows remember which board they belong to, so a stale list never shows under a new heading.
@@ -71,6 +74,7 @@ export default function Leaderboards() {
     const { data: prof } = await supabase.from('profiles').select('home_airport, competitive_opt_in').single();
     if (req !== latest.current) return;
     setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in);
+    if (!prof?.home_airport && scope === 'home' && !scopePicked.current && kind === 'pilots') { scopePicked.current = true; setScopeState('all'); return; }
     if (kind === 'regions') {
       const out = [];
       for (const r of gameConfig.regions.areas) {
@@ -141,8 +145,8 @@ export default function Leaderboards() {
             </>
           ) : null}
 
-          {!optIn ? <Card><P muted>You're not on the boards. Turn on "Show me on the competitive map" in Settings to join. Your personal map works either way.</P></Card> : null}
-          {kind === 'pilots' && scope === 'home' && !home ? <Card><P muted>Set your home airport in Settings to see pilots near you, or pick Everyone.</P></Card> : null}
+          {!optIn ? <Card><P muted>You're not on the boards. Turn on "Show me on the competitive map" in Settings to join. Your personal map works either way.</P><Button testID="boards-open-settings" kind="plain" icon="settings-outline" title="Open Settings" onPress={() => router.push('/settings')} /></Card> : null}
+          {kind === 'pilots' && scope === 'home' && !home ? <Card><P muted>Set your home airport in Settings to see pilots near you, or pick Everyone.</P><Button testID="boards-set-home" kind="plain" icon="location" title="Set home airport" onPress={() => router.push('/settings')} /></Card> : null}
           <ErrorText>{error}</ErrorText>
 
           {kind === 'regions' ? (
