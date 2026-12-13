@@ -151,7 +151,7 @@ export default function Reveal() {
         <HexMap hexes={hexes} overlay={overlay} headMarker={pilot ? <AircraftAvatar testID="reveal-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={54} heading={heading} /> : undefined} />
         {drops[0] ? <StampDrop key={drops[0].ident} airport={drops[0]} still={still} onDone={() => setDrops((q) => q.slice(1))} /> : null}
       </View>
-      <ScrollView style={{ maxHeight: 340, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
+      <ScrollView style={{ maxHeight: 260, flexGrow: 0, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Stat testID="reveal-new" value={c.newHexes} label={c.newHexes === 1 ? 'new hex' : 'new hexes'} color={colors.accent} />
           <Stat testID="reveal-taken" value={c.takeovers} label="taken" color={colors.rival} />
@@ -176,9 +176,12 @@ export default function Reveal() {
         {held && frame.done ? (
           <Text testID="reveal-held" style={{ marginTop: 6, color: colors.warn }}>{heldReason(data.flight.flags)}</Text>
         ) : null}
+      </ScrollView>
+      {/* The actions stay on screen, whatever the height of the details above. */}
+      <View style={{ backgroundColor: colors.card, paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.sm, gap: space.sm }}>
         {frame.done ? (
           <>
-            <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.sm }}>
+            <View style={{ flexDirection: 'row', gap: space.md }}>
               <View style={{ flex: 1 }}><Button title="Replay" icon="refresh" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
               <View style={{ flex: 1 }}><ShareStory testID="reveal-share" story={story} /></View>
             </View>
@@ -187,7 +190,7 @@ export default function Reveal() {
         ) : (
           <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setDrops([]); setProgress(1); }} />
         )}
-      </ScrollView>
+      </View>
       {collecting ? <StampCollect airports={newAirports} still={still} onDone={close} /> : null}
     </Screen>
   );

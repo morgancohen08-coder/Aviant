@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre runs its web worker from a separate file that the bundler can't
 // inline; scripts/copy-map-worker.mjs copies it into public/.
-import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource } from 'maplibre-gl';
+import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike } from 'maplibre-gl';
 
 setWorkerUrl('/maplibre-gl-worker.mjs');
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -29,6 +29,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const map = useRef<MlMap | null>(null);
   const ready = useRef(false);
   const fitted = useRef(false);
+  const lastFit = useRef<{ b: LngLatBoundsLike; padding: number | { top: number; bottom: number; left: number; right: number }; maxZoom: number } | null>(null);
   const latest = useRef<() => void>(() => {});
   const marker = useRef<Marker | null>(null);
   const [markerEl] = useState(() => (typeof document === 'undefined' ? null : document.createElement('div')));
@@ -45,12 +46,18 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
     // Remember when the style is ready: isStyleLoaded() is false again while
     // tiles load after every move, and 'load' fires only once.
     m.on('load', () => { ready.current = true; latest.current(); });
+    // When the map's box changes size (a panel below grows or shrinks), fit the
+    // same area again, unless the pilot has panned or zoomed it themselves.
+    const touched = (e: { originalEvent?: unknown }) => { if (e.originalEvent) lastFit.current = null; };
+    m.on('dragstart', touched); m.on('zoomstart', touched);
+    m.on('resize', () => { const f = lastFit.current; if (f) m.fitBounds(f.b, { padding: f.padding, maxZoom: f.maxZoom, duration: 0 }); });
     return () => m.remove();
   }, []);
 
   useEffect(() => {
     const m = map.current;
     if (!m) return;
+    const fit = (b: LngLatBoundsLike, maxZoom: number) => { m.fitBounds(b, { padding, maxZoom, duration: 0 }); lastFit.current = { b, padding, maxZoom }; };
     const apply = () => {
       const over = overlayGeoJSON(overlay ?? {}) as GeoJSON.FeatureCollection;
       const src = m.getSource('hexes') as GeoJSONSource | undefined;
@@ -74,10 +81,10 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         m.addLayer({ id: 'head', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'head'], layout: { visibility: headMarker ? 'none' : 'visible' }, paint: { 'circle-radius': 7, 'circle-color': colors.accent, 'circle-stroke-color': colors.card, 'circle-stroke-width': 2.5 } });
       }
       if (overlay?.fitTo !== undefined) {
-        if (!fitted.current && overlay.fitTo) { m.fitBounds(overlay.fitTo, { padding, maxZoom: 11, duration: 0 }); fitted.current = true; }
+        if (!fitted.current && overlay.fitTo) { fit(overlay.fitTo, 11); fitted.current = true; }
       } else {
         const b = bounds(hexes);
-        if (b) m.fitBounds(b, { padding, maxZoom: 10, duration: 0 });
+        if (b) fit(b, 10);
       }
     };
     latest.current = apply;
@@ -97,7 +104,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   useEffect(() => {
     const m = map.current;
     if (!m || !focus) return;
-    const go = () => m.fitBounds(focus, { padding, maxZoom: 10.5, duration: 700 });
+    const go = () => { m.fitBounds(focus, { padding, maxZoom: 10.5, duration: 700 }); lastFit.current = { b: focus, padding, maxZoom: 10.5 }; };
     if (ready.current) go(); else m.once('load', go);
   }, [focus?.[0], focus?.[1], focus?.[2], focus?.[3]]);
 

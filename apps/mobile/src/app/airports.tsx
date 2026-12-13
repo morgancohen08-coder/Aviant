@@ -4,7 +4,7 @@ import { FlatList, Text, useWindowDimensions, View } from 'react-native';
 import { Card, ErrorText, H, Icon, P, Screen, Title, TopBar } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import Stamp from '../components/Stamp';
-import { colors } from '../theme';
+import { colors, space } from '../theme';
 
 interface Stamp { airport_ident: string; first_time: string; airports: { name: string; municipality: string } | null }
 
@@ -28,7 +28,7 @@ export default function Airports() {
         numColumns={cols}
         keyExtractor={(s) => s.airport_ident}
         contentContainerStyle={{ width: '100%', maxWidth: 1000, alignSelf: 'center', paddingBottom: 24 }}
-        columnWrapperStyle={{ paddingHorizontal: 10 }}
+        columnWrapperStyle={{ paddingHorizontal: space.lg - 6 }}
         ListHeaderComponent={
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -41,7 +41,7 @@ export default function Airports() {
         }
         ListEmptyComponent={<Card><H>Your passport is empty</H><P muted>Your first flight stamps the airports you leave from and land at.</P></Card>}
         renderItem={({ item }) => (
-          <View style={{ flex: 1 / cols, padding: 8, marginTop: 8 }}>
+          <View style={{ flex: 1 / cols, padding: 14, marginTop: 4 }}>
             <Stamp testID="stamp" ident={item.airport_ident} name={item.airports?.name} date={item.first_time.slice(0, 10)} />
           </View>
         )}
