@@ -15,6 +15,7 @@ import { colors } from '../../brand';
 import HexMap from '../../components/HexMap';
 import { Button, ErrorText, Loading, Screen } from '../../components/ui';
 import { routeBounds, textToH3, type HexFeatures } from '../../lib/hexes';
+import { heldReason } from '../../lib/held';
 import { supabase } from '../../lib/supabase';
 import { fmtDate } from '../../lib/time';
 
@@ -127,7 +128,7 @@ export default function Reveal() {
           <Text style={{ marginTop: 6, color: colors.muted }}>All familiar sky this time. It still counts toward this month's boards.</Text>
         ) : null}
         {held && frame.done ? (
-          <Text style={{ marginTop: 6, color: colors.warn }}>On your map now. Held for review before it counts on the boards.</Text>
+          <Text testID="reveal-held" style={{ marginTop: 6, color: colors.warn }}>{heldReason(data.flight.flags)}</Text>
         ) : null}
         {frame.done ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>

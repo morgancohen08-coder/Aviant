@@ -17,7 +17,7 @@
 - Time is Zulu (UTC) everywhere, from the track's GPS timestamps: days, seasons, grace period.
 - No daily hex cap. Taper instead, over a rolling 12 hours (no midnight reset; Morgan's choice): full points while under 4 airborne hours in the previous 12 h, linear to 0 at 5. Applies to hexes and distance. Personal map unaffected.
 - Three maps (Morgan): Personal (permanent, no points); Ranked (last pilot to fly a hex owns it, by flight time, monthly reset; won by hex-days held, which also scores area crowns; `ranked.changeHandsOncePerDay` off because hold time removes the month-end rush); Club (each club pilot +1 armor, rival pilot −1, never 0 once flown so a steal jumps to 1, cap `clubs.maxArmor` 5, monthly reset). The worker replays a whole month (`recomputeSeason`, `rankedReplay`/`clubReplay` in core) on every change. Class weights now only affect distance.
-- Clubs: anyone can start one (code to join), one club per pilot, `clubs.maxMembers` 30, membership counts from the next Monday 00:00Z until left. Crew in one aircraft count once for a club.
+- Clubs: anyone can start one (code to join), one club per pilot, `clubs.maxMembers` 30, membership counts from the next Monday 00:00Z until left (`npm run try` counts members from the start via `game_settings.club_join_next_week`, so testers see club maps for older flights). Joining or leaving replays the pilot's months. Crew in one aircraft count once for a club.
 - Shared flights: option A, both pilots get full points. Crew code (7 days), one crew member per flight, refused if it overlaps another flight of theirs; `flight_pilots` view = owner ∪ crew.
 - Boards are open to every opted-in pilot: hex-days held, new hexes, distance, new airports, clubs. New-hexes and airports boards ignore flights whose latest ADS-B check failed.
 - Airports: OurAirports (public domain), Canada and US, types large/medium/small airport and seaplane base (`npm run airports`). A visit is a ground segment (full stop, departure or landing) within 2 NM; touch-and-goes and low passes never count (principle 1).
@@ -57,6 +57,6 @@
 
 ## Known limits
 - No terrain model. A drive over a mountain pass that starts or ends away from any listed airport is only caught by the track-only check.
-- Fabrication flags catch generated straight lines, not careful fakes.
+- Fabrication flags catch generated straight lines, not careful fakes. A flagged ('held') flight is on the personal map only; nobody reviews holds yet, so it never reaches Ranked, Club or the boards. The app says so on the flight, reveal and maps. Synthetic test files need GPS wander to score.
 - KML layout is based on the gx:Track standard; real ForeFlight exports are untested.
 - KMZ, CSV and IGC are recognised and refused with a plain message (ZIPPED_FILE, UNSUPPORTED_FORMAT); support waits for real files.

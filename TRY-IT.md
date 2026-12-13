@@ -44,6 +44,7 @@ Leave the Terminal window open while you play. Each upload shows up there as it'
   When it's scored, the post-flight reveal opens by itself.
   KMZ, CSV and IGC files aren't supported yet; the app says so. If an app only offers those, send me one and I'll add it.
 - The **Boards** tab opens on this month; use **‹ Previous month** for older flights.
+- **My map** has three views: **Personal** (every hex you've flown), **Ranked** (who owns each hex this month) and **Club**. Ranked and Club open on this month; use **‹** for older flights. Clubs are on **Profile**; in this testing version members count straight away (the real game counts them from the next Monday).
 
 **Testing mode:** in this local version every month's boards stay open, so older flights still score.
 In the real game a month closes three days after it ends.
@@ -77,6 +78,7 @@ This is the same app as the real one, running in Safari. Anyone on the same Wi-F
 | "This needs Node.js 22 or newer" | Install the LTS version from nodejs.org, close and reopen Terminal. |
 | "Port 8099 is busy" | It's already running in another Terminal window. Use that one, or close it. |
 | `npm: command not found` | Node.js isn't installed yet, or Terminal was open before you installed it. Reopen Terminal. |
+| A flight says "Personal map only: held for review" | The track looks computer-made (perfectly steady speed, no GPS wobble), so it stays off Ranked, Club and the boards. Made-up test files do this; real recordings normally don't. If a real flight does, send me the file. |
 | A flight says "Not scored" | The message under it says why, in plain words (for example the recording started after take-off). Send me the file. |
 
 If anything else goes wrong, copy what Terminal shows and send it to me.

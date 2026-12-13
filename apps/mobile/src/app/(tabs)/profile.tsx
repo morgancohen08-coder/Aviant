@@ -1,6 +1,7 @@
 import type { TitleStyle } from '@airspace/core';
 import { crownTitle } from '@airspace/core';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { APP_NAME, colors } from '../../brand';
 import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
@@ -26,7 +27,6 @@ export default function Profile() {
     const { data, error: e } = await supabase.rpc('my_team');
     if (e) setClubError(e.message); else setClub((data ?? []) as ClubRow[]);
   };
-  useEffect(() => { loadClub(); }, []);
   const clubAction = async (run: () => PromiseLike<{ error: { message: string } | null }>) => {
     setClubError('');
     const { error: e } = await run();
@@ -34,12 +34,14 @@ export default function Profile() {
     else { setClubName(''); setClubCode(''); setConfirmLeave(false); await loadClub(); }
   };
 
-  useEffect(() => {
+  // Reloaded each time the tab opens: the opt-in can also be turned on from the map.
+  useFocusEffect(useCallback(() => {
     supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, title_style').single().then(({ data }) => {
       if (!data) return;
       setName(data.display_name); setHome(data.home_airport ?? ''); setOptIn(data.competitive_opt_in); setStyle(data.title_style);
     });
-  }, []);
+    loadClub();
+  }, []));
 
   const save = async () => {
     setError(''); setSaved(false);

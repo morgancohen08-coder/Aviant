@@ -77,7 +77,7 @@ if (n < 1000) {
     console.log(`  Couldn't download the full list, so loaded ${fallback.length} Alberta airports for now. Run this again with internet to get the rest.`);
   }
 }
-await syncRegions(db);
+await syncRegions(db, { testingMode: true });
 
 // 4. The web app, rebuilt when the code or settings change.
 const head = (() => { try { return execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch { return 'unknown'; } })();

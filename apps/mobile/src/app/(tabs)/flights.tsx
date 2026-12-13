@@ -7,18 +7,19 @@ import { colors } from '../../brand';
 import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
+import { heldReason } from '../../lib/held';
 import { fmtDate } from '../../lib/time';
 
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
-  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null;
+  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null; flags: string[] | null;
 }
 
 const STATUS: Record<string, { label: string; color: string }> = {
   queued: { label: 'Waiting', color: colors.muted },
   processing: { label: 'Processing', color: colors.muted },
   scored: { label: 'Scored', color: colors.ok },
-  flagged: { label: 'On your map, held for review', color: colors.warn },
+  flagged: { label: 'Personal map only: held for review', color: colors.warn },
   rejected: { label: 'Not scored', color: colors.danger },
   duplicate: { label: 'Already uploaded', color: colors.muted },
 };
@@ -62,7 +63,7 @@ export default function Flights() {
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('flights')
-      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration')
+      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration,flags')
       .order('created_at', { ascending: false }).limit(100);
     if (e) { setError(e.message); return; }
     const [crew, onMine] = await Promise.all([supabase.rpc('my_crew_flights'), supabase.rpc('my_flight_crew')]);
@@ -178,6 +179,7 @@ export default function Flights() {
                 </P>
               ) : null}
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
+              {f.status === 'flagged' ? <P muted>{heldReason(f.flags)}</P> : null}
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <Button testID="watch-flight" title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
               ) : null}

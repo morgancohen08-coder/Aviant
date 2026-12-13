@@ -67,6 +67,14 @@ try {
   await page.getByTestId('welcome-accept').click();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
   step('signed up, accepted the game-only welcome, landed on an empty personal map');
+
+  // Before opting in, the ranked map says why it's empty and offers the switch.
+  await page.getByRole('button', { name: 'Ranked', exact: true }).click();
+  await page.getByTestId('opt-in-prompt').waitFor({ timeout: 10000 });
+  await page.getByTestId('join-maps').click();
+  await page.getByTestId('opt-in-prompt').waitFor({ state: 'detached', timeout: 10000 });
+  await page.getByRole('button', { name: 'Personal', exact: true }).click();
+  step('ranked map explains it needs the opt-in, and opting in from there works');
   // The welcome is shown once per account.
   await page.reload();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
@@ -75,7 +83,8 @@ try {
   await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
   const apt = `E${Date.now() % 100000}`;
   await page.getByLabel('Home airport (e.g. CYBW)').fill(apt);
-  await page.getByRole('switch').click();
+  // Already on from the map: Profile shows it (and Save keeps it).
+  if (!(await page.getByRole('switch').isChecked())) throw new Error('opt-in from the map not shown in Profile');
   await page.getByTestId('save-profile').click();
   await page.getByText('Saved.').waitFor();
   step('profile saved and opted in');
@@ -181,6 +190,10 @@ try {
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test((await page.getByTestId('club-code').textContent()) ?? '')) throw new Error('no club code shown');
   await page.getByText(/counts from \d{4}-\d{2}-\d{2}/).waitFor();
   await shot('5c-club');
+  await tab('My map');
+  await page.getByRole('button', { name: 'Club', exact: true }).click();
+  await page.getByTestId('map-hint').getByText(/membership counts from \d{4}-\d{2}-\d{2}/).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Personal', exact: true }).click();
   step('started a club: code shown, membership counts from next Monday');
 
   // Shared flight: another pilot uploaded circuits and gives us the crew code.

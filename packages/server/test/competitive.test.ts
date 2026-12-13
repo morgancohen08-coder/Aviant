@@ -185,6 +185,73 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect(Number(board[1].hex_days)).toBeGreaterThan(0);
   });
 
+  it('builds the club map with armor once membership counts, and replays it when pilots join', async () => {
+    const m = isolatedSeason();
+    const d = { ...deps, now: m.now, allSeasonsOpen: true };
+    const a = await pilot('Club A1'), b = await pilot('Club A2'), rival = await pilot('Club B1');
+    const tag = Math.random().toString(36).slice(2, 7);
+    // Production rule (a local `npm run try` may have left testing mode on in this database).
+    await env.db.query(`insert into public.game_settings (key, value) values ('club_join_next_week', 'true') on conflict (key) do update set value = excluded.value`);
+    const { data: codeA, error: eA } = await a.client.rpc('create_team', { p_name: `Alpha ${tag}` });
+    expect(eA).toBeNull();
+    await uploadText(a, m.move('cybw-circuits.gpx', 10));
+    await work(d);
+    const clubMap = async (p: Pilot) => (await p.client.rpc('club_map', { p_season: m.season }).select('cell::text, team_name, armor, is_mine')).data as { cell: string; team_name: string; armor: number; is_mine: boolean }[];
+    // Production rule: membership counts from the next Monday, so this past flight isn't on the club map.
+    expect(await clubMap(a)).toEqual([]);
+
+    // As in testing mode (`npm run try`), membership counting from the start: joining replays the month.
+    const fromStart = async (p: Pilot) => {
+      await env.db.query(`update public.team_members set effective_from = '-infinity' where member = $1 and left_at is null`, [p.id]);
+      await env.db.query(`insert into public.jobs (kind, payload) values ('recompute_season', jsonb_build_object('season', $1::text))`, [m.season]);
+    };
+    await fromStart(a);
+    await work(d);
+    let map = await clubMap(a);
+    expect(map.length).toBeGreaterThan(0);
+    expect(map.every((c) => c.is_mine && c.armor === 1)).toBe(true);
+
+    // A second member flies the same hexes later: armor 2. Joining queues the replay by itself.
+    const { error: eJoin } = await b.client.rpc('join_team', { p_code: codeA });
+    expect(eJoin).toBeNull();
+    await fromStart(b);
+    await uploadText(b, m.move('cybw-circuits.gpx', 11));
+    await work(d);
+    map = await clubMap(a);
+    expect(map.every((c) => c.armor === 2)).toBe(true);
+
+    // A rival club's pilot takes one layer off; the hexes stay Alpha's at 1.
+    await rival.client.rpc('create_team', { p_name: `Bravo ${tag}` });
+    await fromStart(rival);
+    await uploadText(rival, m.move('cybw-circuits.gpx', 12));
+    await work(d);
+    map = await clubMap(a);
+    expect(map.every((c) => c.is_mine && c.armor === 1)).toBe(true);
+    // Twice more by the rival: the first empties the armor and the hex jumps straight to Bravo at 1.
+    await uploadText(rival, m.move('cybw-circuits.gpx', 13));
+    await work(d);
+    map = await clubMap(rival);
+    expect(map.every((c) => c.team_name === `Bravo ${tag}` && c.is_mine && c.armor === 1)).toBe(true);
+  });
+
+  it('lets testing mode count club members from the start, and production from next Monday', async () => {
+    const c = await env.db.connect();
+    try {
+      await c.query('begin');
+      const setNextWeek = (on: boolean) => c.query(`insert into public.game_settings (key, value) values ('club_join_next_week', $1::jsonb) on conflict (key) do update set value = excluded.value`, [JSON.stringify(on)]);
+      await setNextWeek(true);
+      const next = new Date((await c.query<{ t: string }>(`select to_char(public.club_effective_from() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as t`)).rows[0]!.t);
+      expect(next.getTime()).toBeGreaterThan(Date.now());
+      expect(next.getUTCDay()).toBe(1);
+      expect(next.getUTCHours()).toBe(0);
+      await setNextWeek(false);
+      expect((await c.query<{ t: string }>('select public.club_effective_from()::text as t')).rows[0]!.t).toBe('-infinity');
+    } finally {
+      await c.query('rollback');
+      c.release();
+    }
+  });
+
   it('keeps pilots who have not opted in off the competitive map and boards', async () => {
     const m = isolatedSeason();
     const SEASON = m.season;
