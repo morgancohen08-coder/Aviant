@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, HEX_OPACITY, hexFill, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay } from '../lib/hexes';
+import { bounds, DASHED_FILTER, HEX_OPACITY, hexFill, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import RegionLabel from './RegionLabel';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
 
@@ -17,7 +18,13 @@ const expr = (e: unknown) => e as ExpressionSpecification;
  * the reveal's route, head and airports when given. `headMarker` replaces the
  * head dot with any element (the pilot's emblem on the reveal).
  */
-export default function HexMap({ hexes, overlay, padding = 40, headMarker }: { hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode; padding?: number | { top: number; bottom: number; left: number; right: number } }) {
+export default function HexMap({ hexes, overlay, padding = 40, headMarker, regions, selectedRegion, onRegionPress, focus }: {
+  hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode;
+  /** Region borders and tappable names (the map tab). */
+  regions?: MapRegion[]; selectedRegion?: string | null; onRegionPress?: (id: string) => void;
+  /** Fly here when it changes: [west, south, east, north]. */
+  focus?: [number, number, number, number] | null;
+  padding?: number | { top: number; bottom: number; left: number; right: number } }) {
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<MlMap | null>(null);
   const ready = useRef(false);
@@ -47,10 +54,16 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker }: { h
     const apply = () => {
       const over = overlayGeoJSON(overlay ?? {}) as GeoJSON.FeatureCollection;
       const src = m.getSource('hexes') as GeoJSONSource | undefined;
+      const regs = regionsGeoJSON(regions ?? []) as GeoJSON.FeatureCollection;
       if (src) {
         src.setData(hexes as GeoJSON.FeatureCollection);
         (m.getSource('overlay') as GeoJSONSource).setData(over);
+        (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs);
       } else {
+        // Region borders sit under the hexes: thin dashed separation lines.
+        m.addSource('regions', { type: 'geojson', data: regs });
+        m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
+        m.addLayer({ id: 'region-line', type: 'line', source: 'regions', paint: { 'line-color': colors.accent, 'line-opacity': 0.55, 'line-width': 1.6, 'line-dasharray': [3, 2] } });
         m.addSource('hexes', { type: 'geojson', data: hexes as GeoJSON.FeatureCollection });
         m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': expr(hexFill()), 'fill-opacity': expr(HEX_OPACITY) } });
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexFill()), 'line-width': 2 } });
@@ -69,7 +82,41 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker }: { h
     };
     latest.current = apply;
     if (ready.current) apply();
-  }, [hexes, overlay, padding]);
+  }, [hexes, overlay, padding, regions]);
+
+  // Highlight the selected region.
+  const selectedRef = useRef<string | null>(null);
+  selectedRef.current = selectedRegion ?? null;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready.current || !m.getLayer('region-fill')) return;
+    m.setPaintProperty('region-fill', 'fill-opacity', ['case', ['==', ['get', 'id'], selectedRegion ?? ''], 0.08, 0]);
+  }, [selectedRegion]);
+
+  // Fly to a region when asked.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !focus) return;
+    const go = () => m.fitBounds(focus, { padding, maxZoom: 10.5, duration: 700 });
+    if (ready.current) go(); else m.once('load', go);
+  }, [focus?.[0], focus?.[1], focus?.[2], focus?.[3]]);
+
+  // Region names as tappable labels (DOM markers, so no map fonts are needed).
+  const labelEls = useRef(new Map<string, { el: HTMLDivElement; marker: Marker }>());
+  const [labelsReady, setLabelsReady] = useState(0);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || typeof document === 'undefined') return;
+    const want = new Set((regions ?? []).map((r) => r.id));
+    for (const [id, x] of labelEls.current) if (!want.has(id)) { x.marker.remove(); labelEls.current.delete(id); }
+    for (const r of regions ?? []) {
+      if (labelEls.current.has(r.id)) continue;
+      const el = document.createElement('div');
+      labelEls.current.set(r.id, { el, marker: new Marker({ element: el }).setLngLat([r.lon, r.lat]).addTo(m) });
+    }
+    setLabelsReady((n) => n + 1);
+  }, [regions]);
+  useEffect(() => () => { for (const x of labelEls.current.values()) x.marker.remove(); }, []);
 
   // The custom head marker follows the route head; hidden when there's none.
   const head = headMarker && overlay?.head ? overlay.head : null;
@@ -85,6 +132,10 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker }: { h
   return (
     <View style={{ flex: 1 }} testID="hex-map">
       <div ref={el} style={{ position: 'absolute', inset: 0 }} data-hex-count={hexes.features.length} />
+      {labelsReady >= 0 ? (regions ?? []).map((r) => {
+        const x = labelEls.current.get(r.id);
+        return x ? createPortal(<RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={() => onRegionPress?.(r.id)} />, x.el, r.id) : null;
+      }) : null}
       {markerEl && headMarker ? createPortal(<div data-testid="head-marker" style={{ pointerEvents: 'none' }}>{headMarker}</div>, markerEl) : null}
     </View>
   );

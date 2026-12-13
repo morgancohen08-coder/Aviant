@@ -1,12 +1,13 @@
-import { explorerLevel, gameConfig } from '@airspace/core';
+import { crownTitle, explorerLevel, gameConfig, regionBounds, regionCells, regionOutline, type TitleStyle } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
 import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
-import { hexGeoJSON, ownedGeoJSON, type HexFeatures } from '../../lib/hexes';
+import { hexGeoJSON, ownedGeoJSON, textToH3, type HexFeatures, type MapRegion } from '../../lib/hexes';
+import { today } from '../../lib/time';
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason } from '../../lib/time';
 
@@ -33,6 +34,20 @@ export default function MyMap() {
   // Why a ranked or club map might be empty: not opted in, no club, or club membership not started yet.
   const [optIn, setOptIn] = useState<boolean | null>(null);
   const [hint, setHint] = useState('');
+  // Hexes that are yours on the current map (to count them per region).
+  const [myCells, setMyCells] = useState<Set<string>>(new Set());
+  // Region borders and names; a tapped region zooms in and shows who holds it this week.
+  const regions: MapRegion[] = useMemo(() => gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lon: r.lon, outline: regionOutline(r) })), []);
+  const [region, setRegion] = useState<string | null>(null);
+  const [standings, setStandings] = useState<{ place: number; display_name: string; title_style: TitleStyle; is_me: boolean }[] | null>(null);
+  const openRegion = async (id: string) => {
+    setRegion(id); setStandings(null);
+    const { data } = await supabase.rpc('region_standings', { p_kind: 'area', p_id: id, p_period: 'week', p_date: today() });
+    setStandings((data ?? []) as never);
+  };
+  const sel = gameConfig.regions.areas.find((r) => r.id === region) ?? null;
+  const focus = useMemo(() => (sel ? regionBounds(sel) : null), [sel]);
+  const selCells = useMemo(() => (sel ? regionCells(sel) : []), [sel]);
 
   const latest = useRef(0);
   const load = useCallback(async (m: Mode, s: string) => {
@@ -57,6 +72,7 @@ export default function MyMap() {
       if (e) { setError(e.message); return; }
       const cells = (data ?? []).map((r: { cell: string }) => r.cell);
       setHexes(hexGeoJSON(cells));
+      setMyCells(new Set(cells.map(textToH3)));
       setSummary(cells.length === 0 ? 'No hexes yet. Upload a flight to start your map.' : `${cells.length} hexes flown`);
       return;
     }
@@ -66,6 +82,7 @@ export default function MyMap() {
       if (e) { setError(e.message); return; }
       const rows = (data ?? []) as unknown as { cell: string; is_me: boolean }[];
       const mine = rows.filter((r) => r.is_me).length;
+      setMyCells(new Set(rows.filter((r) => r.is_me).map((r) => textToH3(r.cell))));
       setHexes(ownedGeoJSON(rows.map((r) => ({ cell: r.cell, mine: r.is_me }))));
       setSummary(rows.length === 0 ? 'Nobody owns a hex this month yet.' : `You own ${mine} of ${rows.length} hexes · last pilot to fly a hex owns it`);
       setHintWithHeld(mine === 0 && !heldNote ? 'None of your flights this month own a hex. Flights from earlier months are under ‹.' : '');
@@ -78,6 +95,7 @@ export default function MyMap() {
     const max = gameConfig.clubs.maxArmor;
     setHexes(ownedGeoJSON(rows.map((r) => ({ cell: r.cell, mine: !!r.is_mine, opacity: 0.15 + 0.5 * (r.armor / max) }))));
     const mine = rows.filter((r) => r.is_mine);
+    setMyCells(new Set(mine.map((r) => textToH3(r.cell))));
     const { data: team } = await supabase.rpc('my_team');
     if (req !== latest.current) return;
     const me = ((team ?? []) as { team_name: string; is_me: boolean; counts_from: string }[]).find((t) => t.is_me);
@@ -112,7 +130,8 @@ export default function MyMap() {
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} padding={{ top: 120, bottom: 220 + barRoom, left: 40, right: 40 }} />
+        <HexMap hexes={hexes} padding={{ top: 120, bottom: 220 + barRoom, left: 40, right: 40 }}
+          regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
           <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES} floating />
@@ -127,7 +146,28 @@ export default function MyMap() {
         {/* The card at the bottom: what you're looking at, a legend, and what to do next. */}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom }}>
           <Column>
-            <Card style={{ marginBottom: 12 }}>
+            {sel ? (
+              <Card testID="region-card" style={{ marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Icon name="map" color={colors.accent} />
+                  <Text testID="region-name" style={{ flex: 1, fontSize: 17, fontWeight: '800', color: colors.text }}>{sel.name}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close region" onPress={() => setRegion(null)} hitSlop={12}><Icon name="close-circle" color={colors.muted} /></Pressable>
+                </View>
+                <Text testID="region-mine" style={{ fontSize: 14, color: colors.text, marginTop: 6 }}>
+                  {mode === 'personal' ? 'You\'ve flown' : mode === 'ranked' ? 'You hold' : 'Your club holds'} {selCells.filter((c) => myCells.has(c)).length} of its {selCells.length} hexes{mode === 'personal' ? '' : ' this month'}.
+                </Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, marginTop: 10, letterSpacing: 0.6 }}>THIS WEEK (FROM MONDAY 00:00Z)</Text>
+                {standings === null ? <Text style={{ color: colors.muted, marginTop: 4 }}>Loading…</Text>
+                  : standings.length === 0 ? <Text style={{ color: colors.muted, marginTop: 4 }}>Nobody holds hexes here this week. Fly through to take the crown.</Text>
+                  : standings.slice(0, 3).map((r) => (
+                    <Text key={r.place + r.display_name} style={{ fontSize: 15, color: colors.text, marginTop: 4, fontWeight: r.is_me ? '800' : '500' }}>
+                      {r.place}. {r.display_name}{r.is_me ? ' (you)' : ''} · {crownTitle(r.place, r.title_style)}
+                    </Text>
+                  ))}
+                <Text style={{ fontSize: 12, color: colors.muted, marginTop: 8 }}>Crowned by hex-days held on the ranked map. A game area, not official airspace; the city and the CYYC control zone are in no region.</Text>
+              </Card>
+            ) : null}
+            {sel ? null : <Card style={{ marginBottom: 12 }}>
               {mode === 'personal' ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
                   <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -163,7 +203,7 @@ export default function MyMap() {
               {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text, marginTop: 8 }}>{hint}</Text> : null}
               {mode !== 'personal' ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>Starts fresh on the 1st (Zulu). Only pilots who opted in appear.</Text> : null}
               <ErrorText>{error}</ErrorText>
-            </Card>
+            </Card>}
           </Column>
         </View>
       </View>

@@ -81,19 +81,27 @@ describe.runIf(cfg)('regions and crowns (local Supabase)', () => {
     const a = await pilot('First');
     const b = await pilot('Second');
     const solo = await pilot('Solo');
-    await env.upload(a, 'tailwind-trainer-cybw-cyqf.gpx'); // week of 23 Nov: Carstairs 1st, CYQF landing
-    await env.upload(b, 'fast-piston-cybw-cyqf.gpx');      // week of 23 Nov: Carstairs 2nd, CYQF landing
-    await env.upload(solo, 'cybw-circuits.gpx'); // alone at CYBW in the week of 9 Nov: crowned, no bonus
+    // Alone first: Solo is crowned at CYBW and in the Springbank-side sector, but nobody else
+    // competed, so there's no bonus.
+    await env.upload(solo, 'cybw-circuits.gpx'); // week of 9 Nov
     await work();
     expect((await standings(solo, 'airport', 'CYBW', 'week', '2026-11-14'))[0]!.display_name).toBe('Solo');
+    const alone = (await a.client.rpc('leaderboard_crowns', { p_airport: APT, p_season: SEASON })).data as { display_name: string }[];
+    expect(alone.find((r) => r.display_name === 'Solo')).toBeUndefined();
+
+    await env.upload(a, 'tailwind-trainer-cybw-cyqf.gpx'); // week of 23 Nov: Carstairs, CYQF landing
+    await env.upload(b, 'fast-piston-cybw-cyqf.gpx');      // week of 23 Nov: same route
+    await work();
     const { data: board, error } = await a.client.rpc('leaderboard_crowns', { p_airport: APT, p_season: SEASON });
     expect(error).toBeNull();
     const by = Object.fromEntries(board.map((r: { display_name: string; bonus: number }) => [r.display_name, Number(r.bonus)]));
     const [b1, b2] = gameConfig.regions.weeklyBonus as number[];
-    // Carstairs gives First b1 and Second b2; CYQF is a one-day tie, so the two split b1 and b2 there.
-    expect(by['First']! + by['Second']!).toBe(2 * (b1! + b2!));
-    expect(by['First']).toBeGreaterThanOrEqual(b1! + b2!);
-    expect(by['Solo']).toBeUndefined();
+    // Carstairs (and any other sector both crossed) pays b1 and b2 between them; CYQF is a one-day tie,
+    // so they split b1 and b2 there too. Solo still holds Springbank-side hexes in later weeks, so may now
+    // place there against them: that's a real contest.
+    expect(by['First']! + by['Second']!).toBeGreaterThanOrEqual(2 * (b1! + b2!));
+    expect(by['First']!).toBeGreaterThan(0);
+    expect(by['Second']!).toBeGreaterThan(0);
   });
 
   it('lets pilots choose how their title reads', async () => {

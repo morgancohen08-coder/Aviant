@@ -87,3 +87,13 @@ export function routeBounds(lines: [number, number][][]): [number, number, numbe
   const pad = 0.03;
   return [w - pad, s - pad, e + pad, n + pad];
 }
+
+/** A named region drawn on the map: its border and where its label sits. */
+export interface MapRegion { id: string; name: string; lat: number; lon: number; outline: [number, number][][][] }
+
+export function regionsGeoJSON(regions: MapRegion[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id }, geometry: { type: 'MultiPolygon' as const, coordinates: r.outline } })),
+  };
+}

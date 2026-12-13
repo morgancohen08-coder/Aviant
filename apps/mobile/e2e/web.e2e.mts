@@ -37,8 +37,8 @@ await db.query(`update public.jobs set status = 'done' where status = 'pending'`
 // Test pilots (backend tests, or a run that failed part-way) can hold the same
 // sample hexes later in the month; take them off the competitive map so ownership is ours.
 // Only @example.test accounts: real testers' pilots on a `npm run try` database stay.
-await db.query(`update public.profiles set competitive_opt_in = false
-                where competitive_opt_in and id in (select id from auth.users where email like '%@example.test')`);
+await db.query(`update public.profiles set competitive_opt_in = false, discoverable = false
+                where (competitive_opt_in or discoverable) and id in (select id from auth.users where email like '%@example.test')`);
 await runUntilEmpty(deps);
 
 const browser = await chromium.launch();
@@ -139,6 +139,17 @@ try {
   if (process.env.DEBUG_MAP) console.log(await page.evaluate(() => { const d = document.querySelector('[data-hex-count]') as HTMLElement; const c = d?.querySelector('canvas'); return JSON.stringify({ count: d?.dataset.hexCount, w: d?.clientWidth, h: d?.clientHeight, cw: c?.width, ch: c?.height }); }));
   await shot('3-map');
   step('personal map shows 72 hexes');
+  if ((await page.getByTestId('region-label').count()) !== 8) throw new Error(`expected 8 region labels: ${await page.getByTestId('region-label').count()}`);
+  await page.getByRole('button', { name: 'Airdrie & Carstairs region', exact: true }).click();
+  await page.getByTestId('region-name').filter({ hasText: 'Airdrie & Carstairs' }).waitFor();
+  const mineText = (await page.getByTestId('region-mine').textContent()) ?? '';
+  const m = /You've flown (\d+) of its (\d+) hexes/.exec(mineText);
+  if (!m || Number(m[1]) < 1 || Number(m[2]) < 150) throw new Error(`region card: ${mineText}`);
+  await page.waitForTimeout(1000);
+  await shot('3b-region');
+  await page.getByRole('button', { name: 'Close region', exact: true }).click();
+  await page.getByTestId('hex-total').waitFor();
+  step(`regions: 8 Calgary sectors with borders; tapped Airdrie & Carstairs: flown ${m[1]} of its ${m[2]} hexes`);
 
   await tab('Profile');
   await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();

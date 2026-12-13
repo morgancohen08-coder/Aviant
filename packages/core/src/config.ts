@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.6',
+  version: '2026-12-13.7',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -180,16 +180,26 @@ export const gameConfig = {
   classSustainSec: 300,
 
   /**
-   * Regions: named areas whose hexes are crowned weekly and monthly. Drawn by
-   * hand as circles for now; the centres and sizes below are first guesses
-   * to be adjusted by local pilots, not official airspace boundaries.
+   * Regions: the Calgary area split into named sectors whose hexes are
+   * crowned weekly and monthly. Every hex in a ring around CYYC belongs to the
+   * nearest sector seed, so the sectors meet along hex edges (the lines drawn
+   * on the map). The middle of the ring (the city and the CYYC control zone)
+   * belongs to no region, so nothing rewards flying there. Seeds and radii
+   * are first guesses for local pilots to adjust; not official airspace.
+   * Ids are kept stable (old crowns refer to them).
    */
   regions: {
+    partition: { lat: 51.1315, lon: -114.0103, innerKm: 20, outerKm: 70 },
     areas: [
-      { id: 'nw-practice', name: 'NW Practice Area', lat: 51.25, lon: -114.62, radiusKm: 12 },
-      { id: 'carstairs', name: 'Carstairs', lat: 51.565, lon: -114.1, radiusKm: 10 },
-      { id: 'longview', name: 'Longview', lat: 50.53, lon: -114.24, radiusKm: 10 },
-    ] as readonly { id: string; name: string; lat: number; lon: number; radiusKm: number }[],
+      { id: 'carstairs', name: 'Airdrie & Carstairs', lat: 51.42, lon: -114.06 },
+      { id: 'beiseker', name: 'Beiseker', lat: 51.38, lon: -113.55 },
+      { id: 'strathmore', name: 'Strathmore', lat: 51.05, lon: -113.4 },
+      { id: 'blackie', name: 'Blackie', lat: 50.66, lon: -113.62 },
+      { id: 'okotoks', name: 'Okotoks & High River', lat: 50.66, lon: -113.98 },
+      { id: 'longview', name: 'Longview & Turner Valley', lat: 50.62, lon: -114.32 },
+      { id: 'bragg-creek', name: 'Bragg Creek', lat: 50.94, lon: -114.6 },
+      { id: 'nw-practice', name: 'Cochrane & NW Practice Area', lat: 51.27, lon: -114.56 },
+    ] as readonly { id: string; name: string; lat: number; lon: number }[],
     /** Bonus points on the crowns board for 1st, 2nd and 3rd in each region each week (Monday 00:00Z start). */
     weeklyBonus: [3, 2, 1] as readonly number[],
     /**

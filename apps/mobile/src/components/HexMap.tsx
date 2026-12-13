@@ -1,20 +1,36 @@
-import { Camera, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
-import type { ReactNode } from 'react';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, HEX_OPACITY, hexFill, HOME_VIEW, mapStyle, overlayGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay } from '../lib/hexes';
+import { bounds, DASHED_FILTER, HEX_OPACITY, hexFill, HOME_VIEW, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import RegionLabel from './RegionLabel';
 
 /**
  * Native map: MapLibre React Native (needs a development build, not Expo Go).
  * Not yet run on a device; the web version is the one under test.
  */
-export default function HexMap({ hexes, overlay, padding = 40, headMarker }: { hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode; padding?: number | { top: number; bottom: number; left: number; right: number } }) {
+export default function HexMap({ hexes, overlay, padding = 40, headMarker, regions, selectedRegion, onRegionPress, focus }: {
+  hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode;
+  regions?: MapRegion[]; selectedRegion?: string | null; onRegionPress?: (id: string) => void;
+  focus?: [number, number, number, number] | null;
+  padding?: number | { top: number; bottom: number; left: number; right: number } }) {
   const b = overlay?.fitTo !== undefined ? overlay.fitTo : bounds(hexes);
   const pad = typeof padding === 'number' ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
+  const camera = useRef<CameraRef>(null);
+  // Fly to a region when asked.
+  useEffect(() => {
+    if (focus) camera.current?.fitBounds(focus, { padding: pad, duration: 700 } as never);
+  }, [focus?.[0], focus?.[1], focus?.[2], focus?.[3]]);
   return (
     <View style={{ flex: 1 }} testID="hex-map">
       <Map style={{ flex: 1 }} mapStyle={mapStyle()}>
-        <Camera initialViewState={b ? { bounds: b, padding: pad } : { center: [HOME_VIEW.lon, HOME_VIEW.lat], zoom: HOME_VIEW.zoom }} />
+        <Camera ref={camera} initialViewState={b ? { bounds: b, padding: pad } : { center: [HOME_VIEW.lon, HOME_VIEW.lat], zoom: HOME_VIEW.zoom }} />
+        {regions?.length ? (
+          <GeoJSONSource id="regions" data={regionsGeoJSON(regions) as GeoJSON.FeatureCollection}>
+            <Layer type="fill" id="region-fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRegion ?? ''], 0.08, 0] as never }} />
+            <Layer type="line" id="region-line" paint={{ 'line-color': colors.accent, 'line-opacity': 0.55, 'line-width': 1.6, 'line-dasharray': [3, 2] }} />
+          </GeoJSONSource>
+        ) : null}
         <GeoJSONSource id="hexes" data={hexes as GeoJSON.FeatureCollection}>
           <Layer type="fill" id="hex-fill" paint={{ 'fill-color': hexFill() as never, 'fill-opacity': HEX_OPACITY as never }} />
           <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexFill() as never, 'line-width': 2 }} />
@@ -27,6 +43,11 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker }: { h
             <Layer type="circle" id="head" layout={{ visibility: headMarker ? 'none' : 'visible' }} filter={['==', ['get', 'role'], 'head'] as never} paint={{ 'circle-radius': 7, 'circle-color': colors.accent, 'circle-stroke-color': colors.card, 'circle-stroke-width': 2.5 }} />
           </GeoJSONSource>
         ) : null}
+        {(regions ?? []).map((r) => (
+          <Marker key={r.id} id={`region-${r.id}`} lngLat={[r.lon, r.lat]}>
+            <RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={() => onRegionPress?.(r.id)} />
+          </Marker>
+        ))}
         {headMarker && overlay?.head ? <Marker id="head-marker" lngLat={overlay.head}>{headMarker as never}</Marker> : null}
       </Map>
     </View>
