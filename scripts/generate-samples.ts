@@ -292,3 +292,23 @@ console.log(`Wrote samples to ${OUT}`);
   });
   write('cybw-hairpin.gpx', toGpx(hairpin, 'CYBW hairpin'));
 }
+
+// 14. Odd but real-world exports of the cross-country (same flight as cybw-cyqf):
+{
+  const gpx = toGpx(xc, 'CYBW to CYQF');
+  // Times written without a zone (UTC by the GPX standard), with a space instead of "T".
+  write('odd-local-times.gpx', gpx.replace(/<time>(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)(\.\d+)?Z<\/time>/g, '<time>$1 $2</time>'));
+  // A logger's junk: fixes at 0,0 before the GPS locks, an out-of-range fix, and unreadable heights.
+  let k = 0;
+  write('odd-junk-points.gpx', gpx.replace(/<trkpt /g, (m) => {
+    k++;
+    if (k === 1) return '<trkpt lat="0" lon="0"><ele>0</ele><time>2026-11-21T16:29:50Z</time></trkpt>\n      <trkpt ';
+    if (k === 400) return '<trkpt lat="91.5" lon="-114.2"><time>2026-11-21T16:45:00.500Z</time></trkpt>\n      <trkpt ';
+    return m;
+  }).replace(/<ele>([\d.]+)<\/ele>/g, (m, e, off) => (off % 7 === 0 ? '<ele>n/a</ele>' : m)));
+  // KML coordinates separated by commas, as some tools write them.
+  write('odd-comma-coords.kml', toKmlGxTrack(xc, 'CYBW to CYQF').replace(/<gx:coord>(\S+) (\S+) (\S+)<\/gx:coord>/g, '<gx:coord>$1,$2,$3</gx:coord>'));
+  // KML with one Placemark per fix (a Point and a TimeStamp each).
+  const pms = xc.map((p) => `    <Placemark><TimeStamp><when>${new Date(p.t).toISOString()}</when></TimeStamp><Point><coordinates>${p.lon.toFixed(7)},${p.lat.toFixed(7)},${(p.altM ?? 0).toFixed(1)}</coordinates></Point></Placemark>`).join('\n');
+  write('odd-point-placemarks.kml', `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>CYBW to CYQF</name>\n${pms}\n  </Document>\n</kml>\n`);
+}

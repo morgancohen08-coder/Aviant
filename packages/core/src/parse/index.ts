@@ -25,6 +25,28 @@ const text = (v: unknown): string | null => {
   return null;
 };
 
+/**
+ * A track timestamp in ms. GPX and KML times are UTC; a time written without a
+ * zone ("2026-11-21T16:30:00") is read as UTC too, never as the server's or
+ * phone's local time. A space instead of the "T" is accepted.
+ */
+export function parseTime(s: string | null): number {
+  if (!s) return NaN;
+  let v = s.trim().replace(/^(\d{4}-\d\d-\d\d) (\d)/, '$1T$2');
+  if (/T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(v)) v += 'Z';
+  return Date.parse(v);
+}
+
+/** A usable position: inside the world's bounds and not the 0,0 a GPS reports before it has a fix. */
+const goodPosition = (lat: number, lon: number) =>
+  Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
+/** Altitude in metres, or null when missing or not a number. */
+const altitude = (v: string | number | null | undefined): number | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > -1000 ? n : null;
+};
+
 /** Parse a GPX or KML track file. Throws TrackError with a pilot-readable message. */
 export function parseTrackFile(input: string | Uint8Array): ParsedTrack {
   const size = typeof input === 'string' ? new TextEncoder().encode(input).byteLength : input.byteLength;
@@ -71,12 +93,10 @@ function parseGpx(doc: Node): ParsedTrack {
         total++;
         const lat = Number(p['@_lat']);
         const lon = Number(p['@_lon']);
-        const time = text(p.time);
-        const t = time ? Date.parse(time) : NaN;
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        const t = parseTime(text(p.time));
+        if (!goodPosition(lat, lon)) continue;
         if (!Number.isFinite(t)) { missingTime++; continue; }
-        const ele = text(p.ele);
-        points.push({ lat, lon, altM: ele !== null && ele !== '' ? Number(ele) : null, t });
+        points.push({ lat, lon, altM: altitude(text(p.ele)), t });
       }
     }
   }
@@ -96,6 +116,8 @@ function parseGpx(doc: Node): ParsedTrack {
 function parseKml(doc: Node): ParsedTrack {
   const tracks: Node[] = [];
   const lines: Node[] = [];
+  // Some exporters write one Placemark per fix: a Point with a TimeStamp.
+  const stamped: { when: string | null; coords: string | null }[] = [];
   let name: string | null = null;
   const walk = (node: unknown) => {
     if (!node || typeof node !== 'object') return;
@@ -104,7 +126,14 @@ function parseKml(doc: Node): ParsedTrack {
     for (const [key, value] of Object.entries(n)) {
       if (key === 'Track') tracks.push(...asArray(value as Node[]));
       else if (key === 'LineString') lines.push(...asArray(value as Node[]));
-      else if (key === 'Placemark' && name === null) name = text((asArray(value as Node[])[0] as Node | undefined)?.name);
+      else if (key === 'Placemark') {
+        const pms = asArray(value as Node[]);
+        if (name === null) name = text((pms[0] as Node | undefined)?.name);
+        for (const pm of pms) {
+          const ts = pm?.TimeStamp as Node | undefined, pt = pm?.Point as Node | undefined;
+          if (ts && pt) stamped.push({ when: text(asArray(ts.when as unknown[])[0]), coords: text(pt.coordinates) });
+        }
+      }
       if (typeof value === 'object') walk(value);
     }
   };
@@ -116,10 +145,18 @@ function parseKml(doc: Node): ParsedTrack {
     const coords = asArray(trk.coord as unknown[]).map(text);
     const n = Math.min(whens.length, coords.length);
     for (let i = 0; i < n; i++) {
-      const t = Date.parse(whens[i] ?? '');
-      const [lon, lat, alt] = (coords[i] ?? '').split(/\s+/).map(Number);
-      if (!Number.isFinite(t) || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      points.push({ lat: lat!, lon: lon!, altM: alt !== undefined && Number.isFinite(alt) ? alt : null, t });
+      const t = parseTime(whens[i] ?? null);
+      // "lon lat alt" by the standard; some tools separate with commas.
+      const [lon, lat, alt] = (coords[i] ?? '').split(/[\s,]+/).map(Number);
+      if (!Number.isFinite(t) || !goodPosition(lat!, lon!)) continue;
+      points.push({ lat: lat!, lon: lon!, altM: altitude(alt), t });
+    }
+  }
+  if (points.length === 0) {
+    for (const s of stamped) {
+      const t = parseTime(s.when);
+      const [lon, lat, alt] = (s.coords ?? '').split(/[\s,]+/).map(Number);
+      if (Number.isFinite(t) && goodPosition(lat!, lon!)) points.push({ lat: lat!, lon: lon!, altM: altitude(alt), t });
     }
   }
   if (points.length === 0) {

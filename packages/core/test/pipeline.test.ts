@@ -68,6 +68,32 @@ describe('parsing', () => {
     expect(v.segments.filter((s) => s.airborne)).toHaveLength(1);
   });
 
+  describe('odd but real-world exports of the same flight', () => {
+    const gpx = () => parseTrackFile(sample('cybw-cyqf.gpx'));
+    it('reads times written without a zone as UTC, whatever the computer\'s time zone', () => {
+      const odd = parseTrackFile(sample('odd-local-times.gpx'));
+      expect(odd.points.length).toBe(gpx().points.length);
+      expect(odd.points[100]!.t).toBe(Math.floor(gpx().points[100]!.t / 1000) * 1000);
+    });
+    it('skips 0,0 and out-of-range fixes and treats unreadable heights as missing', () => {
+      const odd = parseTrackFile(sample('odd-junk-points.gpx'));
+      expect(odd.points.length).toBe(gpx().points.length);
+      expect(odd.points.some((p) => p.lat === 0 || Math.abs(p.lat) > 90)).toBe(false);
+      expect(odd.points.some((p) => p.altM !== null && !Number.isFinite(p.altM))).toBe(false);
+      expect(odd.points.filter((p) => p.altM === null).length).toBeGreaterThan(10);
+      const [a, b] = [validateTrack(odd, { now: NOW }), validateTrack(gpx(), { now: NOW })];
+      expect(a.segments.filter((s) => s.airborne).length).toBe(b.segments.filter((s) => s.airborne).length);
+    });
+    it('reads KML coordinates separated by commas', () => {
+      expect(parseTrackFile(sample('odd-comma-coords.kml')).points.length).toBe(gpx().points.length);
+    });
+    it('reads KML written as one Placemark per fix', () => {
+      const odd = parseTrackFile(sample('odd-point-placemarks.kml'));
+      expect(odd.points.length).toBe(gpx().points.length);
+      expect(sameFlightScore(odd.points, gpx().points)).toBe(1);
+    });
+  });
+
   it('reads the ForeFlight track-log layout (Point markers, nanosecond times, accuracy arrays)', async () => {
     const gpx = parseTrackFile(sample('cybw-cyqf.gpx'));
     const ff = parseTrackFile(sample('cybw-cyqf-foreflight.kml'));
