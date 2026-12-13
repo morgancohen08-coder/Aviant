@@ -9,7 +9,14 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
-  ios: { supportsTablet: true, bundleIdentifier: brand.bundleId },
+  ios: {
+    supportsTablet: true,
+    // IOS_BUNDLE_ID lets a free Apple ID pick another ID if Xcode says this one is taken.
+    bundleIdentifier: process.env.IOS_BUNDLE_ID || brand.bundleId,
+    // Local test builds (npm run try:ios) talk to the game server on the Mac over
+    // plain http on the Wi-Fi; store builds never set this.
+    ...(process.env.LOCAL_TEST_BUILD === '1' ? { infoPlist: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true } } } : {}),
+  },
   android: {
     package: brand.bundleId,
     adaptiveIcon: {

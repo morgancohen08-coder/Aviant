@@ -23,7 +23,8 @@
     "app:e2e": "npm --workspace @airspace/mobile run export:web && npm --workspace @airspace/mobile run e2e:web",
     "try": "tsx scripts/try-local.ts",
     "try:stop": "supabase stop",
-    "try:reset": "supabase db reset && tsx scripts/try-local.ts --rebuild"
+    "try:reset": "supabase db reset && tsx scripts/try-local.ts --rebuild",
+    "try:ios": "tsx scripts/try-ios.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

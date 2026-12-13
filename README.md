@@ -1,6 +1,6 @@
 # Aviant (working name; the repository is still called airspace)
 
-**Want to try it?** [TRY-IT.md](TRY-IT.md) runs the whole game on your computer with one command (`npm run try`), no accounts needed.
+**Want to try it?** [TRY-IT.md](TRY-IT.md) runs the whole game on your computer with one command (`npm run try`), no accounts needed. [TRY-ON-IPHONE.md](TRY-ON-IPHONE.md) shows the real phone app in the iOS Simulator or on your iPhone, free.
 
 A territory game for general aviation pilots: upload a flight, fill in a hex
 map, collect airports, compete at your home airport. A game only: not for

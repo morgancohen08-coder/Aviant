@@ -36,6 +36,8 @@
 - Work queue is the `jobs` table (FOR UPDATE SKIP LOCKED), not pgmq, to keep it portable and testable.
 
 - `npm run try` (scripts/try-local.ts, guide in TRY-IT.md) runs everything locally for testers. It sets `allSeasonsOpen` so old flights score; production never sets it.
+- `npm run try:ios` (scripts/try-ios.ts, guide TRY-ON-IPHONE.md) builds the native app with Xcode for the Simulator or a free-Apple-ID iPhone, no paid accounts. `LOCAL_TEST_BUILD=1` allows plain http to the Mac; store builds never set it. Apple's program is 99 USD per membership year (no monthly option); Morgan declined it for now.
+- Uploads are labelled by file name (`trackContentType`), never the browser's type: browsers often give .gpx none and storage refuses an empty Content-Type.
 
 ## Conventions
 - `packages/core` must stay runtime-neutral: no `node:` imports, no Buffer. Use TextEncoder and Web Crypto.
