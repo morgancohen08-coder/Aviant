@@ -1,6 +1,6 @@
 import { gameConfig } from '@airspace/core';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '../../brand';
 import HexMap from '../../components/HexMap';
@@ -29,10 +29,13 @@ export default function MyMap() {
   const [summary, setSummary] = useState('');
   const [error, setError] = useState('');
 
+  const latest = useRef(0);
   const load = useCallback(async (m: Mode, s: string) => {
+    const req = ++latest.current;
     setError('');
     if (m === 'personal') {
       const { data, error: e } = await supabase.from('personal_cells').select('cell::text');
+      if (req !== latest.current) return;
       if (e) { setError(e.message); return; }
       const cells = (data ?? []).map((r: { cell: string }) => r.cell);
       setHexes(hexGeoJSON(cells));
@@ -41,6 +44,7 @@ export default function MyMap() {
     }
     if (m === 'ranked') {
       const { data, error: e } = await supabase.rpc('competitive_map', { p_season: s }).select('cell::text, is_me');
+      if (req !== latest.current) return;
       if (e) { setError(e.message); return; }
       const rows = (data ?? []) as unknown as { cell: string; is_me: boolean }[];
       const mine = rows.filter((r) => r.is_me).length;
@@ -49,7 +53,8 @@ export default function MyMap() {
       return;
     }
     const { data, error: e } = await supabase.rpc('club_map', { p_season: s }).select('cell::text, team_name, armor, is_mine');
-    if (e) { setError(e.message); return; }
+    if (req !== latest.current) return;
+      if (e) { setError(e.message); return; }
     const rows = (data ?? []) as unknown as { cell: string; team_name: string; armor: number; is_mine: boolean | null }[];
     const max = gameConfig.clubs.maxArmor;
     setHexes(ownedGeoJSON(rows.map((r) => ({ cell: r.cell, mine: !!r.is_mine, opacity: 0.15 + 0.5 * (r.armor / max) }))));

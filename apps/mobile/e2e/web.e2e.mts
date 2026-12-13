@@ -34,6 +34,12 @@ await importAirports(db, parseOurAirports(await readFile(join(ROOT, 'samples/air
 await syncRegions(db);
 const deps = { db, storage: supabaseStorage(cfg.url, cfg.serviceKey), now: () => Date.parse('2026-11-28T00:00:00Z') };
 await db.query(`update public.jobs set status = 'done' where status = 'pending'`);
+// Test pilots (backend tests, or a run that failed part-way) can hold the same
+// sample hexes later in the month; take them off the competitive map so ownership is ours.
+// Only @example.test accounts: real testers' pilots on a `npm run try` database stay.
+await db.query(`update public.profiles set competitive_opt_in = false
+                where competitive_opt_in and id in (select id from auth.users where email like '%@example.test')`);
+await runUntilEmpty(deps);
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 400, height: 820 }, deviceScaleFactor: SHOTS ? 2 : 1 });

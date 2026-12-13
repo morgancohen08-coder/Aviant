@@ -1,6 +1,6 @@
 import { crownTitle, gameConfig, seasonStatus, type TitleStyle } from '@airspace/core';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { colors } from '../../brand';
 import { Button, Card, ErrorText, H, P, Screen, Segmented } from '../../components/ui';
@@ -30,9 +30,15 @@ export default function Boards() {
   const [error, setError] = useState('');
   const [season, setSeason] = useState(currentSeason());
 
+  // Only the latest request may fill the board: a slow answer for an earlier
+  // board or month must not overwrite the one now on screen.
+  const latest = useRef(0);
   const load = useCallback(async (b: Board) => {
+    const req = ++latest.current;
+    const stale = () => req !== latest.current;
     setError('');
     const { data: prof } = await supabase.from('profiles').select('home_airport, competitive_opt_in').single();
+    if (stale()) return;
     setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in);
     if (b === 'regions') {
       const out = [];
@@ -41,19 +47,21 @@ export default function Boards() {
         if (e) { setError(e.message); break; }
         out.push({ id: r.id, name: r.name, week: (data as Standing[]).slice(0, 3) });
       }
-      setRegions(out);
+      if (!stale()) setRegions(out);
       return;
     }
     const def = BOARDS.find((x) => x.value === b)!;
     if (b === 'clubs') {
       // Clubs compete everywhere, not per home airport.
       const { data, error: e } = await supabase.rpc('leaderboard_clubs', { p_season: season });
+      if (stale()) return;
       if (e) setError(e.message);
       else setRows((data as (Row & { team_name: string; is_mine: boolean })[]).map((r) => ({ ...r, display_name: `${r.team_name} (${r.members} pilots, armor ${r.armor})`, is_me: r.is_mine })));
       return;
     }
     if (!prof?.home_airport) { setRows([]); return; }
     const { data, error: e } = await supabase.rpc(def.rpc!, { p_airport: prof.home_airport, p_season: season });
+    if (stale()) return;
     if (e) setError(e.message); else setRows(data as Row[]);
   }, [season]);
 
