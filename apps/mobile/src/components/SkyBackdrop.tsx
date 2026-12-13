@@ -1,7 +1,7 @@
-/** The dusk-sky backdrop with a faint hex grid: sign-in, welcome and hero areas. */
+/** The theme-coloured sky backdrop with a faint hex grid: sign-in, welcome and hero areas. */
 import { View } from 'react-native';
 import { Defs, LinearGradient, Polygon, Rect, Stop, Svg } from 'react-native-svg';
-import { dusk } from '../theme';
+import { heroGradient } from '../theme';
 
 export default function SkyBackdrop() {
   const hexes = [];
@@ -15,7 +15,7 @@ export default function SkyBackdrop() {
       <Svg width="100%" height="100%" viewBox="0 0 520 700" preserveAspectRatio="xMidYMid slice">
         <Defs>
           <LinearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1">
-            {dusk.map((c, i) => <Stop key={c} offset={i / (dusk.length - 1)} stopColor={c} />)}
+            {heroGradient().map((c, i, all) => <Stop key={c} offset={i / (all.length - 1)} stopColor={c} />)}
           </LinearGradient>
         </Defs>
         <Rect x={0} y={0} width={520} height={700} fill="url(#bg)" />

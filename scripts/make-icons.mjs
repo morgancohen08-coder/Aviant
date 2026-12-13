@@ -1,33 +1,48 @@
+/**
+ * Draws Aviant's app icons from SVG (original artwork): a blue inverted V that
+ * reads as an "A" (a climb-out), with one claimed hex under its peak.
+ * Writes light, dark and tinted iOS icons, Android adaptive layers, splash and favicon.
+ *
+ *   node scripts/make-icons.mjs apps/mobile/assets
+ */
 import { createRequire } from 'node:module';
-const require = createRequire('/home/user/airspace/package.json');
+const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const out = process.argv[2];
-const plane = 'M12 1.5 L13.4 8.6 L21.5 12.4 V14.2 L13.4 12.4 L13 18.2 L15.6 20.2 V21.6 L12 20.6 L8.4 21.6 V20.2 L11 18.2 L10.6 12.4 L2.5 14.2 V12.4 L10.6 8.6 Z';
-// Hexagon (pointy top) around centre c with radius r.
+const out = process.argv[2] ?? 'apps/mobile/assets';
+
 const hex = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
-// Faint hex grid in the background.
-const grid = () => { let s = ''; const r = 70, w = Math.sqrt(3) * r; for (let row = -1; row < 10; row++) for (let col = -1; col < 9; col++) { const x = col * w + (row % 2 ? w / 2 : 0), y = row * r * 1.5; s += `<polygon points="${hex(x, y, r - 4)}" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="3"/>`; } return s; };
-const bg = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1B6B"/><stop offset="0.38" stop-color="#6A3CFF"/><stop offset="0.75" stop-color="#FF3D7F"/><stop offset="1" stop-color="#FF8A3D"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g)"/>${grid()}`;
-// Mark: a bright hex "claimed" tile with the plane, plus two smaller neighbouring tiles.
-const mark = (ink = '#FFFFFF', tile = '#FFB400', scale = 1) => `<g transform="translate(512 512) scale(${scale}) translate(-512 -512)">
-  <polygon points="${hex(512, 520, 300)}" fill="${tile}" stroke="${ink}" stroke-width="22" stroke-linejoin="round"/>
-  <g transform="translate(512 520) rotate(40) translate(-216 -216) scale(18)"><path d="${plane}" fill="#1A1240"/></g>
-</g>`;
-const svgs = {
-  'icon.png': [1024, `${bg}${mark()}`],
-  'splash-icon.png': [1024, `${mark('#FFFFFF', '#FFB400', 0.9)}`],
-  'android-icon-foreground.png': [1024, `${mark('#FFFFFF', '#FFB400', 0.62)}`],
-  'android-icon-background.png': [1024, `${bg}`],
-  'android-icon-monochrome.png': [1024, `<g transform="translate(512 512) scale(0.62) translate(-512 -512)"><polygon points="${hex(512, 520, 300)}" fill="#000"/></g>`],
-  'favicon.png': [1024, `${bg}${mark()}`],
+const grid = (stroke, opacity) => { let s = ''; const r = 64, w = Math.sqrt(3) * r; for (let row = -1; row < 12; row++) for (let col = -1; col < 10; col++) { const x = col * w + (row % 2 ? w / 2 : 0), y = row * r * 1.5; s += `<polygon points="${hex(x, y, r - 3)}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="3"/>`; } return s; };
+
+// The mark, drawn in a 1024 box; scale shrinks it toward the centre (Android safe zone).
+const mark = ({ top, bottom, cell, scale = 1 }) => `
+  <defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>
+  <g transform="translate(512 512) scale(${scale}) translate(-512 -512)">
+    <polygon points="${hex(512, 655, 88)}" fill="${cell}"/>
+    <polyline points="250,800 512,262 774,800" fill="none" stroke="url(#v)" stroke-width="148" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>`;
+
+const LIGHT = { bg: '#FFFFFF', grid: ['#1A5CFF', 0.06], top: '#0F46E0', bottom: '#4F86FF', cell: '#9DBBFF' };
+const DARK = { bg: '#0B1020', grid: ['#6E9BFF', 0.08], top: '#7FA6FF', bottom: '#3D6FFF', cell: '#2E4A99' };
+const full = (t) => `<rect width="1024" height="1024" fill="${t.bg}"/>${grid(...t.grid)}${mark(t)}`;
+
+const files = {
+  'icon.png': [1024, full(LIGHT)],
+  'ios-dark.png': [1024, full(DARK)],
+  // Tinted: iOS colours a greyscale image; white mark on black.
+  'ios-tinted.png': [1024, `<rect width="1024" height="1024" fill="#000"/>${mark({ top: '#FFFFFF', bottom: '#D8D8D8', cell: '#7A7A7A' })}`],
+  'splash-icon.png': [1024, mark({ ...LIGHT, scale: 0.9 })],
+  'android-icon-foreground.png': [512, mark({ ...LIGHT, scale: 0.6 })],
+  'android-icon-background.png': [512, `<rect width="1024" height="1024" fill="#FFFFFF"/>${grid(...LIGHT.grid)}`],
+  'android-icon-monochrome.png': [512, mark({ top: '#000', bottom: '#000', cell: '#000', scale: 0.6 })],
+  'favicon.png': [48, full(LIGHT)],
 };
-const sizes = { 'favicon.png': 48, 'android-icon-foreground.png': 512, 'android-icon-background.png': 512, 'android-icon-monochrome.png': 512 };
+
 const b = await chromium.launch();
-for (const [name, [vb, body]] of Object.entries(svgs)) {
-  const px = sizes[name] ?? 1024;
+for (const [name, [px, body]] of Object.entries(files)) {
   const p = await b.newPage({ viewport: { width: px, height: px }, deviceScaleFactor: 1 });
-  await p.setContent(`<html><body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${vb} ${vb}">${body}</svg></body></html>`);
-  await p.screenshot({ path: `${out}/${name}`, omitBackground: name !== 'icon.png' });
+  await p.setContent(`<html><body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 1024 1024">${body}</svg></body></html>`);
+  await p.screenshot({ path: `${out}/${name}`, omitBackground: !['icon.png', 'ios-dark.png', 'ios-tinted.png', 'favicon.png'].includes(name) });
   await p.close();
 }
 await b.close();
+console.log(`Icons written to ${out}`);

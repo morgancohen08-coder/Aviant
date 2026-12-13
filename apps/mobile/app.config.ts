@@ -18,6 +18,8 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
+    // Light, dark and tinted home-screen icons (iOS 18+), drawn by scripts/make-icons.mjs.
+    icon: { light: './assets/icon.png', dark: './assets/ios-dark.png', tinted: './assets/ios-tinted.png' },
     supportsTablet: true,
     // IOS_BUNDLE_ID lets a free Apple ID pick another ID if Xcode says this one is taken.
     bundleIdentifier: process.env.IOS_BUNDLE_ID || brand.bundleId,
@@ -46,7 +48,7 @@ const config: ExpoConfig = {
   android: {
     package: brand.bundleId,
     adaptiveIcon: {
-      backgroundColor: '#6A3CFF',
+      backgroundColor: '#FFFFFF',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',

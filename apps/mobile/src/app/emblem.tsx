@@ -81,7 +81,7 @@ export default function EmblemEditor() {
               ))}
             </View>
           </Card>
-          <View style={{ marginHorizontal: 16, marginTop: 8 }}>
+          <View style={{ marginHorizontal: 20, marginTop: 8 }}>
             <ErrorText>{error}</ErrorText>
             <Button testID="emblem-save" title={saving ? 'Saving…' : 'Save emblem'} icon="checkmark-circle" onPress={save} disabled={saving} />
             <Button title="Cancel" kind="plain" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />

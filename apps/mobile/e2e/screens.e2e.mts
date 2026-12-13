@@ -113,6 +113,9 @@ async function session(name: string, opts: { width: number; height: number; dark
   await page.getByTestId('emblem-preview').waitFor();
   await shot('10-emblem');
   await page.getByRole('button', { name: 'Cancel' }).click();
+  await tab('Settings');
+  await page.getByTestId('theme-sky').waitFor();
+  await shot('12-settings');
   await page.goto(`http://127.0.0.1:${PORT}/get-flights-in`);
   await page.getByTestId('guide-foreflight').waitFor({ timeout: 15000 });
   await shot('11-get-flights-in');

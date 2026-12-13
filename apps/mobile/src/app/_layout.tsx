@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 import { SessionProvider, useSession } from '../lib/session';
 import { Loading } from '../components/ui';
 import { applyScheme, colors } from '../theme';
+import { useSettings } from '../lib/settings';
 
 function Gate() {
   const { session, loading, onboarded } = useSession();
@@ -29,14 +30,17 @@ function Gate() {
 }
 
 export default function RootLayout() {
-  // Light or dark follows the phone. The palette is swapped in place and the
-  // tree re-rendered from here, so every screen picks up the new colours.
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  applyScheme(scheme);
+  // Light or dark follows the phone unless Settings picks one; the colour theme
+  // comes from Settings. The palette is swapped in place and the tree
+  // re-rendered from here, so every screen picks up the new colours.
+  const settings = useSettings();
+  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = settings.appearance === 'system' ? system : settings.appearance;
+  applyScheme(scheme, settings.theme);
   return (
     <SessionProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Gate key={scheme} />
+      <Gate key={`${scheme}-${settings.theme}`} />
     </SessionProvider>
   );
 }

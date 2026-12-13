@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { APP_NAME } from '../brand';
 import SkyBackdrop from '../components/SkyBackdrop';
+import Logo from '../components/Logo';
 import { Button, Card, Column, ErrorText, Field, Icon, Screen } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { colors, type } from '../theme';
@@ -29,8 +30,8 @@ export default function SignIn() {
           <Column>
             <View style={{ paddingHorizontal: 24, marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="airplane" size={26} color="#6A3CFF" />
+                <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                  <Logo size={38} tone="light" />
                 </View>
                 <Text style={[type.hero, { color: '#FFFFFF' }]}>{APP_NAME}</Text>
               </View>

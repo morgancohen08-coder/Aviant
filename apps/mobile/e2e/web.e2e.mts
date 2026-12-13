@@ -79,12 +79,12 @@ try {
   await page.reload();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
 
-  await tab('Profile');
+  await tab('Settings');
   await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
   const apt = `E${Date.now() % 100000}`;
   await page.getByLabel('Home airport (e.g. CYBW)').fill(apt);
   // Already on from the map: Profile shows it (and Save keeps it).
-  if (!(await page.getByRole('switch').isChecked())) throw new Error('opt-in from the map not shown in Profile');
+  if (!(await page.getByRole('switch', { name: 'Show me on the competitive map and boards' }).isChecked())) throw new Error('opt-in from the map not shown in Settings');
   await page.getByTestId('save-profile').click();
   await page.getByText('Saved.').waitFor();
   step('profile saved and opted in');
@@ -228,7 +228,7 @@ try {
   step('shared flight: joined with a crew code, reveal played, both flights listed, own flight offers a code');
 
   // Safety (App Store 1.2): offensive names are refused; another pilot can be reported and blocked.
-  await tab('Profile');
+  await tab('Settings');
   await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'E2E Pilot'));
   await page.waitForTimeout(500); // let the other profile requests land before typing
   await page.getByLabel('Display name (shown on boards)').fill('Sh1t Pilot');
@@ -252,12 +252,27 @@ try {
   await page.getByTestId('pilot-actions-done').waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ state: 'detached', timeout: 10000 });
-  await tab('Profile');
+  await tab('Settings');
   await page.getByTestId('blocked-pilots').getByText('Bee Instructor').waitFor({ timeout: 10000 });
   await page.getByTestId('blocked-pilots').getByRole('button', { name: 'Unblock', exact: true }).click();
   await page.getByTestId('blocked-pilots').waitFor({ state: 'detached', timeout: 10000 });
   await tab('Flights'); // leave Profile so it reloads next time
   step('safety: offensive name refused; reported and blocked another pilot, then unblocked');
+
+  // Settings: a new colour theme and dark mode apply at once, and the app stays on Settings.
+  await tab('Settings');
+  await page.getByTestId('theme-violet').click();
+  await page.getByTestId('theme-violet').waitFor({ timeout: 10000 });
+  const saved = await page.evaluate(() => localStorage.getItem('aviant.settings.v1') ?? '');
+  if (!saved.includes('"theme":"violet"')) throw new Error(`violet theme not saved: ${saved}`);
+  if (!page.url().includes('/settings')) throw new Error(`theme change left Settings: ${page.url()}`);
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await page.waitForFunction(() => getComputedStyle(document.body.querySelector('[data-testid="theme-sky"]')!).backgroundColor !== 'rgb(255, 255, 255)');
+  await page.getByRole('button', { name: 'Auto', exact: true }).click();
+  await page.getByTestId('theme-sky').click();
+  await page.getByTestId('theme-sky').waitFor();
+  await tab('Flights');
+  step('settings: theme and dark mode switch in place; back to the default');
 
   // Reviewing held flights: the operator makes us a reviewer; we clear another pilot's held flight.
   const env2 = makeEnv(cfg);
@@ -266,7 +281,7 @@ try {
   await runUntilEmpty(deps);
   const me = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
   await db.query('insert into public.reviewers (user_id) values ($1) on conflict do nothing', [me]);
-  await tab('Profile');
+  await tab('Settings');
   await page.getByTestId('open-review').click({ timeout: 10000 });
   await page.getByTestId('review-count').getByText(/held flight/).waitFor({ timeout: 10000 });
   // Oldest first: decide until ours is cleared (a reused local database may hold older test flights).
@@ -287,7 +302,7 @@ try {
 
   // Deleting the account removes the pilot, their flights and their files.
   const uid = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
-  await tab('Profile');
+  await tab('Settings');
   await page.getByRole('button', { name: 'Delete account' }).click();
   await page.getByRole('button', { name: 'Yes, delete my account and every flight' }).click();
   await page.getByTestId('sign-in').waitFor({ timeout: 20000 });

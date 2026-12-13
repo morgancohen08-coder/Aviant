@@ -90,7 +90,7 @@ export default function GetFlightsIn() {
               </View>
             </View>
           </Card>
-          <View style={{ marginHorizontal: 16 }}>
+          <View style={{ marginHorizontal: 20 }}>
             <Button title="Go to Flights" icon="airplane" onPress={() => router.replace('/flights')} />
             <Button title="Back" kind="plain" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           </View>

@@ -91,7 +91,7 @@ export default function Boards() {
         <Column>
         <Segmented scroll value={board} onChange={setBoard} options={BOARDS.map((b) => ({ value: b.value, label: b.label }))} />
         {board !== 'regions' ? (
-          <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
+          <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 20 }}>
             <View style={{ flex: 1 }}><Button title="‹ Previous month" kind="plain" onPress={() => setSeason(shiftSeason(season, -1))} /></View>
             <View style={{ flex: 1 }}><Button title="Next month ›" kind="plain" onPress={() => setSeason(shiftSeason(season, 1))} disabled={season >= currentSeason()} /></View>
           </View>
