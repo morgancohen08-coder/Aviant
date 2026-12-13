@@ -40,7 +40,6 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: 'My map', tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
       <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
-      <Tabs.Screen name="airports" options={{ title: 'Airports', tabBarIcon: icon('ribbon') }} />
       <Tabs.Screen name="boards" options={{ title: 'Leaderboards', tabBarLabel: 'Leaders', tabBarIcon: icon('podium') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings') }} />

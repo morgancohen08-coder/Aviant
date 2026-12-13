@@ -9,6 +9,8 @@
 export interface ProgressStats {
   flights: number; hexes: number; airports: number; months_flown: number; km: number;
   takeovers: number; regions: number; crew_flights: number; in_club: boolean;
+  /** Lifetime totals for the profile only (never ranked or rewarded). */
+  hours?: number; days_flown?: number; first_flight?: string | null;
 }
 
 export interface Milestone {

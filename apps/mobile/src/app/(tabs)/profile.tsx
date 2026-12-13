@@ -1,29 +1,47 @@
-import { explorerLevel, milestones, nextUp, type ProgressStats } from '@airspace/core';
+/**
+ * Your profile: banner and emblem, the title you wear, lifetime totals,
+ * milestones (like achievements: all of them, earned and locked, with what
+ * each unlocks), your passport of airport stamps, and your club.
+ */
+import { explorerLevel, FRAMES, milestones, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { colors, space, type } from '../../theme';
+import { colors, radius, space, type } from '../../theme';
+import Banner from '../../components/Banner';
 import Emblem from '../../components/Emblem';
 import ShareStory from '../../components/ShareStory';
+import Stamp from '../../components/Stamp';
 import { useMyPilot } from '../../lib/pilot';
-import { Button, Card, Chip, Column, ErrorText, Field, H, Icon, P, Screen, type IconName } from '../../components/ui';
+import { Button, Card, Chip, Column, ErrorText, Field, H, Icon, P, Screen, Section, type IconName } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 
 interface ClubRow { team_name: string; code: string; member_name: string; is_me: boolean; counts_from: string }
+interface StampRow { airport_ident: string; first_time: string; airports: { name: string } | null }
+
+const nf = (n: number) => n.toLocaleString('en');
 
 export default function Profile() {
   const [name, setName] = useState('');
+  const [wear, setWear] = useState<{ title: string | null; frame: string | null }>({ title: null, frame: null });
   const [club, setClub] = useState<ClubRow[]>([]);
   const [clubName, setClubName] = useState('');
   const [clubCode, setClubCode] = useState('');
   const [clubError, setClubError] = useState('');
+  const [wearError, setWearError] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [stats, setStats] = useState<ProgressStats | null>(null);
+  const [stamps, setStamps] = useState<StampRow[]>([]);
+  const [showAll, setShowAll] = useState(false);
   const pilot = useMyPilot();
   const all = stats ? milestones(stats) : [];
   const earned = all.filter((m) => m.earned);
+  const unlocked = stats ? unlockedRewards(stats) : new Set<string>();
   // The most impressive earned milestone (last in each ladder is the hardest): offered as a share card.
   const latest = earned.length ? earned[earned.length - 1]! : null;
+  // Locked ones closest to done come first, like an achievements list.
+  const locked = all.filter((m) => !m.earned).sort((a, b) => b.progress - a.progress);
+  const listed = showAll ? [...earned, ...locked] : [...earned.slice(-2), ...locked.slice(0, 4)];
 
   const loadClub = async () => {
     const { data, error: e } = await supabase.rpc('my_team');
@@ -35,61 +53,116 @@ export default function Profile() {
     if (e) setClubError(e.message);
     else { setClubName(''); setClubCode(''); setConfirmLeave(false); await loadClub(); }
   };
+  const equip = async (next: { title: string | null; frame: string | null }) => {
+    setWearError('');
+    const before = wear;
+    setWear(next);
+    const { error: e } = await supabase.rpc('equip_reward', { p_title: next.title, p_frame: next.frame });
+    if (e) { setWear(before); setWearError(e.message); }
+  };
 
   // Reloaded each time the tab opens.
   useFocusEffect(useCallback(() => {
-    supabase.from('profiles').select('display_name').single().then(({ data }) => { if (data) setName(data.display_name); });
+    supabase.from('profiles').select('display_name, title_id, frame_id').single().then(({ data }) => {
+      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); }
+    });
     loadClub();
     supabase.rpc('my_progress').then(({ data }) => { if (data) setStats(data as ProgressStats); });
+    supabase.from('personal_airports').select('airport_ident, first_time, airports(name)').order('first_time', { ascending: false }).limit(4)
+      .then(({ data }) => { if (data) setStamps(data as unknown as StampRow[]); });
   }, []));
 
+  const title = titleLabel(wear.title);
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
-        {/* Hero: your emblem (tap to redesign), name and explorer level. */}
-        <View style={{ alignItems: 'center', paddingTop: 24, paddingBottom: 4 }}>
-          <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
-            {pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={112} ring={colors.card} /> : <View style={{ width: 112, height: 112 }} />}
-            <View style={{ position: 'absolute', right: -4, bottom: -2, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.bg }}>
-              <Icon name="brush" size={16} color={colors.accentText} />
-            </View>
-          </Pressable>
-          <Text style={[type.title, { color: colors.text, marginTop: 10 }]}>{name}</Text>
-          {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level} · ${stats.hexes} hexes · ${stats.airports} airports`} /> : null}
+        {/* Hero: banner (your frame), emblem (tap to redesign), name, title and level. */}
+        <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
+          <Banner testID="profile-banner" frame={wear.frame}>
+            <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
+              {pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={104} ring={colors.card} /> : <View style={{ width: 104, height: 104 }} />}
+              <View style={{ position: 'absolute', right: -4, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card }}>
+                <Icon name="brush" size={15} color={colors.accentText} />
+              </View>
+            </Pressable>
+          </Banner>
         </View>
+        <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
+          <Text style={[type.title, { color: colors.text }]}>{name}</Text>
+          {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
+          {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
+        </View>
+
         {stats ? (
-          <Card testID="milestones">
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <H>Milestones</H>
-              <Text style={{ color: colors.muted, fontWeight: '700' }}>{earned.length} earned</Text>
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {nextUp(all).map((m) => (
-                <View key={m.id} testID={`milestone-${m.id}`} style={{ width: '48%', flexGrow: 1, minWidth: 150, padding: 12, borderRadius: 14, backgroundColor: m.earned ? colors.accentSoft : colors.raised, borderWidth: 1.5, borderColor: m.earned ? colors.accent : colors.line }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Icon name={(m.earned ? m.icon : `${m.icon}-outline`) as IconName} size={18} color={m.earned ? colors.accent : colors.muted} />
-                    <Text style={{ flex: 1, fontWeight: '800', color: colors.text }}>{m.title}</Text>
-                    {m.earned ? <Icon name="checkmark-circle" size={18} color={colors.ok} /> : null}
-                  </View>
-                  <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>{m.goal}</Text>
-                  {!m.earned ? (
-                    <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 8 }}>
-                      <View style={{ height: 5, borderRadius: 3, width: `${Math.round(m.progress * 100)}%`, backgroundColor: colors.accent }} />
-                    </View>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-            {latest && pilot ? <ShareStory testID="milestone-share" label={`Share "${latest.title}"`} story={{
-              kind: 'milestone', kicker: 'Milestone unlocked', headline: latest.title.length > 14 ? '★' : latest.title, subtitle: latest.title.length > 14 ? latest.title : latest.goal,
-              stats: [{ label: 'hexes', value: String(stats.hexes) }, { label: 'airports', value: String(stats.airports) }, { label: 'flights', value: String(stats.flights) }],
-              pilot,
-            }} /> : null}
-          </Card>
+          <Section title="Your totals">
+            <Card testID="lifetime-stats">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                <Total icon="airplane" value={nf(stats.flights)} label={stats.flights === 1 ? 'flight' : 'flights'} />
+                <Total icon="grid" value={nf(stats.hexes)} label="hexes" />
+                <Total icon="ribbon" value={nf(stats.airports)} label={stats.airports === 1 ? 'airport' : 'airports'} />
+                <Total icon="navigate" value={nf(Math.round(stats.km / 1.852))} label="NM flown" />
+                <Total icon="time" value={String(stats.hours ?? 0)} label="hours aloft" />
+                <Total icon="sunny" value={nf(stats.days_flown ?? 0)} label={stats.days_flown === 1 ? 'day flown' : 'days flown'} />
+                <Total icon="calendar" value={nf(stats.months_flown)} label={stats.months_flown === 1 ? 'month flown' : 'months flown'} />
+                <Total icon="flag" value={nf(stats.takeovers)} label={stats.takeovers === 1 ? 'takeover' : 'takeovers'} />
+                <Total icon="map" value={nf(stats.regions)} label={stats.regions === 1 ? 'region' : 'regions'} />
+                <Total icon="people" value={nf(stats.crew_flights)} label="as crew" />
+              </View>
+              {stats.first_flight ? <P muted>Flying here since {stats.first_flight.slice(0, 10)}. A game record, not a logbook.</P> : <P muted>Your totals fill in as you upload flights. A game record, not a logbook.</P>}
+            </Card>
+          </Section>
         ) : null}
+
+        {stats ? (
+          <Section title="Milestones" right={<Text testID="milestones-count" style={{ color: colors.muted, fontWeight: '700' }}>{earned.length} of {all.length}</Text>}>
+            <Card testID="milestones">
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.line, marginBottom: space.md }}>
+                <View style={{ height: 8, borderRadius: 4, width: `${Math.round((earned.length / Math.max(1, all.length)) * 100)}%`, backgroundColor: colors.accent }} />
+              </View>
+              {listed.map((m) => <Achievement key={m.id} m={m} />)}
+              <Button testID="milestones-all" title={showAll ? 'Show fewer' : `Show all ${all.length}`} kind="plain" onPress={() => setShowAll((v) => !v)} />
+              {latest && pilot ? <ShareStory testID="milestone-share" label={`Share "${latest.title}"`} story={{
+                kind: 'milestone', kicker: 'Milestone unlocked', headline: latest.title.length > 14 ? '★' : latest.title, subtitle: latest.title.length > 14 ? latest.title : latest.goal,
+                stats: [{ label: 'hexes', value: String(stats.hexes) }, { label: 'airports', value: String(stats.airports) }, { label: 'flights', value: String(stats.flights) }],
+                pilot,
+              }} /> : null}
+            </Card>
+          </Section>
+        ) : null}
+
+        {stats ? (
+          <Section title="Wear">
+            <Card testID="wear">
+              <H>Title</H>
+              <P muted>Shown under your name on your profile.</P>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
+                <Pick label="None" on={!wear.title} onPress={() => equip({ ...wear, title: null })} />
+                {TITLES.map((t) => <Pick key={t.id} testID={`title-${t.id}`} label={t.label} on={wear.title === t.id} locked={!unlocked.has(t.id)} onPress={() => equip({ ...wear, title: t.id })} />)}
+              </View>
+              <View style={{ height: space.lg }} />
+              <H>Banner frame</H>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
+                <Pick label="Plain" on={!wear.frame} onPress={() => equip({ ...wear, frame: null })} />
+                {FRAMES.map((f) => <Pick key={f.id} testID={`frame-${f.id}`} label={f.label} swatch={f.look.colors} on={wear.frame === f.id} locked={!unlocked.has(f.id)} onPress={() => equip({ ...wear, frame: f.id })} />)}
+              </View>
+              <ErrorText>{wearError}</ErrorText>
+            </Card>
+          </Section>
+        ) : null}
+
+        <Section title="Passport" right={<Pressable testID="open-passport" accessibilityRole="button" accessibilityLabel="See all stamps" onPress={() => router.push('/airports')}><Text style={{ color: colors.accent, fontWeight: '700' }}>See all {stats?.airports ?? ''}</Text></Pressable>}>
+          <Card>
+            {stamps.length ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
+                {stamps.map((st) => <Stamp key={st.airport_ident} ident={st.airport_ident} name={st.airports?.name} date={st.first_time.slice(0, 10)} size={130} />)}
+              </View>
+            ) : <P muted>Your first flight stamps the airports you leave from and land at.</P>}
+          </Card>
+        </Section>
+
+        <Section title="Club">
         <Card>
-          <H>Your club</H>
           {club.length ? (
             <>
               <Text testID="club-name" style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{club[0]!.team_name}</Text>
@@ -114,8 +187,60 @@ export default function Profile() {
           )}
           <ErrorText>{clubError}</ErrorText>
         </Card>
+        </Section>
         </Column>
       </ScrollView>
     </Screen>
+  );
+}
+
+function Total({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  return (
+    <View style={{ width: '30%', flexGrow: 1, minWidth: 96, padding: space.md, borderRadius: 16, backgroundColor: colors.raised }}>
+      <Icon name={icon} size={18} color={colors.accent} />
+      <Text style={[type.h, type.number, { color: colors.text, marginTop: space.xs }]}>{value}</Text>
+      <Text style={[type.small, { color: colors.muted }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** One achievement row: icon, name, goal, progress, and what it unlocks. */
+function Achievement({ m }: { m: Milestone }) {
+  const rewards = rewardsFor(m);
+  return (
+    <View testID={`milestone-${m.id}`} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', paddingVertical: space.md, borderTopWidth: 1, borderColor: colors.line, opacity: m.earned ? 1 : 0.85 }}>
+      <View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: m.earned ? colors.accent : colors.raised, borderWidth: m.earned ? 0 : 1.5, borderColor: colors.line }}>
+        <Icon name={(m.earned ? m.icon : `${m.icon}-outline`) as IconName} size={24} color={m.earned ? colors.accentText : colors.muted} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={{ fontWeight: '800', fontSize: 15, color: m.earned ? colors.text : colors.muted, flexShrink: 1 }}>{m.title}</Text>
+          {m.earned ? <Icon name="checkmark-circle" size={16} color={colors.ok} /> : <Icon name="lock-closed" size={13} color={colors.muted} />}
+        </View>
+        <Text style={[type.small, { color: colors.muted }]}>{m.goal}</Text>
+        {!m.earned ? (
+          <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.line, marginTop: 6 }}>
+            <View style={{ height: 5, borderRadius: 3, width: `${Math.round(m.progress * 100)}%`, backgroundColor: colors.accent }} />
+          </View>
+        ) : null}
+        {rewards.map((r) => (
+          <Text key={r.id} style={{ fontSize: 12, fontWeight: '700', color: colors.accent, marginTop: 4 }}>
+            {r.kind === 'title' ? 'Title' : 'Banner frame'}: {r.label}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Pick({ label, on, locked, onPress, testID, swatch }: { label: string; on: boolean; locked?: boolean; onPress: () => void; testID?: string; swatch?: [string, string] }) {
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={locked ? `${label} (locked)` : label} accessibilityState={{ selected: on, disabled: !!locked }} disabled={locked} onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1.5,
+        borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : colors.card, opacity: locked ? 0.45 : 1 }}>
+      {swatch ? <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: swatch[0], borderWidth: 3, borderColor: swatch[1] }} /> : null}
+      {locked ? <Icon name="lock-closed" size={12} color={colors.muted} /> : null}
+      <Text style={{ fontWeight: '700', color: on ? colors.accent : colors.text }}>{label}</Text>
+    </Pressable>
   );
 }

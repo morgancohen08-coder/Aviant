@@ -1,15 +1,15 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Text, useWindowDimensions, View } from 'react-native';
-import { Card, ErrorText, H, Icon, P, Screen, Title } from '../../components/ui';
-import { supabase } from '../../lib/supabase';
-import Stamp from '../../components/Stamp';
-import { colors } from '../../theme';
+import { Card, ErrorText, H, Icon, P, Screen, Title, TopBar } from '../components/ui';
+import { supabase } from '../lib/supabase';
+import Stamp from '../components/Stamp';
+import { colors } from '../theme';
 
 interface Stamp { airport_ident: string; first_time: string; airports: { name: string; municipality: string } | null }
 
 
-/** The airport collection, as passport stamps: one for each airport landed at or departed from. */
+/** The airport collection (your passport), opened from Profile: one stamp for each airport landed at or departed from. */
 export default function Airports() {
   const [stamps, setStamps] = useState<Stamp[]>([]);
   const [error, setError] = useState('');
@@ -21,6 +21,7 @@ export default function Airports() {
   }, []));
   return (
     <Screen>
+      <TopBar title="Your passport" onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
       <FlatList
         key={cols}
         data={stamps}

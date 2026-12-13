@@ -44,11 +44,23 @@ export function Card({ children, style, testID }: { children: ReactNode; style?:
 export function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
     <View style={{ marginTop: space.xl }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space.lg + 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space.lg + 4, zIndex: 1, position: 'relative' }}>
         <Text accessibilityRole="header" style={{ fontSize: 13, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.muted }}>{title}</Text>
         {right}
       </View>
       <View style={{ marginTop: -space.sm }}>{children}</View>
+    </View>
+  );
+}
+
+/** A simple top bar with a back button, for screens pushed over the tabs. */
+export function TopBar({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.md, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12} style={{ padding: 4 }}>
+        <Ionicons name="chevron-back" size={24} color={colors.accent} />
+      </Pressable>
+      <Text style={[type.h, { color: colors.text, flex: 1, fontWeight: "800" }]} numberOfLines={1}>{title}</Text>
     </View>
   );
 }

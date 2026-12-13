@@ -140,11 +140,29 @@ try {
   await shot('3-map');
   step('personal map shows 72 hexes');
 
-  await tab('Airports');
+  await tab('Profile');
+  await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();
+  await page.getByTestId('lifetime-stats').getByText('day flown').waitFor();
+  await page.getByTestId('milestones-count').waitFor();
+  await page.getByTestId('title-captain').waitFor();
+  if (!(await page.getByTestId('title-captain').getAttribute('aria-disabled'))) throw new Error('Captain should be locked after one flight');
+  await page.getByTestId('title-aviator').click();
+  await page.getByTestId('frame-bronze-wings').click();
+  await page.getByTestId('profile-title').filter({ hasText: 'Aviator' }).waitFor();
+  await page.waitForTimeout(600);
+  await page.getByTestId('profile-banner').scrollIntoViewIfNeeded();
+  await shot('4a-profile');
+  await page.getByTestId('milestones').scrollIntoViewIfNeeded();
+  await shot('4b-milestones');
+  step('profile: lifetime totals, milestones, wore the Aviator title and Bronze wings frame; Captain still locked');
+  await page.getByTestId('open-passport').click();
   await page.getByText('2 airports collected').waitFor();
-  await page.getByText('Red Deer Regional Airport').waitFor();
+  if ((await page.getByTestId('stamp').count()) !== 2) throw new Error('passport should show 2 stamps');
+  await page.getByText('Red Deer Regional Airport').last().waitFor();
   await shot('4-airports');
-  step('airport stamps: CYBW and CYQF');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('lifetime-stats').waitFor();
+  step('airport stamps (passport, from Profile): CYBW and CYQF');
 
   await tab('Leaders');
   // The sample flight is from November 2026, so it shows on the all-time boards.
