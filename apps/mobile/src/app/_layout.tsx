@@ -4,11 +4,14 @@ import { SessionProvider, useSession } from '../lib/session';
 import { Loading } from '../components/ui';
 
 function Gate() {
-  const { session, loading } = useSession();
-  if (loading) return <Loading />;
+  const { session, loading, onboarded } = useSession();
+  if (loading || (session && onboarded === null)) return <Loading />;
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session}>
+      <Stack.Protected guard={!!session && !onboarded}>
+        <Stack.Screen name="welcome" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!session && !!onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="flight/[id]" />
       </Stack.Protected>

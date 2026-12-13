@@ -103,4 +103,14 @@ describe.runIf(cfg)('post-flight reveal (local Supabase)', () => {
     const after = (await reveal(second, flightId))!;
     expect(after.cells.filter((c) => c.taken).every((c) => c.taken_from === null)).toBe(true);
   });
+
+  it('lets a pilot record that they accepted the welcome, and only that', async () => {
+    const p = await env.newPilot();
+    const ok = await p.client.from('profiles').update({ onboarded_at: new Date().toISOString() }).eq('id', p.id);
+    expect(ok.error).toBeNull();
+    const { data } = await p.client.from('profiles').select('onboarded_at').single();
+    expect(data!.onboarded_at).not.toBeNull();
+    const bad = await p.client.from('profiles').update({ created_at: '2000-01-01T00:00:00Z' }).eq('id', p.id);
+    expect(bad.error).not.toBeNull();
+  });
 });

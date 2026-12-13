@@ -53,8 +53,14 @@ try {
   await page.getByLabel('Password').fill('e2e-password-123');
   await shot('1-sign-in');
   await page.getByTestId('sign-up').click();
+  await page.getByText('is not for navigation or flight planning, and it is not an official logbook').waitFor({ timeout: 20000 });
+  await shot('1b-welcome');
+  await page.getByTestId('welcome-accept').click();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
-  step('signed up and landed on an empty personal map');
+  step('signed up, accepted the game-only welcome, landed on an empty personal map');
+  // The welcome is shown once per account.
+  await page.reload();
+  await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
 
   await tab('Profile');
   await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
