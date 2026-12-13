@@ -37,7 +37,6 @@ export default function GetFlightsIn() {
         <Column>
           <View style={{ paddingHorizontal: 20, paddingTop: 28 }}>
             <Text style={[type.hero, { color: colors.text }]}>Get your flights in</Text>
-            <P muted>Record the way you already do. After you land, send the track to {APP_NAME}. There's nothing to do in the cockpit.</P>
           </View>
           <View style={{ paddingHorizontal: space.lg }}>
             <Segmented value={src} onChange={setSrc} options={[
@@ -84,14 +83,6 @@ export default function GetFlightsIn() {
               </Step>
             </Card>
           ) : null}
-          <Card>
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-              <Icon name="lock-closed" color={colors.accent} />
-              <View style={{ flex: 1 }}>
-                <P muted>Your track and registration are private. Others only ever see hexes and your display name, and only if you join the ranked map. {APP_NAME} is a game: not for navigation and not a logbook.</P>
-              </View>
-            </View>
-          </Card>
           <View style={{ marginHorizontal: 20 }}>
             <Button title="Go to Flights" icon="airplane" onPress={() => router.replace('/flights')} />
             <Button title="Back" kind="plain" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />

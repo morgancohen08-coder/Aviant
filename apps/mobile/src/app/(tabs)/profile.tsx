@@ -154,8 +154,7 @@ export default function Profile() {
                 <Total icon="map" value={nf(stats.regions)} label={stats.regions === 1 ? 'region' : 'regions'} />
                 <Total icon="people" value={nf(stats.crew_flights)} label="as crew" />
               </View>
-              {stats.first_flight ? <P muted>Flying here since {stats.first_flight.slice(0, 10)}. A game record, not a logbook.</P> : <P muted>Your totals fill in as you upload flights. A game record, not a logbook.</P>}
-            </Card>
+                          </Card>
           </Section>
         ) : null}
 
@@ -179,7 +178,6 @@ export default function Profile() {
           <Section title="Wear">
             <Card testID="wear">
               <H>Title</H>
-              <P muted>Shown under your name on your profile.</P>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
                 <Pick label="None" on={!wear.title} onPress={() => equip({ ...wear, title: null })} />
                 {TITLES.map((t) => <Pick key={t.id} testID={`title-${t.id}`} label={t.label} on={wear.title === t.id} locked={!unlocked.has(t.id)} onPress={() => equip({ ...wear, title: t.id })} />)}
@@ -201,7 +199,7 @@ export default function Profile() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
                 {stamps.map((st) => <Stamp key={st.airport_ident} ident={st.airport_ident} name={st.airports?.name} date={st.first_time.slice(0, 10)} size={130} />)}
               </View>
-            ) : <P muted>Your first flight stamps the airports you leave from and land at.</P>}
+            ) : <P muted>No stamps yet.</P>}
           </Card>
         </Section>
 
@@ -210,7 +208,7 @@ export default function Profile() {
           {club.length ? (
             <>
               <Text testID="club-name" style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{club[0]!.team_name}</Text>
-              <P muted>Club code: <Text testID="club-code" selectable style={{ fontWeight: '700', color: colors.text }}>{club[0]!.code}</Text>. Give it to pilots you want in the club.</P>
+              <P muted>Club code: <Text testID="club-code" selectable style={{ fontWeight: '700', color: colors.text }}>{club[0]!.code}</Text></P>
               {club.map((m) => (
                 <Text key={m.member_name + m.counts_from} style={{ fontSize: 15, color: colors.text, marginTop: 4 }}>
                   {m.member_name}{m.is_me ? ' (you)' : ''}{Date.parse(m.counts_from) > Date.now() ? ` · counts from ${m.counts_from.slice(0, 10)}` : ''}
@@ -222,7 +220,6 @@ export default function Profile() {
             </>
           ) : (
             <>
-              <P muted>Fly with your flying club or friends on the club map. Each member who flies a hex adds a layer of armor; a rival pilot takes one off. New members count from the next Monday (Zulu). Only pilots on the competitive map add armor.</P>
               <Field label="Club code" value={clubCode} onChangeText={setClubCode} autoCapitalize="characters" />
               <Button testID="join-club" title="Join club" disabled={!clubCode.trim()} onPress={() => clubAction(() => supabase.rpc('join_team', { p_code: clubCode }))} />
               <Field label="Or start a club: name" value={clubName} onChangeText={setClubName} />

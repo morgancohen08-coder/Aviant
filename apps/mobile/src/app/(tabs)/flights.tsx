@@ -148,9 +148,8 @@ export default function Flights() {
                 <Title>Add a flight</Title>
               </View>
             </View>
-            <P muted>After you land, send the track from ForeFlight (Send To › Open KML in…) or upload a GPX or KML file here.</P>
             <Button title="How to send from ForeFlight and other apps" kind="plain" icon="help-circle" onPress={() => router.push('/get-flights-in')} />
-            <Field label="Registration (optional, kept private)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
+            <Field label="Registration (optional)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
             <Text style={{ fontSize: 13, color: colors.muted }}>Aircraft class</Text>
             <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: gameConfig.aircraftClasses[c].label }))} />
             <Button testID="upload" title={busy ? 'Uploading…' : 'Choose track file'} icon="document-attach" onPress={upload} disabled={busy} />
@@ -159,13 +158,12 @@ export default function Flights() {
           </Card>
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="people" color={colors.accent} /><H>Flew with someone?</H></View>
-            <P muted>If another pilot uploaded the flight, ask them for its crew code and enter it here. You both get the hexes, stamps and points.</P>
             <Field label="Crew code" value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="ABC234" />
             <Button testID="join-crew" title="Join flight" kind="plain" onPress={join} disabled={joinCode.trim().length < 6} />
           </Card>
           </>
         }
-        ListEmptyComponent={<Card><P muted>No flights yet. Your first one starts your map and your airport collection.</P></Card>}
+        ListEmptyComponent={<Card><P muted>No flights yet.</P></Card>}
         renderItem={({ item: f }) => {
           const st = STATUS[f.status] ?? { label: f.status, color: colors.muted };
           if (f.kind === 'crew') {
@@ -216,7 +214,7 @@ export default function Flights() {
                 codes[f.id] ? (
                   <View style={{ marginTop: 8 }}>
                     <Text testID="crew-code" selectable style={{ fontSize: 28, fontWeight: '700', letterSpacing: 4, color: colors.text, textAlign: 'center' }}>{codes[f.id]}</Text>
-                    <P muted>Give this code to the other pilot. They enter it under Flights, "Flew with someone?". It works once, for 7 days.</P>
+                    <P muted center>Works once, for 7 days.</P>
                   </View>
                 ) : (
                   <Button testID="add-crew" title="Add crew" icon="person-add" kind="plain" onPress={() => addCrew(f.id)} />

@@ -11,7 +11,7 @@ import { ScrollView, Text, View } from 'react-native';
 import Coin, { Coins } from '../../components/Coin';
 import { AircraftAvatar, type AircraftKind } from '../../components/Aircraft';
 import Emblem from '../../components/Emblem';
-import { Button, Card, Column, ErrorText, P, Screen, Section } from '../../components/ui';
+import { Button, Card, Column, ErrorText, Screen, Section } from '../../components/ui';
 import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
 import { colors, radius, space, type } from '../../theme';
@@ -31,8 +31,7 @@ export default function ShopTab() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space.lg, marginTop: space.lg }}>
-            <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Looks for your emblem. Nothing here changes points or standings.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: space.lg, marginTop: space.lg }}>
             <View testID="coin-balance" style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, marginLeft: space.md }}>
               <Coins amount={balance ?? 0} testID="coin-amount" />
             </View>
@@ -50,9 +49,6 @@ export default function ShopTab() {
                     <View style={{ alignSelf: 'stretch' }}><Button title="Soon" kind="plain" disabled onPress={() => {}} /></View>
                   </View>
                 ))}
-              </View>
-              <View style={{ marginTop: space.md }}>
-                <P muted>Coin packs arrive with the App Store and Google Play release, paid through their in-app purchase. Until then, earn coins in Challenges.</P>
               </View>
               <Button testID="shop-to-challenges" title="Earn coins in Challenges" icon="trophy-outline" kind="plain" onPress={() => router.navigate('/challenges')} />
             </Card>

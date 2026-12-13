@@ -145,8 +145,8 @@ export default function Leaderboards() {
             </>
           ) : null}
 
-          {!optIn ? <Card><P muted>You're not on the boards. Turn on "Show me on the competitive map" in Settings to join. Your personal map works either way.</P><Button testID="boards-open-settings" kind="plain" icon="settings-outline" title="Open Settings" onPress={() => router.push('/settings')} /></Card> : null}
-          {kind === 'pilots' && scope === 'home' && !home ? <Card><P muted>Set your home airport in Settings to see pilots near you, or pick Everyone.</P><Button testID="boards-set-home" kind="plain" icon="location" title="Set home airport" onPress={() => router.push('/settings')} /></Card> : null}
+          {!optIn ? <Card><P muted>You're not on the boards yet.</P><Button testID="boards-open-settings" kind="plain" icon="settings-outline" title="Open Settings" onPress={() => router.push('/settings')} /></Card> : null}
+          {kind === 'pilots' && scope === 'home' && !home ? <Card><P muted>No home airport set.</P><Button testID="boards-set-home" kind="plain" icon="location" title="Set home airport" onPress={() => router.push('/settings')} /></Card> : null}
           <ErrorText>{error}</ErrorText>
 
           {kind === 'regions' ? (
@@ -219,12 +219,8 @@ export default function Leaderboards() {
                   pilot,
                 }} /> : null}
               </Card>
-              <Card><P muted>{cat.note}{per === 'month' ? ' Months run on Zulu time and start fresh on the 1st.' : ''}</P></Card>
             </>
           )}
-          <View style={{ paddingHorizontal: space.lg + 4, marginTop: space.lg }}>
-            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>Tap a pilot or club to report a name or block a pilot.</Text>
-          </View>
           <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={blocks.reload} />
         </Column>
       </ScrollView>

@@ -5,8 +5,6 @@ import { Pressable, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
-import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
-import { useMyPilot } from '../../lib/pilot';
 import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { hexGeoJSON, ownedGeoJSON, textToH3, type HexFeatures, type MapRegion } from '../../lib/hexes';
 import { today } from '../../lib/time';
@@ -51,20 +49,6 @@ export default function MyMap() {
   const focus = useMemo(() => (sel ? regionBounds(sel) : null), [sel]);
   const selCells = useMemo(() => (sel ? regionCells(sel) : []), [sel]);
 
-  // Your aircraft, parked where your latest flight ended (only you see this map).
-  const pilot = useMyPilot();
-  const [parked, setParked] = useState<[number, number] | null>(null);
-  useFocusEffect(useCallback(() => {
-    supabase.from('flights').select('id').in('status', ['scored', 'flagged']).order('started_at', { ascending: false }).limit(1).then(async ({ data }) => {
-      const id = data?.[0]?.id;
-      if (!id) { setParked(null); return; }
-      const { data: r } = await supabase.rpc('my_flight_reveal', { p_flight: id });
-      const lines = (r?.route?.coordinates ?? []) as [number, number][][];
-      const last = lines[lines.length - 1];
-      setParked(last?.length ? last[last.length - 1]! : null);
-    });
-  }, []));
-  const parkedOverlay = useMemo(() => (parked ? { head: parked } : undefined), [parked]);
 
   const latest = useRef(0);
   const load = useCallback(async (m: Mode, s: string) => {
@@ -148,8 +132,6 @@ export default function MyMap() {
     <Screen>
       <View style={{ flex: 1 }}>
         <HexMap hexes={hexes} padding={{ top: 120, bottom: 220 + barRoom, left: 40, right: 40 }}
-          overlay={mode === 'personal' ? parkedOverlay : undefined}
-          headMarker={mode === 'personal' && pilot && parked ? <AircraftAvatar testID="map-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={50} heading={0} /> : undefined}
           regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
@@ -175,15 +157,14 @@ export default function MyMap() {
                 <Text testID="region-mine" style={{ fontSize: 14, color: colors.text, marginTop: 6 }}>
                   {mode === 'personal' ? 'You\'ve flown' : mode === 'ranked' ? 'You hold' : 'Your club holds'} {selCells.filter((c) => myCells.has(c)).length} of its {selCells.length} hexes{mode === 'personal' ? '' : ' this month'}.
                 </Text>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, marginTop: 10, letterSpacing: 0.6 }}>THIS WEEK (FROM MONDAY 00:00Z)</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, marginTop: 10, letterSpacing: 0.6 }}>THIS WEEK</Text>
                 {standings === null ? <Text style={{ color: colors.muted, marginTop: 4 }}>Loading…</Text>
-                  : standings.length === 0 ? <Text style={{ color: colors.muted, marginTop: 4 }}>Nobody holds hexes here this week. Fly through to take the crown.</Text>
+                  : standings.length === 0 ? <Text style={{ color: colors.muted, marginTop: 4 }}>Nobody yet this week.</Text>
                   : standings.slice(0, 3).map((r) => (
                     <Text key={r.place + r.display_name} style={{ fontSize: 15, color: colors.text, marginTop: 4, fontWeight: r.is_me ? '800' : '500' }}>
                       {r.place}. {r.display_name}{r.is_me ? ' (you)' : ''} · {crownTitle(r.place, r.title_style)}
                     </Text>
                   ))}
-                <Text style={{ fontSize: 12, color: colors.muted, marginTop: 8 }}>Crowned by hex-days held on the ranked map. A game area, not official airspace; the city and the CYYC control zone are in no region.</Text>
               </Card>
             ) : null}
             {sel ? null : <Card style={{ marginBottom: 12 }}>
@@ -215,12 +196,11 @@ export default function MyMap() {
               ) : null}
               {mode !== 'personal' && optIn === false ? (
                 <View testID="opt-in-prompt" style={{ marginTop: 8 }}>
-                  <P>You're not on the ranked and club maps yet, so your hexes don't show here. Other pilots would see your display name and emblem on the boards, never your tracks or registration. You can turn it off in Profile.</P>
+                  <P>You're not on the ranked and club maps yet.</P>
                   <Button testID="join-maps" title="Put me on the ranked and club maps" icon="flag" onPress={joinMaps} />
                 </View>
               ) : null}
               {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text, marginTop: 8 }}>{hint}</Text> : null}
-              {mode !== 'personal' ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>Starts fresh on the 1st (Zulu). Only pilots who opted in appear.</Text> : null}
               <ErrorText>{error}</ErrorText>
             </Card>}
           </Column>

@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Text, useWindowDimensions, View } from 'react-native';
-import { Card, ErrorText, H, Icon, P, Screen, Title, TopBar } from '../components/ui';
+import { FlatList, useWindowDimensions, View } from 'react-native';
+import { Card, ErrorText, H, Icon, Screen, Title, TopBar } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import Stamp from '../components/Stamp';
 import { colors, space } from '../theme';
@@ -35,11 +35,10 @@ export default function Airports() {
               <Icon name="ribbon" size={28} color={colors.fresh} />
               <Title>{stamps.length} airports collected</Title>
             </View>
-            <P muted>A full stop, departure or landing within 2 NM collects an airport. Touch-and-goes and low passes don't count.</P>
             <ErrorText>{error}</ErrorText>
           </Card>
         }
-        ListEmptyComponent={<Card><H>Your passport is empty</H><P muted>Your first flight stamps the airports you leave from and land at.</P></Card>}
+        ListEmptyComponent={<Card><H>Your passport is empty</H></Card>}
         renderItem={({ item }) => (
           <View style={{ flex: 1 / cols, padding: 14, marginTop: 4 }}>
             <Stamp testID="stamp" ident={item.airport_ident} name={item.airports?.name} date={item.first_time.slice(0, 10)} />

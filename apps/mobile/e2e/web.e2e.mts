@@ -112,7 +112,7 @@ try {
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
 
   await openSettings();
-  await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
+  await page.getByLabel('Display name', { exact: true }).fill('E2E Pilot');
   const apt = `E${Date.now() % 100000}`;
   await page.getByLabel('Home airport (e.g. CYBW)').fill(apt);
   // Already on from the map: Profile shows it (and Save keeps it).
@@ -336,7 +336,8 @@ try {
   await page.getByRole('button', { name: 'Hex-days held', exact: true }).click();
   await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Days flown', exact: true }).click();
-  await page.getByText(/One per Zulu day/).waitFor();
+  await page.getByTestId('board-period').waitFor();
+  await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
   if (await page.getByRole('button', { name: /hours/i }).count()) throw new Error('there must be no hours board');
   await page.getByTestId('board-kind').getByRole('button', { name: 'Club', exact: true }).click();
   await page.getByRole('button', { name: 'Hexes held', exact: true }).waitFor();
@@ -413,10 +414,10 @@ try {
   await openSettings();
   await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'E2E Pilot'));
   await page.waitForTimeout(500); // let the other profile requests land before typing
-  await page.getByLabel('Display name (shown on boards)').fill('Sh1t Pilot');
+  await page.getByLabel('Display name', { exact: true }).fill('Sh1t Pilot');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText(/isn't allowed on Aviant/).waitFor({ timeout: 10000 });
-  await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
+  await page.getByLabel('Display name', { exact: true }).fill('E2E Pilot');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await db.query('update public.profiles set competitive_opt_in = true, home_airport = $2 where id = $1', [bee.id, apt]);
   await runUntilEmpty(deps);
@@ -473,7 +474,6 @@ try {
   await page.getByTestId('auto-note').filter({ hasText: `at ${apt}` }).waitFor({ timeout: 10000 });
   await page.getByTestId('icon-note').waitFor();
   if ((await page.locator('[data-testid^="icon-"]').count()) < 8) throw new Error('app icon choices missing');
-  if (!(await page.getByTestId('glass-material').textContent())?.includes('frosted blur')) throw new Error('web tab bar should use the blur material');
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.waitForTimeout(700);
   if (!page.url().includes('/settings')) throw new Error(`appearance change left Settings: ${page.url()}`);

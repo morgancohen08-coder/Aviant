@@ -83,7 +83,6 @@ export default function PilotProfile() {
                 <Total icon="calendar" value={c.months_flown} label={c.months_flown === 1 ? 'month flown' : 'months flown'} />
                 <Total icon="map" value={c.regions} label={c.regions === 1 ? 'region' : 'regions'} />
               </View>
-              <P muted>Flights, routes, times and aircraft stay private.</P>
             </Card>
           </Section>
           {!p.is_me ? <View style={{ marginHorizontal: space.lg }}><Button kind="plain" icon="flag-outline" title="Report or block" onPress={() => setTarget({ kind: 'pilot', seed: p.seed, name: p.display_name })} /></View> : null}

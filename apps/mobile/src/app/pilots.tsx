@@ -44,16 +44,15 @@ export default function Pilots() {
           {results ? (
             <Section title="Results">
               <Card>
-                {results.length ? results.map((r) => <Row key={r.seed} r={r} />) : <P muted>No pilots found. Only pilots who turned on "Let other pilots find my profile" show up.</P>}
+                {results.length ? results.map((r) => <Row key={r.seed} r={r} />) : <P muted>No pilots found.</P>}
               </Card>
             </Section>
           ) : null}
           <Section title="Following">
             <Card testID="following">
-              {following.length ? following.map((r) => <Row key={r.seed} r={{ ...r, following: true }} />) : <P muted>Pilots you follow show up here, and on the Following leaderboards.</P>}
+              {following.length ? following.map((r) => <Row key={r.seed} r={{ ...r, following: true }} />) : <P muted>Nobody yet.</P>}
             </Card>
           </Section>
-          <Card><P muted>Profiles are private until a pilot turns on "Let other pilots find my profile" in Settings. Even then, nobody sees flights, routes, times, places or registrations.</P></Card>
         </Column>
       </ScrollView>
     </Screen>

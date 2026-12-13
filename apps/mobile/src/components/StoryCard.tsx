@@ -172,7 +172,7 @@ export default function StoryCard({ story, width = 270, style = 'sky', showRoute
       <G transform={`translate(${M} 1530)`}>
         <EmblemShapes emblem={story.pilot.emblem} name={story.pilot.name} size={104} ring={L.ring} />
         <T shadow={sh} fontFamily={FONT} x={132} y={50} fill={L.ink} fontSize={fit(story.pilot.name, 44, CW - 140, 0.6)} fontWeight="800">{story.pilot.name}</T>
-        <T shadow={sh} fontFamily={FONT} x={132} y={94} fill={L.ink} fontSize={28} fontWeight="600" opacity={L.soft}>{`${APP_NAME} · a game, not for navigation`}</T>
+        <T shadow={sh} fontFamily={FONT} x={132} y={94} fill={L.ink} fontSize={28} fontWeight="600" opacity={L.soft}>{APP_NAME}</T>
       </G>
     </Svg>
   );

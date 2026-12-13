@@ -4,12 +4,12 @@
  * the Shop tab. Coins are cosmetic only: they never touch points or standings.
  * The server decides every balance and unlock.
  */
-import { GIFT_TIERS, REROLL_COST } from '@airspace/core';
+import { GIFT_TIERS } from '@airspace/core';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, View } from 'react-native';
 import { Coins } from '../../components/Coin';
-import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Section, Segmented } from '../../components/ui';
+import { Button, Card, Column, ErrorText, Icon, Screen, Section, Segmented } from '../../components/ui';
 import { SPRING, useStill } from '../../lib/motion';
 import { refreshGift } from '../../lib/gift';
 import { supabase } from '../../lib/supabase';
@@ -28,8 +28,7 @@ export default function Challenges() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space.lg, marginTop: space.lg }}>
-            <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Earn coins here, spend them in the Shop. They never change points or standings.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: space.lg, marginTop: space.lg }}>
             <View testID="coin-balance" style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, marginLeft: space.md }}>
               <Coins amount={balance ?? 0} testID="coin-amount" />
             </View>
@@ -100,9 +99,6 @@ function Weekly({ onBalance }: { onBalance: (n: number) => void }) {
           );
         })}
         <ErrorText>{error}</ErrorText>
-        <Card>
-          <P muted>Three new challenges every Monday 00:00Z; progress starts over each week. Your first swap each week is free, then {REROLL_COST} coins. Only scored flights count, and nothing here asks you to fly faster, higher or longer in a day.</P>
-        </Card>
       </View>
     </Section>
   );
@@ -140,7 +136,6 @@ function GiftBox({ onBalance }: { onBalance: (n: number) => void }) {
   return (
     <Section title="Daily rewards">
       <Card testID="gift-box">
-        <P muted>Open the app on days in a row to walk the track; day 7 is the big one, then it starts again. Miss one day and you keep your place. No notifications, and nothing here is about flying.</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md, justifyContent: 'center' }}>
           {GIFT_TIERS.map((coins, i) => {
             const day = i + 1;

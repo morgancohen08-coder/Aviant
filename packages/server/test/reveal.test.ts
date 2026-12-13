@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { gameConfig, parseOurAirports, planReveal, revealFrame } from '@airspace/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importAirports, runUntilEmpty, type ProcessDeps } from '../src/index.ts';
-import { localSupabase, makeEnv, SAMPLES } from './helpers.ts';
+import { localSupabase, makeEnv, SAMPLES, uploadText } from './helpers.ts';
 
 const cfg = localSupabase();
 
@@ -69,6 +69,27 @@ describe.runIf(cfg)('post-flight reveal (local Supabase)', () => {
     expect(revealFrame(plan, 0).counters.totalHexes).toBe(0);
     expect(revealFrame(plan, 1).counters).toMatchObject({ newHexes: r.flight.hex_count, newAirports: 2, totalHexes: r.flight.hex_count, totalAirports: 2 });
 
+  });
+
+  it('drops a stamp only for the upload that added the airport, even when an older flight comes in later', async () => {
+    const a = await pilot('Stamp Collector');
+    const text = readFileSync(join(SAMPLES, 'cybw-cyqf.gpx'), 'utf8');
+    const later = await uploadText(a, text.replaceAll('2026-11-21T', '2026-11-25T'));
+    await work();
+    // An older flight over the same airports becomes their earliest visit, but they were already collected.
+    const older = await uploadText(a, text.replaceAll('2026-11-21T', '2026-11-03T'));
+    await work();
+    const stamps = async (id: string) => (await reveal(a, id))!.airports.map((x) => [x.ident, x.new]);
+    expect(await stamps(later)).toEqual([['CYBW', true], ['CYQF', true]]);
+    expect(await stamps(older)).toEqual([['CYBW', false], ['CYQF', false]]);
+    const { data: list } = await a.client.from('flights').select('id,new_airport_count').in('id', [later, older]);
+    expect(Object.fromEntries(list!.map((f) => [f.id, f.new_airport_count]))).toEqual({ [later]: 2, [older]: 0 });
+
+    // Deleting the flight that unlocked them doesn't hand the stamps to the other flight.
+    expect((await a.client.from('flights').delete().eq('id', later)).error).toBeNull();
+    await work();
+    expect(await stamps(older)).toEqual([['CYBW', false], ['CYQF', false]]);
+    expect((await reveal(a, older))!.totals.airports).toBe(2);
   });
 
   it('names the pilot a hex was taken from, only while they are opted in, and only to the owner', async () => {

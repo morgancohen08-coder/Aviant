@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Emblem from '../components/Emblem';
-import { Button, Card, Column, ErrorText, H, Loading, P, Screen } from '../components/ui';
+import { Button, Card, Column, ErrorText, H, Loading, Screen } from '../components/ui';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { colors, space, type } from '../theme';
@@ -68,7 +68,6 @@ export default function EmblemEditor() {
               <AircraftAvatar testID="avatar-preview" kind={e.glyph === 'initials' ? 'plane' : (e.glyph as AircraftKind)} color={e.color} size={128} heading={20} />
             </View>
             <Text style={[type.title, { color: colors.text, marginTop: 12 }]}>{name}</Text>
-            <P muted center>Your badge on boards and share cards, and your aircraft on the map.</P>
           </View>
           <Card>
             <H>Shape</H>

@@ -18,19 +18,9 @@ import { colors, space, type } from '../theme';
 import { APP_ICONS, canChangeIcon, currentIcon, setIcon } from '../lib/appIcon';
 import { ICON_PREVIEWS } from '../lib/appIconPreviews';
 import { syncHomeSpot, useHomeSpot } from '../lib/daylight';
-import { glassMaterial } from '../components/GlassTabBar';
-import { useSolid } from '../lib/motion';
-
-const MATERIAL_NOTE = {
-  'liquid-glass': "Tab bar: Apple's Liquid Glass.",
-  blur: "Tab bar: frosted blur. Apple's Liquid Glass appears on iPhones with iOS 26 or later.",
-  frosted: 'Tab bar: frosted surface.',
-  solid: 'Tab bar: solid, because Reduce Transparency is on in your phone settings.',
-} as const;
 
 export default function Settings() {
   const settings = useSettings();
-  const solid = useSolid();
   const [name, setName] = useState('');
   const [home, setHome] = useState('');
   const [optIn, setOptIn] = useState(false);
@@ -78,7 +68,7 @@ export default function Settings() {
   const spot = useHomeSpot();
   const autoNote = spot
     ? `Auto: light by day, dark at night at ${spot.ident}.`
-    : 'Auto: follows your phone. Set a home airport below and Auto switches with day and night there.';
+    : 'Auto: follows your phone.';
   const iconsWork = canChangeIcon();
   const [icon, setIconState] = useState(currentIcon);
   const [iconError, setIconError] = useState('');
@@ -104,7 +94,6 @@ export default function Settings() {
               <Text testID="auto-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>{autoNote}</Text>
               <View style={{ height: space.lg }} />
               <H>App icon</H>
-              <P muted>The colour of the icon on your home screen.</P>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md }}>
                 {APP_ICONS.map((i) => {
                   const on = icon === i.id;
@@ -120,30 +109,27 @@ export default function Settings() {
                   );
                 })}
               </View>
-              {!iconsWork ? <Text testID="icon-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>Changing the icon works in the installed app on your phone, not in a browser.</Text> : null}
+              {!iconsWork ? <Text testID="icon-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>Works in the installed app only.</Text> : null}
               <ErrorText>{iconError}</ErrorText>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.lg }}>
-                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Reduce motion (no sliding, springs or reveal animations)</Text>
+                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Reduce motion</Text>
                 <Switch accessibilityLabel="Reduce motion" value={settings.reduceMotion} onValueChange={(v) => updateSettings({ reduceMotion: v })} />
               </View>
-              <Text testID="glass-material" style={[type.small, { color: colors.muted, marginTop: space.md }]}>{MATERIAL_NOTE[glassMaterial(solid)]}</Text>
             </Card>
           </Section>
 
           <Section title="Your pilot profile">
             <Card>
-              <Field label="Display name (shown on boards)" value={name} onChangeText={setName} />
+              <Field label="Display name" value={name} onChangeText={setName} />
               <Field label="Home airport (e.g. CYBW)" value={home} onChangeText={setHome} autoCapitalize="characters" />
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm }}>
                 <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Show me on the competitive map and boards</Text>
                 <Switch accessibilityLabel="Show me on the competitive map and boards" value={optIn} onValueChange={setOptIn} />
               </View>
-              <P muted>Off by default. Your tracks and registrations are never shown to anyone.</P>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm }}>
                 <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Let other pilots find my profile</Text>
                 <Switch accessibilityLabel="Let other pilots find my profile" value={findable} onValueChange={setFindable} />
               </View>
-              <P muted>Off by default. Others then see your name, emblem, title and totals and can follow you. Never your flights, times, places, home airport or registrations.</P>
               <Text style={{ fontSize: 13, color: colors.muted, marginTop: space.lg }}>How your titles read</Text>
               <Segmented value={style} onChange={setStyle} options={(['king', 'queen', 'neutral'] as const).map((v) => ({ value: v, label: [1, 2, 3].map((p) => crownTitle(p, v)).join(' / ') }))} />
               <ErrorText>{error}</ErrorText>
@@ -157,7 +143,6 @@ export default function Settings() {
               {blocks.list.length ? (
                 <Card testID="blocked-pilots">
                   <H>Blocked pilots</H>
-                  <P muted>Hidden from your boards and crowns. They aren't told.</P>
                   {blocks.list.map((b) => (
                     <View key={b.seed} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
                       <Emblem emblem={emblemOrDefault(b.emblem, b.seed)} name={b.display_name} size={34} ring={colors.card} />
@@ -178,7 +163,6 @@ export default function Settings() {
 
           <Section title={`About ${APP_NAME}`}>
             <Card>
-              <P muted>A game only: not for navigation and not an official logbook. Nothing to do in the cockpit; upload after you land.</P>
               {SUPPORT_EMAIL
                 ? <Button testID="contact-support" icon="mail-outline" kind="plain" title={`Contact us: ${SUPPORT_EMAIL}`} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
                 : <View style={{ marginTop: space.sm }}><P muted>Support contact: coming before launch.</P></View>}

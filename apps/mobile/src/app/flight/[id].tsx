@@ -171,7 +171,7 @@ export default function Reveal() {
           </Text>
         ))}
         {frame.done && c.hexes > 0 && c.newHexes === 0 && c.takeovers === 0 ? (
-          <Text style={{ marginTop: 6, color: colors.muted }}>All familiar sky this time. It still counts toward this month's boards.</Text>
+          <Text style={{ marginTop: 6, color: colors.muted }}>No new hexes this time.</Text>
         ) : null}
         {held && frame.done ? (
           <Text testID="reveal-held" style={{ marginTop: 6, color: colors.warn }}>{heldReason(data.flight.flags)}</Text>

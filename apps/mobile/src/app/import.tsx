@@ -51,8 +51,7 @@ export default function Import() {
           {uri ? (
             <Card>
               <H>{name}</H>
-              <P muted>The registration is optional and stays private. It lets the ADS-B check confirm the flight.</P>
-              <Field label="Registration (optional, kept private)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
+              <Field label="Registration (optional)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
               <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>Aircraft class</Text>
               <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: gameConfig.aircraftClasses[c].label }))} />
               <ErrorText>{error}</ErrorText>
