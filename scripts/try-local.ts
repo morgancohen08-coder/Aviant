@@ -49,6 +49,12 @@ if (spawnSync('docker', ['info'], { stdio: 'ignore', shell: process.platform ===
 say('Starting the local database (the first time takes a few minutes)…');
 const started = spawnSync(npm, ['run', 'db:start'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
 if (started.status !== 0) stop('The local database didn\'t start. Check Docker Desktop is running and has at least 4 GB of memory, then run this again.');
+// A database from an earlier run keeps its data but misses newer tables and
+// functions: apply any migrations it hasn't had yet (nothing is wiped), then
+// tell the API to reload its list of functions.
+say('Updating the local database to this version…');
+const migrated = spawnSync(npx, ['supabase', 'migration', 'up'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, DO_NOT_TRACK: '1' } });
+if (migrated.status !== 0) stop('Couldn\'t update the local database. Run `npm run try:reset` (this wipes test flights) and try again.');
 const env = Object.fromEntries(
   execSync(`${npx} supabase status -o env`, { cwd: ROOT, env: { ...process.env, DO_NOT_TRACK: '1' } }).toString()
     .split('\n').map((l) => l.match(/^([A-Z_]+)="?([^"]*)"?$/)).filter((m) => m).map((m) => [m![1]!, m![2]!]),
@@ -78,6 +84,7 @@ if (n < 1000) {
   }
 }
 await syncRegions(db, { testingMode: true });
+await db.query("notify pgrst, 'reload schema'");
 
 // 4. The web app, rebuilt when the code or settings change.
 const head = (() => { try { return execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch { return 'unknown'; } })();

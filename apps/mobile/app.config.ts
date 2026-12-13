@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import brand from './brand.json';
+import appIcons from './app-icons.json';
 
 // Track files other apps can hand to Aviant (ForeFlight's Send To > Open KML in…,
 // Files, Mail, Garmin Pilot and others).
@@ -64,6 +65,12 @@ const config: ExpoConfig = {
   web: { favicon: './assets/favicon.png', output: 'single' },
   plugins: [
     'expo-router', 'expo-sqlite', '@maplibre/maplibre-react-native', 'expo-dev-client',
+    // Home-screen icon colours the pilot can pick in Settings (the first is the default icon).
+    ['expo-alternate-app-icons', appIcons.slice(1).map((i) => ({
+      name: `Icon${i.id[0]!.toUpperCase()}${i.id.slice(1)}`,
+      ios: `./assets/app-icons/${i.id}.png`,
+      android: { foregroundImage: `./assets/app-icons/${i.id}-foreground.png`, backgroundColor: i.bg },
+    }))],
     // Share sheet: "Aviant" as a target for one track file.
     ['expo-sharing', {
       ios: { enabled: !localTest, activationRule: { supportsFileWithMaxCount: 1 } },

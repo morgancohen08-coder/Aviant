@@ -1,0 +1,9 @@
+[
+  { "id": "sky", "name": "Sky", "bg": "#FFFFFF", "grid": "#1A5CFF", "top": "#0F46E0", "bottom": "#4F86FF", "cell": "#9DBBFF" },
+  { "id": "midnight", "name": "Midnight", "bg": "#0B1020", "grid": "#6E9BFF", "top": "#7FA6FF", "bottom": "#3D6FFF", "cell": "#2E4A99" },
+  { "id": "sunset", "name": "Sunset", "bg": "#FFF5EC", "grid": "#E8590C", "top": "#D9480F", "bottom": "#F59F00", "cell": "#FFC9A3" },
+  { "id": "forest", "name": "Forest", "bg": "#F1F8F3", "grid": "#2B8A3E", "top": "#1B6E33", "bottom": "#40C057", "cell": "#A9DDB5" },
+  { "id": "violet", "name": "Violet", "bg": "#F6F2FF", "grid": "#7048E8", "top": "#5F3DC4", "bottom": "#9775FA", "cell": "#C9B8FF" },
+  { "id": "graphite", "name": "Graphite", "bg": "#1C1F24", "grid": "#FFFFFF", "top": "#FFFFFF", "bottom": "#C8CDD5", "cell": "#5A6270" },
+  { "id": "gold", "name": "Gold", "bg": "#0F172A", "grid": "#E9C46A", "top": "#F4D35E", "bottom": "#C9A227", "cell": "#6B5A1E" }
+]

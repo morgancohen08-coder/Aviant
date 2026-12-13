@@ -10,6 +10,9 @@ import { supabase } from '../../lib/supabase';
 import { heldReason } from '../../lib/held';
 import { fmtDate } from '../../lib/time';
 import { uploadTrack } from '../../lib/upload';
+import { useMyPilot } from '../../lib/pilot';
+import { loadFlightStory } from '../../lib/flightStory';
+import ShareStory from '../../components/ShareStory';
 
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
@@ -31,6 +34,7 @@ type Row = (Flight & { kind: 'mine' }) | (CrewFlight & { kind: 'crew' });
 const classLabel = (c: string | null) => (c ? gameConfig.aircraftClasses[c as AircraftClass]?.label ?? c : '');
 
 export default function Flights() {
+  const pilot = useMyPilot();
   const { session } = useSession();
   const [flights, setFlights] = useState<Row[]>([]);
   const [crewOf, setCrewOf] = useState<Record<string, string>>({});
@@ -181,7 +185,10 @@ export default function Flights() {
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{fmtDate(f.started_at ?? f.created_at)}</Text>
-                <Text testID="flight-status" style={{ color: st.color, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{st.label}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+                  <Text testID="flight-status" style={{ color: st.color, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{st.label}</Text>
+                  {(f.status === 'scored' || f.status === 'flagged') && pilot ? <ShareStory compact testID="flight-share" label="Share this flight" load={() => loadFlightStory(f.id, pilot)} /> : null}
+                </View>
               </View>
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <>

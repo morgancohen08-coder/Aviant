@@ -1,20 +1,19 @@
 /**
- * App settings kept on this device: appearance (system, light, dark) and colour theme.
+ * App settings kept on this device: appearance (Auto, light, dark) and reduce motion.
  * Stored in localStorage (expo-sqlite's polyfill on phones, the browser's on web).
  */
 import { useSyncExternalStore } from 'react';
-import { THEMES, type ThemeId } from '../theme';
 
 export type Appearance = 'system' | 'light' | 'dark';
-export interface Settings { appearance: Appearance; theme: ThemeId; reduceMotion: boolean }
+export interface Settings { appearance: Appearance; reduceMotion: boolean }
 const KEY = 'aviant.settings.v1';
-const DEFAULTS: Settings = { appearance: 'system', theme: 'sky', reduceMotion: false };
+const DEFAULTS: Settings = { appearance: 'system', reduceMotion: false };
 
 function read(): Settings {
   try {
     const raw = globalThis.localStorage?.getItem(KEY);
     const s = raw ? { ...DEFAULTS, ...JSON.parse(raw) } as Settings : DEFAULTS;
-    return { ...s, theme: THEMES[s.theme] ? s.theme : 'sky', appearance: ['system', 'light', 'dark'].includes(s.appearance) ? s.appearance : 'system' };
+    return { reduceMotion: !!s.reduceMotion, appearance: ['system', 'light', 'dark'].includes(s.appearance) ? s.appearance : 'system' };
   } catch { return DEFAULTS; }
 }
 

@@ -4,37 +4,43 @@ import { crownTitle, distanceKm, gameConfig, regionBounds, regionCells, regionOu
 
 describe('regions', () => {
   const areas = gameConfig.regions.areas;
-  it('splits the Calgary area into eight named sectors, keeping the old ids', () => {
+  it('names eight separate areas around Calgary with one word each, keeping the old ids', () => {
     expect(areas.map((a) => a.id)).toEqual(['carstairs', 'beiseker', 'strathmore', 'blackie', 'okotoks', 'longview', 'bragg-creek', 'nw-practice']);
+    for (const a of areas) expect(a.name).toMatch(/^[A-Z][a-z]+$/);
   });
 
-  it('gives every hex in the ring to exactly one sector, its nearest seed, at the game resolution', () => {
-    const p = gameConfig.regions.partition;
+  it('keeps each region a disc around its centre at the game resolution, never overlapping another', () => {
     const seen = new Set<string>();
     for (const r of areas) {
       const cells = regionCells(r);
-      expect(cells.length).toBeGreaterThan(150);
+      expect(cells.length).toBeGreaterThan(50);
       for (const c of cells) {
         expect(seen.has(c)).toBe(false); seen.add(c);
         expect(getResolution(c)).toBe(gameConfig.hex.resolution);
         const [lat, lon] = cellToLatLng(c);
-        const d = distanceKm(p, { lat, lon });
-        expect(d).toBeGreaterThan(p.innerKm - 3);
-        expect(d).toBeLessThan(p.outerKm + 3);
-        const nearest = [...areas].sort((a, b) => distanceKm(a, { lat, lon }) - distanceKm(b, { lat, lon }))[0]!;
-        expect(nearest.id).toBe(r.id);
+        expect(distanceKm(r, { lat, lon })).toBeLessThanOrEqual(r.km + 0.01);
       }
     }
   });
 
-  it('leaves CYYC and the city out of every region, and puts Springbank, Carstairs and Longview in their sectors', () => {
+  it('leaves gaps: busy airspace and the space between regions belong to nobody', () => {
     const at = (lat: number, lon: number) => areas.find((r) => regionCells(r).includes(latLngToCell(lat, lon, gameConfig.hex.resolution)))?.id ?? null;
     expect(at(51.1315, -114.0103)).toBeNull(); // CYYC
     expect(at(51.045, -114.06)).toBeNull(); // downtown
-    expect(at(51.565, -114.1)).toBe('carstairs');
-    expect(at(50.53, -114.24)).toBe('longview');
+    expect(at(51.103, -114.374)).toBeNull(); // CYBW
+    expect(at(50.7353, -113.9336)).toBeNull(); // CFX8 Okotoks
+    expect(at(51.4, -113.8)).toBeNull(); // between Crossfield and Beiseker
+    expect(at(50.66, -114.15)).toBeNull(); // between Okotoks and Longview
+    expect(at(51.43, -114.03)).toBe('carstairs'); // Crossfield
+    expect(at(50.55, -114.25)).toBe('longview');
     expect(at(51.06, -113.4)).toBe('strathmore');
-    expect(['nw-practice', 'bragg-creek']).toContain(at(51.103, -114.374)); // CYBW
+    expect(at(51.27, -114.56)).toBe('nw-practice');
+    for (const k of gameConfig.regions.keepOut) {
+      for (const r of areas) for (const c of regionCells(r)) {
+        const [lat, lon] = cellToLatLng(c);
+        expect(distanceKm(k, { lat, lon })).toBeGreaterThan(k.km);
+      }
+    }
   });
 
   it('draws each region border as a closed outline with bounds around its seed', () => {

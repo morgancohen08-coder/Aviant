@@ -53,7 +53,21 @@ page.on('pageerror', (e) => errors.push(String(e)));
 if (process.env.DEBUG_MAP) page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 300)));
 const shot = async (name: string) => { if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
 const step = (s: string) => console.log(`✓ ${s}`);
-const tab = (name: string) => page.getByRole('tab', { name }).or(page.getByRole('link', { name })).first().click();
+// A tab in the glass bar; from a pushed screen (Settings, Find pilots…) go back to the tabs first.
+const tab = async (name: string) => {
+  const t = page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).first();
+  for (let i = 0; i < 3 && !(await t.isVisible()); i++) {
+    await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+    await page.waitForTimeout(300);
+  }
+  await t.click();
+};
+// Settings opens from the gear on Profile.
+const openSettings = async () => {
+  await tab('Profile');
+  await page.getByTestId('open-settings').filter({ visible: true }).first().click();
+  await page.getByTestId('save-profile').waitFor();
+};
 
 try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
@@ -79,7 +93,7 @@ try {
   await page.reload();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
 
-  await tab('Settings');
+  await openSettings();
   await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
   const apt = `E${Date.now() % 100000}`;
   await page.getByLabel('Home airport (e.g. CYBW)').fill(apt);
@@ -164,16 +178,16 @@ try {
   await shot('3-map');
   step('personal map shows 72 hexes');
   if ((await page.getByTestId('region-label').count()) !== 8) throw new Error(`expected 8 region labels: ${await page.getByTestId('region-label').count()}`);
-  await page.getByRole('button', { name: 'Airdrie & Carstairs region', exact: true }).click();
-  await page.getByTestId('region-name').filter({ hasText: 'Airdrie & Carstairs' }).waitFor();
+  await page.getByRole('button', { name: 'Crossfield region', exact: true }).click();
+  await page.getByTestId('region-name').filter({ hasText: 'Crossfield' }).waitFor();
   const mineText = (await page.getByTestId('region-mine').textContent()) ?? '';
   const m = /You've flown (\d+) of its (\d+) hexes/.exec(mineText);
-  if (!m || Number(m[1]) < 1 || Number(m[2]) < 150) throw new Error(`region card: ${mineText}`);
+  if (!m || Number(m[1]) < 1 || Number(m[2]) < 60) throw new Error(`region card: ${mineText}`);
   await page.waitForTimeout(1000);
   await shot('3b-region');
   await page.getByRole('button', { name: 'Close region', exact: true }).click();
   await page.getByTestId('hex-total').waitFor();
-  step(`regions: 8 Calgary sectors with borders; tapped Airdrie & Carstairs: flown ${m[1]} of its ${m[2]} hexes`);
+  step(`regions: 8 separate Calgary areas with borders; tapped Crossfield: flown ${m[1]} of its ${m[2]} hexes`);
 
   await tab('Profile');
   await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();
@@ -189,7 +203,13 @@ try {
   await shot('4a-profile');
   await page.getByTestId('milestones').scrollIntoViewIfNeeded();
   await shot('4b-milestones');
-  step('profile: lifetime totals, milestones, wore the Aviator title and Bronze wings frame; Captain still locked');
+  // Every earned achievement has its own share button; locked ones don't.
+  const shares = await page.getByTestId('milestone-share').count();
+  if (shares < 1) throw new Error('earned achievements should each have a share button');
+  await page.getByTestId('milestone-share').first().click();
+  await page.getByTestId('story-card').waitFor();
+  await page.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).first().click();
+  step(`profile: lifetime totals, milestones (${shares} shareable), wore the Aviator title and Bronze wings frame; Captain still locked`);
   await page.getByTestId('open-passport').click();
   await page.getByText('2 airports collected').waitFor();
   if ((await page.getByTestId('stamp').count()) !== 2) throw new Error('passport should show 2 stamps');
@@ -199,20 +219,20 @@ try {
   await page.getByTestId('lifetime-stats').waitFor();
   step('airport stamps (passport, from Profile): CYBW and CYQF');
 
-  // Coins: gift box, weekly challenges, the shop and wearing what you bought.
+  // Coins: daily rewards, weekly challenges, the shop and wearing what you bought.
   await db.query(`insert into public.game_settings (key, value) values ('challenges_any_week', 'true') on conflict (key) do update set value = 'true'`);
   const meId = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
   await page.getByTestId('tab-dot').waitFor();
   await tab('Challenges');
   await page.getByTestId('challenge').nth(2).waitFor();
-  await page.getByTestId('challenge-view').getByRole('button', { name: 'Gift box', exact: true }).click();
+  await page.getByTestId('challenge-view').getByRole('button', { name: 'Daily rewards', exact: true }).click();
   await page.getByTestId('open-gift').click();
   await page.getByTestId('gift-opened').waitFor();
   await page.getByTestId('tab-dot').waitFor({ state: 'detached' });
   if ((await page.getByTestId('coin-amount').textContent()) !== '5') throw new Error(`gift should pay 5 coins: ${await page.getByTestId('coin-amount').textContent()}`);
   await page.waitForTimeout(500);
   await shot('13-gift-box');
-  step('gift box: a dot on the tab until opened; day 1 paid 5 coins; once a day');
+  step('daily rewards: a dot on the tab until collected; day 1 paid 5 coins; once a day');
 
   await db.query(`update public.pilot_challenges set template = case slot when 1 then 'flights-1' when 2 then 'airports-2' else 'crew-1' end where pilot = $1`, [meId]);
   await page.getByTestId('challenge-view').getByRole('button', { name: 'Weekly', exact: true }).click();
@@ -227,9 +247,11 @@ try {
   step('challenges: collected two (20 + 30 coins), first swap free, the next costs 40');
 
   await db.query(`insert into public.coin_ledger (pilot, amount, reason, ref) values ($1, 1000, 'gift', 'e2e-topup')`, [meId]);
-  await page.getByTestId('challenge-view').getByRole('button', { name: 'Shop', exact: true }).click();
+  await tab('Shop');
   await page.getByTestId('shop-item').nth(5).waitFor();
   await page.getByTestId('coin-packs').waitFor();
+  if ((await page.getByTestId('coin-pack').count()) !== 3) throw new Error('shop should offer coin packs');
+  await page.getByTestId('coin-amount').filter({ hasText: /^1,?055$/ }).waitFor();
   const buyId = (await page.locator('[data-testid^="buy-glyph-"]').first().getAttribute('data-testid'))!.slice(4);
   const bought = SHOP_ITEMS.find((i) => i.id === buyId)!;
   await page.waitForTimeout(400);
@@ -243,7 +265,7 @@ try {
   await page.getByTestId('lifetime-stats').or(page.getByTestId('coin-balance')).first().waitFor();
   const worn = (await db.query<{ emblem: { glyph: string } }>('select emblem from public.profiles where id = $1', [meId])).rows[0]!.emblem;
   if (worn.glyph !== bought.value) throw new Error(`emblem should now use ${bought.value}: ${JSON.stringify(worn)}`);
-  step(`shop: six items today; bought the ${bought.label} for ${bought.price} coins and wore it`);
+  step(`shop tab: six items today and coin packs; bought the ${bought.label} for ${bought.price} coins and wore it`);
 
   await tab('Leaders');
   // The sample flight is from November 2026, so it shows on the all-time boards.
@@ -337,7 +359,7 @@ try {
   step('shared flight: joined with a crew code, reveal played, both flights listed, own flight offers a code');
 
   // Safety (App Store 1.2): offensive names are refused; another pilot can be reported and blocked.
-  await tab('Settings');
+  await openSettings();
   await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'E2E Pilot'));
   await page.waitForTimeout(500); // let the other profile requests land before typing
   await page.getByLabel('Display name (shown on boards)').fill('Sh1t Pilot');
@@ -363,7 +385,7 @@ try {
   await page.getByTestId('pilot-actions-done').waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ state: 'detached', timeout: 10000 });
-  await tab('Settings');
+  await openSettings();
   await page.getByTestId('blocked-pilots').getByText('Bee Instructor').waitFor({ timeout: 10000 });
   await page.getByTestId('blocked-pilots').getByRole('button', { name: 'Unblock', exact: true }).click();
   await page.getByTestId('blocked-pilots').waitFor({ state: 'detached', timeout: 10000 });
@@ -392,24 +414,30 @@ try {
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 10000 });
   step('find pilots: hidden until they opt in; searched, opened the public profile (no private details), followed; Following board');
 
-  // Settings: a new colour theme and dark mode apply at once, and the app stays on Settings.
-  await tab('Settings');
-  await page.getByTestId('theme-violet').click();
-  await page.getByTestId('theme-violet').waitFor({ timeout: 10000 });
-  const saved = await page.evaluate(() => localStorage.getItem('aviant.settings.v1') ?? '');
-  if (!saved.includes('"theme":"violet"')) throw new Error(`violet theme not saved: ${saved}`);
-  if (!page.url().includes('/settings')) throw new Error(`theme change left Settings: ${page.url()}`);
+  // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
+  // the app icon picker explains it needs the installed app.
+  await db.query(`insert into public.airports (ident, name, type, country, lat, lon) values ($1, 'E2E Field', 'small_airport', 'CA', 51.1, -114.37) on conflict (ident) do nothing`, [apt]);
+  await openSettings();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByTestId('auto-note').filter({ hasText: `at ${apt}` }).waitFor({ timeout: 10000 });
+  await page.getByTestId('icon-note').waitFor();
+  if ((await page.locator('[data-testid^="icon-"]').count()) < 8) throw new Error('app icon choices missing');
   if (!(await page.getByTestId('glass-material').textContent())?.includes('frosted blur')) throw new Error('web tab bar should use the blur material');
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.waitForTimeout(700);
+  if (!page.url().includes('/settings')) throw new Error(`appearance change left Settings: ${page.url()}`);
   await shot('12b-settings-dark');
-  await page.waitForFunction(() => getComputedStyle(document.body.querySelector('[data-testid="theme-sky"]')!).backgroundColor !== 'rgb(255, 255, 255)');
+  const saved = await page.evaluate(() => localStorage.getItem('aviant.settings.v1') ?? '');
+  if (!saved.includes('"appearance":"dark"')) throw new Error(`dark not saved: ${saved}`);
   await page.getByRole('button', { name: 'Auto', exact: true }).click();
-  await page.getByTestId('theme-sky').click();
-  await page.getByTestId('theme-sky').waitFor();
+  await page.waitForTimeout(500);
   await tab('Flights');
   await page.locator('[role="tab"][aria-selected="true"]', { hasText: 'Flights' }).waitFor({ timeout: 5000 }).catch(() => { throw new Error('Flights tab should be selected in the glass bar'); });
-  step('settings: theme and dark mode switch in place; back to the default; glass tab bar marks the tab you are on');
+  // Each flight has its own small share button.
+  await page.getByTestId('flight-share').first().click();
+  await page.getByTestId('story-card').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).first().click();
+  step('settings from Profile: Auto follows the sun at the home airport, Dark applies in place, app icon picker; glass tab bar marks the tab; each flight shares');
 
   // Reviewing held flights: the operator makes us a reviewer; we clear another pilot's held flight.
   const env2 = makeEnv(cfg);
@@ -417,7 +445,7 @@ try {
   const held = await env2.upload(heldPilot, 'fabricated-straight-line.gpx');
   await runUntilEmpty(deps);
   await db.query('insert into public.reviewers (user_id) values ($1) on conflict do nothing', [meId]);
-  await tab('Settings');
+  await openSettings();
   await page.getByTestId('open-review').click({ timeout: 10000 });
   await page.getByTestId('review-count').getByText(/held flight/).waitFor({ timeout: 10000 });
   // Oldest first: decide until ours is cleared (a reused local database may hold older test flights).
@@ -438,7 +466,7 @@ try {
 
   // Deleting the account removes the pilot, their flights and their files.
   const uid = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
-  await tab('Settings');
+  await openSettings();
   await page.getByRole('button', { name: 'Delete account' }).click();
   await page.getByRole('button', { name: 'Yes, delete my account and every flight' }).click();
   await page.getByTestId('sign-in').waitFor({ timeout: 20000 });

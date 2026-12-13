@@ -37,7 +37,7 @@ navigation and not a logbook.
 
 **Milestone 5, regions and crowns (done):**
 
-- The Calgary area split into 8 named sectors (Airdrie & Carstairs, Beiseker, Strathmore, Blackie, Okotoks & High River, Longview & Turner Valley, Bragg Creek, Cochrane & NW Practice Area): a ring 20 to 70 km around CYYC, every hex given to the nearest sector centre, so borders follow hex edges. The city and the CYYC control zone are in no region (updated in milestone 11)
+- 8 separate named areas around Calgary: Crossfield, Beiseker, Strathmore, Blackie, Okotoks, Longview, Elbow, Cochrane. The space between them belongs to nobody, so busy routes aren't worth crowding, and the CYYC control zone, the city, and the Springbank and Okotoks circuits are in no region (updated in milestone 12)
 - Weekly (Monday 00:00Z) and monthly standings: most hex-days held in a region's hexes (milestone 8); ties go to whoever got there first
 - Every airport is a region too, crowned by distinct Zulu days with a landing. Circuits and touch-and-goes add nothing
 - Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
@@ -81,15 +81,15 @@ navigation and not a logbook.
 
 **Milestone 11, look, feel and engagement:**
 
-- Tabs: Map, Flights, Leaders, Challenges, Profile, Settings. On phones a floating glass tab bar with a bubble that springs to the active tab: Apple's Liquid Glass on iOS 26+ (`expo-glass-effect`), blur on older iOS and web, frosted on Android, solid with Reduce Transparency. Every animation is skipped with Reduce motion (app switch or phone setting). **Liquid Glass and haptics are untested** (need an iOS 26 device or simulator)
-- Settings: colour theme (triadic: yours, other pilots, new/club), Auto/Light/Dark, Reduce motion, and "Let other pilots find my profile" (off by default). Default is white with blue accents
+- Tabs: My map, Flights, Leaders, Challenges, Shop, Profile (Settings opens from the gear on Profile). On every screen size a floating glass tab bar with a bubble that springs to the active tab: Apple's Liquid Glass on iOS 26+ (`expo-glass-effect`), blur on older iOS, CSS glass in the browser, frosted on Android, solid with Reduce Transparency. Every animation is skipped with Reduce motion (app switch or phone setting). **Liquid Glass and haptics are untested** (need an iOS 26 device or simulator)
+- Settings: Auto/Light/Dark (Auto follows the sun at your home airport), the home-screen icon colour (7 choices; installed app only, untested on a device), Reduce motion, and "Let other pilots find my profile" (off by default). White with blue accents
 - Leaders tab: Ranked and Club boards; hex-days held, new hexes, new airports, distance, days flown, crowns; 7 days, this month, all time; near my home airport, everyone, or people I follow. No hours board (principle 4)
 - Reveal: your emblem leads the route; a stamp drops at each new airport and, right after scoring, flies into your passport on the way out
 - Profile: banner, lifetime totals (hours included, personal only), achievements like Steam's that unlock titles (Aviator, Navigator, Captain...) and banner frames, worn only after the server checks them; the passport moved to its own screen
-- Coins, all cosmetic: 3 weekly challenges (first swap free, then 40 coins), a 7-day gift box for logging in (one missed day forgiven, a quiet dot on the tab, never a notification), and a daily shop of 6 original items (3D aircraft symbols, badge shapes, finishes, colours), the same for everyone each Zulu day. Coin packs are a stub until App Store / Google Play purchases exist
+- Coins, all cosmetic: 3 weekly challenges (first swap free, then 40 coins) and 7-day daily rewards for logging in, together on the Challenges tab (one missed day forgiven, a quiet dot on the tab, never a notification), and a Shop tab: 6 original items a day (3D aircraft symbols, badge shapes, finishes, colours), the same for everyone each Zulu day. plus coin packs, a stub until App Store / Google Play purchases exist
 - Find pilots: opt-in public profiles (name, emblem, title, frame, club and counts; never flights, places, times or registrations), search by name, follow, block
 - Map: Calgary sector borders and tappable names that zoom in and show this week's crowns
-- Share cards in five styles (Sky, Midnight, Sunset, Paper, and Clear, a transparent sticker), laid out inside Instagram's safe area
+- Share cards in five styles (Sky, Midnight, Sunset, Paper, and Clear, a transparent sticker), laid out inside Instagram's safe area. A small share button on every earned achievement and every flight
 
 **Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
 

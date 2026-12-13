@@ -15,31 +15,32 @@ function circle(lat: number, lon: number, km: number): [number, number][] {
   return ring;
 }
 
-const partitionCache = new Map<number, Map<string, string[]>>();
-/** Every hex in the ring, given to the nearest sector seed. */
-function partition(resolution: number): Map<string, string[]> {
-  const hit = partitionCache.get(resolution);
+const cellCache = new Map<number, Map<string, string[]>>();
+/** Each region's hexes: inside its disc, outside every keep-out zone, nearer its own centre than any other. */
+function allCells(resolution: number): Map<string, string[]> {
+  const hit = cellCache.get(resolution);
   if (hit) return hit;
-  const p = gameConfig.regions.partition;
-  const out = new Map<string, string[]>(gameConfig.regions.areas.map((a) => [a.id, []]));
-  const inner = new Set(polygonToCells(circle(p.lat, p.lon, p.innerKm), resolution));
-  for (const c of polygonToCells(circle(p.lat, p.lon, p.outerKm), resolution)) {
-    if (inner.has(c)) continue;
-    const [lat, lon] = cellToLatLng(c);
-    let best = gameConfig.regions.areas[0]!, bestKm = Infinity;
-    for (const a of gameConfig.regions.areas) {
-      const d = distanceKm(a, { lat, lon });
-      if (d < bestKm) { bestKm = d; best = a; }
+  const { areas, keepOut } = gameConfig.regions;
+  const out = new Map<string, string[]>();
+  for (const r of areas) {
+    const cells: string[] = [];
+    for (const c of polygonToCells(circle(r.lat, r.lon, r.km), resolution)) {
+      const [lat, lon] = cellToLatLng(c);
+      const here = { lat, lon };
+      if (keepOut.some((k) => distanceKm(k, here) <= k.km)) continue;
+      const mine = distanceKm(r, here);
+      if (areas.some((o) => o !== r && distanceKm(o, here) < mine)) continue;
+      cells.push(c);
     }
-    out.get(best.id)!.push(c);
+    out.set(r.id, cells);
   }
-  partitionCache.set(resolution, out);
+  cellCache.set(resolution, out);
   return out;
 }
 
-/** The hexes (H3 strings) of a region. Regions never overlap and leave the centre empty. */
+/** The hexes (H3 strings) of a region. Regions never overlap; the space between them belongs to none. */
 export function regionCells(r: Region, resolution: number = gameConfig.hex.resolution): string[] {
-  return partition(resolution).get(r.id) ?? [];
+  return allCells(resolution).get(r.id) ?? [];
 }
 
 /** A region's border as GeoJSON MultiPolygon coordinates ([lon, lat]), for the map's separation lines. */

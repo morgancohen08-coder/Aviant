@@ -71,6 +71,23 @@ async function session(name: string, opts: { width: number; height: number; dark
   await shot('2-map-ranked');
   await page.getByTestId('map-mode').getByRole('button', { name: 'Club', exact: true }).click();
   await shot('3-map-club');
+  // The tab bubble in motion: frames 0, 60, 120 and 400 ms after a tap, plus the glass CSS in use.
+  if (name === 'phone') {
+    const bar = page.getByTestId('tab-bubble-track');
+    const box = (await bar.boundingBox())!;
+    const clip = { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 };
+    await page.getByRole('tab', { name: 'Profile' }).click();
+    for (const ms of [0, 60, 120, 400]) {
+      await page.screenshot({ path: join(OUT, `${name}-tabbar-${ms}ms.png`), clip });
+      await page.waitForTimeout(ms === 0 ? 60 : ms === 60 ? 60 : 280);
+    }
+    const css = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('div')].find((d) => getComputedStyle(d).backdropFilter.includes('blur'));
+      return el ? getComputedStyle(el).backdropFilter : 'none';
+    });
+    console.log('tab bar backdrop-filter:', css);
+    await page.getByRole('tab', { name: 'My map' }).click();
+  }
   await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
   await tab('Flights');
   await page.getByTestId('watch-flight').first().waitFor();
@@ -118,14 +135,17 @@ async function session(name: string, opts: { width: number; height: number; dark
   await tab('Challenges');
   await page.getByTestId('coin-balance').waitFor();
   await shot('13-challenges');
-  await page.getByTestId('challenge-view').getByRole('button', { name: 'Shop', exact: true }).click();
+  await page.getByTestId('challenge-view').getByRole('button', { name: 'Daily rewards', exact: true }).click();
+  await page.waitForTimeout(500);
+  await shot('15-daily-rewards');
+  await tab('Shop');
   await page.getByTestId('shop-item').first().waitFor();
   await shot('14-shop');
-  await page.getByTestId('challenge-view').getByRole('button', { name: 'Gift box', exact: true }).click();
-  await page.waitForTimeout(500);
-  await shot('15-gift-box');
-  await tab('Settings');
-  await page.getByTestId('theme-sky').waitFor();
+  await page.getByTestId('coin-packs').scrollIntoViewIfNeeded();
+  await shot('14b-coin-packs');
+  await tab('Profile');
+  await page.getByTestId('open-settings').filter({ visible: true }).first().click();
+  await page.getByTestId('icon-sky').waitFor();
   await shot('12-settings');
   await page.goto(`http://127.0.0.1:${PORT}/pilots`);
   await page.getByTestId('pilot-search').waitFor({ timeout: 15000 });

@@ -25,6 +25,7 @@ import { useMyPilot } from '../../lib/pilot';
 import ShareStory from '../../components/ShareStory';
 import type { Story } from '../../components/StoryCard';
 import { fmtDate } from '../../lib/time';
+import { flightStory } from '../../lib/flightStory';
 
 interface RevealData {
   flight: { id: string; status: string; started_at: string | null; airborne_km: number | null; airborne_sec: number | null; flags: string[] };
@@ -121,20 +122,7 @@ export default function Reveal() {
   const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo }), [frame, fitTo]);
 
   // The share card: this flight's hexes as a shape, and its numbers. No route, times or registration.
-  const story: Story | null = useMemo(() => {
-    if (!plan || !data || !pilot) return null;
-    const n = plan.cells.length, fresh = plan.cells.filter((x) => x.isNew).length, taken = plan.cells.filter((x) => x.taken).length;
-    const month = data.flight.started_at ? new Date(data.flight.started_at).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
-    return {
-      kind: 'flight',
-      kicker: fresh > 0 ? `New ground · ${month}` : `Back in the air · ${month}`,
-      headline: `${n} hexes`,
-      subtitle: fresh > 0 ? `${fresh} never flown before` : 'Familiar sky, still counts',
-      stats: [{ label: 'new hexes', value: String(fresh) }, { label: 'taken', value: String(taken) }, { label: 'new airports', value: String(data.airports.filter((a) => a.new).length) }],
-      cells: plan.cells.map((x) => ({ cell: x.cell, tone: x.taken ? 'taken' : x.isNew ? 'new' : 'known' })),
-      pilot,
-    };
-  }, [plan, data, pilot]);
+  const story: Story | null = useMemo(() => (data && pilot ? flightStory(data, pilot) : null), [data, pilot]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/flights'));
   const done = () => (fresh && newAirports.length ? setCollecting(true) : close());

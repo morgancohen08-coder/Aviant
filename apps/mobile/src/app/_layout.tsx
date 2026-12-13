@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 import { SessionProvider, useSession } from '../lib/session';
 import { Loading } from '../components/ui';
 import { applyScheme, colors } from '../theme';
+import { useSunScheme } from '../lib/daylight';
 import { useSettings } from '../lib/settings';
 
 function Gate() {
@@ -24,6 +25,7 @@ function Gate() {
         <Stack.Screen name="airports" />
         <Stack.Screen name="pilots" />
         <Stack.Screen name="pilot/[seed]" />
+        <Stack.Screen name="settings" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />
@@ -33,17 +35,19 @@ function Gate() {
 }
 
 export default function RootLayout() {
-  // Light or dark follows the phone unless Settings picks one; the colour theme
-  // comes from Settings. The palette is swapped in place and the tree
-  // re-rendered from here, so every screen picks up the new colours.
+  // Auto: light while the sun is up at the home airport, dark after dark
+  // (the phone's own setting when no home airport is set). Light or Dark in
+  // Settings pins it. The palette is swapped in place and the tree re-rendered
+  // from here, so every screen picks up the new colours.
   const settings = useSettings();
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const scheme = settings.appearance === 'system' ? system : settings.appearance;
-  applyScheme(scheme, settings.theme);
+  const sun = useSunScheme();
+  const scheme = settings.appearance === 'system' ? sun ?? system : settings.appearance;
+  applyScheme(scheme, 'sky');
   return (
     <SessionProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Gate key={`${scheme}-${settings.theme}`} />
+      <Gate key={scheme} />
     </SessionProvider>
   );
 }

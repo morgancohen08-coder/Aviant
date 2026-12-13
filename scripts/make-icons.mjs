@@ -9,6 +9,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const out = process.argv[2] ?? 'apps/mobile/assets';
+const { readFileSync, mkdirSync } = await import('node:fs');
+const choices = JSON.parse(readFileSync(new URL('../apps/mobile/app-icons.json', import.meta.url), 'utf8'));
 
 const hex = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 const grid = (stroke, opacity) => { let s = ''; const r = 64, w = Math.sqrt(3) * r; for (let row = -1; row < 12; row++) for (let col = -1; col < 10; col++) { const x = col * w + (row % 2 ? w / 2 : 0), y = row * r * 1.5; s += `<polygon points="${hex(x, y, r - 3)}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="3"/>`; } return s; };
@@ -36,12 +38,22 @@ const files = {
   'android-icon-monochrome.png': [512, mark({ top: '#000', bottom: '#000', cell: '#000', scale: 0.6 })],
   'favicon.png': [48, full(LIGHT)],
 };
+// Icon colours a pilot can choose in Settings (expo-alternate-app-icons), plus small previews for the app.
+mkdirSync(`${out}/app-icons`, { recursive: true });
+const opaque = new Set(['icon.png', 'ios-dark.png', 'ios-tinted.png', 'favicon.png']);
+for (const c of choices) {
+  const t = { bg: c.bg, grid: [c.grid, c.bg === '#FFFFFF' || c.bg.startsWith('#F') ? 0.06 : 0.08], top: c.top, bottom: c.bottom, cell: c.cell };
+  files[`app-icons/${c.id}.png`] = [1024, full(t)];
+  files[`app-icons/${c.id}-preview.png`] = [120, full(t)];
+  files[`app-icons/${c.id}-foreground.png`] = [512, mark({ ...t, scale: 0.6 })];
+  opaque.add(`app-icons/${c.id}.png`); opaque.add(`app-icons/${c.id}-preview.png`);
+}
 
 const b = await chromium.launch();
 for (const [name, [px, body]] of Object.entries(files)) {
   const p = await b.newPage({ viewport: { width: px, height: px }, deviceScaleFactor: 1 });
   await p.setContent(`<html><body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 1024 1024">${body}</svg></body></html>`);
-  await p.screenshot({ path: `${out}/${name}`, omitBackground: !['icon.png', 'ios-dark.png', 'ios-tinted.png', 'favicon.png'].includes(name) });
+  await p.screenshot({ path: `${out}/${name}`, omitBackground: !opaque.has(name) });
   await p.close();
 }
 await b.close();

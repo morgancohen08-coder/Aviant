@@ -1,21 +1,25 @@
 /**
- * Settings: how the app looks (appearance and colour theme), your public details
+ * Settings (opened from Profile): how the app looks (appearance, home-screen
+ * icon colour, motion), your public details
  * and privacy, blocked pilots, and the account itself.
  */
 import { crownTitle, emblemOrDefault, type TitleStyle } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { APP_NAME, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../../brand';
-import Emblem from '../../components/Emblem';
-import { Button, Card, Column, ErrorText, Field, H, P, Screen, Segmented, Section } from '../../components/ui';
-import { setBlocked, useBlocks } from '../../lib/blocks';
-import { setReturnTab } from '../../lib/returnTab';
-import { updateSettings, useSettings, type Appearance } from '../../lib/settings';
-import { supabase } from '../../lib/supabase';
-import { colors, radius, space, THEMES, triad, type, type ThemeId } from '../../theme';
-import { glassMaterial } from '../../components/GlassTabBar';
-import { useSolid } from '../../lib/motion';
+import { Image, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { APP_NAME, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../brand';
+import Emblem from '../components/Emblem';
+import { Button, Card, Column, ErrorText, Field, H, P, Screen, Segmented, Section, TopBar } from '../components/ui';
+import { setBlocked, useBlocks } from '../lib/blocks';
+import { setReturnTab } from '../lib/returnTab';
+import { updateSettings, useSettings, type Appearance } from '../lib/settings';
+import { supabase } from '../lib/supabase';
+import { colors, space, type } from '../theme';
+import { APP_ICONS, canChangeIcon, currentIcon, setIcon } from '../lib/appIcon';
+import { ICON_PREVIEWS } from '../lib/appIconPreviews';
+import { syncHomeSpot, useHomeSpot } from '../lib/daylight';
+import { glassMaterial } from '../components/GlassTabBar';
+import { useSolid } from '../lib/motion';
 
 const MATERIAL_NOTE = {
   'liquid-glass': "Tab bar: Apple's Liquid Glass.",
@@ -54,7 +58,7 @@ export default function Settings() {
     const { error: e } = await supabase.from('profiles')
       .update({ display_name: name.trim(), home_airport: home.trim().toUpperCase() || null, competitive_opt_in: optIn, title_style: style, discoverable: findable })
       .eq('id', u.user!.id);
-    if (e) setError(e.message); else setSaved(true);
+    if (e) setError(e.message); else { setSaved(true); syncHomeSpot(); }
   };
   const deleteAccount = async () => {
     const { error: e } = await supabase.rpc('delete_my_account');
@@ -62,37 +66,53 @@ export default function Settings() {
   };
   // Changing the look re-renders the whole app; come back here afterwards.
   const look = (patch: Parameters<typeof updateSettings>[0]) => { setReturnTab('settings'); updateSettings(patch); };
+  const spot = useHomeSpot();
+  const autoNote = spot
+    ? `Auto: light by day, dark at night at ${spot.ident}.`
+    : 'Auto: follows your phone. Set a home airport below and Auto switches with day and night there.';
+  const iconsWork = canChangeIcon();
+  const [icon, setIconState] = useState(currentIcon);
+  const [iconError, setIconError] = useState('');
+  const pickIcon = async (id: string) => {
+    if (!iconsWork) return;
+    setIconError('');
+    try { await setIcon(id); setIconState(id); } catch { setIconError("Your phone didn't let us change the icon. Try again in a moment."); }
+  };
 
   return (
     <Screen>
+      <TopBar title="Settings" onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <Column>
           <Section title="Look">
             <Card>
               <H>Appearance</H>
               <Segmented value={settings.appearance} onChange={(v: Appearance) => look({ appearance: v })} options={[
-                { value: 'system', label: 'Auto', icon: 'phone-portrait-outline' },
+                { value: 'system', label: 'Auto', icon: 'partly-sunny-outline' },
                 { value: 'light', label: 'Light', icon: 'sunny-outline' },
                 { value: 'dark', label: 'Dark', icon: 'moon-outline' },
               ]} />
+              <Text testID="auto-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>{autoNote}</Text>
               <View style={{ height: space.lg }} />
-              <H>Colour theme</H>
-              <P muted>Each theme uses three colours spaced evenly around the colour wheel: yours, other pilots', and what's new.</P>
+              <H>App icon</H>
+              <P muted>The colour of the icon on your home screen.</P>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md }}>
-                {(Object.keys(THEMES) as ThemeId[]).map((id) => {
-                  const on = settings.theme === id;
+                {APP_ICONS.map((i) => {
+                  const on = icon === i.id;
                   return (
-                    <Pressable key={id} testID={`theme-${id}`} accessibilityRole="button" accessibilityLabel={`${THEMES[id].name} theme`} accessibilityState={{ selected: on }}
-                      onPress={() => look({ theme: id })}
-                      style={{ flexGrow: 1, minWidth: 130, padding: space.md, borderRadius: radius.button, borderWidth: 2, borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : colors.card, gap: space.sm }}>
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
-                        {triad(id).map((c) => <View key={c} style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: c }} />)}
+                    <Pressable key={i.id} testID={`icon-${i.id}`} accessibilityRole="button" accessibilityLabel={`${i.name} app icon`} accessibilityState={{ selected: on, disabled: !iconsWork }}
+                      onPress={() => pickIcon(i.id)}
+                      style={{ alignItems: 'center', gap: 6, opacity: iconsWork || on ? 1 : 0.85 }}>
+                      <View style={{ padding: 3, borderRadius: 19, borderWidth: 2.5, borderColor: on ? colors.accent : 'transparent' }}>
+                        <Image source={ICON_PREVIEWS[i.id]} style={{ width: 58, height: 58, borderRadius: 14 }} />
                       </View>
-                      <Text style={{ fontWeight: '800', color: colors.text }}>{THEMES[id].name}{id === 'sky' ? ' (default)' : ''}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: on ? '800' : '600', color: on ? colors.accent : colors.muted }}>{i.name}</Text>
                     </Pressable>
                   );
                 })}
               </View>
+              {!iconsWork ? <Text testID="icon-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>Changing the icon works in the installed app on your phone, not in a browser.</Text> : null}
+              <ErrorText>{iconError}</ErrorText>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.lg }}>
                 <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Reduce motion (no sliding, springs or reveal animations)</Text>
                 <Switch accessibilityLabel="Reduce motion" value={settings.reduceMotion} onValueChange={(v) => updateSettings({ reduceMotion: v })} />

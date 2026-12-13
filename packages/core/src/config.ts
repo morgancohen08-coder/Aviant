@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.7',
+  version: '2026-12-13.8',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -189,17 +189,32 @@ export const gameConfig = {
    * Ids are kept stable (old crowns refer to them).
    */
   regions: {
-    partition: { lat: 51.1315, lon: -114.0103, innerKm: 20, outerKm: 70 },
+    /**
+     * Separate named areas around the Calgary area, each a disc of hexes around
+     * its centre. They don't tile the map: the space between them belongs to
+     * nobody, so busy routes and the airspace around the big airports never
+     * become a reason to crowd in. Where two discs would touch, a hex goes to
+     * the nearer centre. One-word names; ids kept from earlier versions.
+     */
     areas: [
-      { id: 'carstairs', name: 'Airdrie & Carstairs', lat: 51.42, lon: -114.06 },
-      { id: 'beiseker', name: 'Beiseker', lat: 51.38, lon: -113.55 },
-      { id: 'strathmore', name: 'Strathmore', lat: 51.05, lon: -113.4 },
-      { id: 'blackie', name: 'Blackie', lat: 50.66, lon: -113.62 },
-      { id: 'okotoks', name: 'Okotoks & High River', lat: 50.66, lon: -113.98 },
-      { id: 'longview', name: 'Longview & Turner Valley', lat: 50.62, lon: -114.32 },
-      { id: 'bragg-creek', name: 'Bragg Creek', lat: 50.94, lon: -114.6 },
-      { id: 'nw-practice', name: 'Cochrane & NW Practice Area', lat: 51.27, lon: -114.56 },
-    ] as readonly { id: string; name: string; lat: number; lon: number }[],
+      { id: 'carstairs', name: 'Crossfield', lat: 51.42, lon: -114.06, km: 13 },
+      { id: 'beiseker', name: 'Beiseker', lat: 51.38, lon: -113.55, km: 13 },
+      { id: 'strathmore', name: 'Strathmore', lat: 51.05, lon: -113.4, km: 13 },
+      { id: 'blackie', name: 'Blackie', lat: 50.66, lon: -113.62, km: 10 },
+      { id: 'okotoks', name: 'Okotoks', lat: 50.68, lon: -113.98, km: 10 },
+      { id: 'longview', name: 'Longview', lat: 50.6, lon: -114.32, km: 10 },
+      { id: 'bragg-creek', name: 'Elbow', lat: 50.94, lon: -114.6, km: 12 },
+      { id: 'nw-practice', name: 'Cochrane', lat: 51.27, lon: -114.56, km: 12 },
+    ] as readonly { id: string; name: string; lat: number; lon: number; km: number }[],
+    /**
+     * Never in any region: busy airspace where a game shouldn't add traffic.
+     * Circles (centre and radius in km); local pilots can add more.
+     */
+    keepOut: [
+      { name: 'Calgary (CYYC) control zone and the city', lat: 51.1315, lon: -114.0103, km: 20 },
+      { name: 'Springbank (CYBW) and its circuits', lat: 51.1031, lon: -114.374, km: 9 },
+      { name: 'Okotoks (CFX8) circuits', lat: 50.7353, lon: -113.9336, km: 4 },
+    ] as readonly { name: string; lat: number; lon: number; km: number }[],
     /** Bonus points on the crowns board for 1st, 2nd and 3rd in each region each week (Monday 00:00Z start). */
     weeklyBonus: [3, 2, 1] as readonly number[],
     /**

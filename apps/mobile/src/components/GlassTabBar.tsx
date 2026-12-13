@@ -11,19 +11,18 @@
  * - Reduce transparency (iOS setting): a plain opaque surface everywhere.
  * Reduce motion (app or phone setting): the bubble jumps instead of sliding.
  *
- * iPad and wide windows keep the sidebar.
+ * Every screen size gets the same floating bar (centred, at most 560 wide).
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
-import { BottomTabBar, type BottomTabBarProps } from 'expo-router/tabs';
+import { type BottomTabBarProps } from 'expo-router/tabs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { PRESS_SPRING, SPRING, useSolid, useStill } from '../lib/motion';
 import { colors, scheme } from '../theme';
-import { useWide } from './ui';
 
 export const BAR_HEIGHT = 66;
 export const BAR_GAP = 10;
@@ -40,8 +39,6 @@ export const glassMaterial = (solid: boolean) =>
   solid ? 'solid' : nativeGlass ? 'liquid-glass' : Platform.OS === 'android' ? 'frosted' : 'blur';
 
 export default function GlassTabBar(props: BottomTabBarProps) {
-  const wide = useWide();
-  if (wide) return <BottomTabBar {...props} />;
   return <FloatingBar {...props} />;
 }
 
@@ -64,7 +61,7 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
     Animated.parallel([
       Animated.spring(x, { ...SPRING, toValue: to }),
       Animated.sequence([
-        Animated.timing(stretch, { toValue: 1.18, duration: 110, useNativeDriver: SPRING.useNativeDriver }),
+        Animated.timing(stretch, { toValue: 1.12, duration: 110, useNativeDriver: SPRING.useNativeDriver }),
         Animated.spring(stretch, { ...SPRING, toValue: 1 }),
       ]),
     ]).start();
@@ -85,11 +82,23 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
       </Animated.View>
     );
   } else {
-    surface = material === 'blur'
+    surface = material === 'blur' && Platform.OS === 'web'
+      // Web: CSS glass. A strong backdrop blur with extra saturation (what makes
+      // Apple's materials look like glass rather than fog), a thin bright rim and
+      // an inner highlight along the top edge.
+      ? <View style={{
+          position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999,
+          backgroundColor: dark ? 'rgba(30,34,48,0.48)' : 'rgba(255,255,255,0.46)',
+          backdropFilter: 'blur(22px) saturate(190%)', WebkitBackdropFilter: 'blur(22px) saturate(190%)',
+          boxShadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 0 rgba(0,0,0,0.25)' : 'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(15,40,110,0.06)',
+        } as object} />
+      : material === 'blur'
       ? <BlurView intensity={Platform.OS === 'web' ? 40 : 80} tint={dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999, overflow: 'hidden', backgroundColor: dark ? 'rgba(20,24,34,0.62)' : 'rgba(255,255,255,0.66)' }} />
       : <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999, backgroundColor: material === 'solid' ? colors.card : dark ? 'rgba(24,28,38,0.96)' : 'rgba(255,255,255,0.96)' }} />;
     bubble = (
-      <Animated.View pointerEvents="none" style={[bubbleStyle, moving, {
+      <Animated.View pointerEvents="none" style={[bubbleStyle, moving, Platform.OS === 'web' ? {
+        boxShadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 14px rgba(0,0,0,0.35)' : 'inset 0 1px 0 rgba(255,255,255,1), inset 0 -2px 6px rgba(26,92,255,0.10), 0 4px 14px rgba(26,92,255,0.18)',
+      } as object : null, {
         backgroundColor: colors.accentSoft,
         borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)',
         shadowColor: colors.accent, shadowOpacity: material === 'solid' ? 0 : 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 3 },
@@ -178,7 +187,6 @@ function TabItem({ label, focused, still, onPress, onLongPress, testID, icon, do
 
 /** Space a full-bleed screen (the map) keeps clear at the bottom for the bar. */
 export function useBarRoom() {
-  const wide = useWide();
   const insets = useSafeAreaInsets();
-  return wide ? 0 : barSpace(insets.bottom);
+  return barSpace(insets.bottom);
 }

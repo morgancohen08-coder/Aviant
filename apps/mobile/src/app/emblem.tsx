@@ -106,7 +106,7 @@ export default function EmblemEditor() {
               ))}
             </View>
             {lockedCount ? (
-              <Pressable testID="emblem-to-shop" accessibilityRole="button" accessibilityLabel="Open the shop" onPress={() => router.push('/challenges?view=shop')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+              <Pressable testID="emblem-to-shop" accessibilityRole="button" accessibilityLabel="Open the shop" onPress={() => router.navigate('/shop')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
                 <Text style={{ color: colors.accent, fontWeight: '700' }}>Aircraft, 3D finishes and more colours in the shop</Text>
               </Pressable>
             ) : null}

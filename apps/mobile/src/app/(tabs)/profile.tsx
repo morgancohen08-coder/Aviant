@@ -11,6 +11,7 @@ import { colors, radius, space, type } from '../../theme';
 import Banner from '../../components/Banner';
 import Emblem from '../../components/Emblem';
 import ShareStory from '../../components/ShareStory';
+import type { Story } from '../../components/StoryCard';
 import Stamp from '../../components/Stamp';
 import { useMyPilot } from '../../lib/pilot';
 import { Button, Card, Chip, Column, ErrorText, Field, H, Icon, P, Screen, Section, type IconName } from '../../components/ui';
@@ -37,8 +38,6 @@ export default function Profile() {
   const all = stats ? milestones(stats) : [];
   const earned = all.filter((m) => m.earned);
   const unlocked = stats ? unlockedRewards(stats) : new Set<string>();
-  // The most impressive earned milestone (last in each ladder is the hardest): offered as a share card.
-  const latest = earned.length ? earned[earned.length - 1]! : null;
   // Locked ones closest to done come first, like an achievements list.
   const locked = all.filter((m) => !m.earned).sort((a, b) => b.progress - a.progress);
   const listed = showAll ? [...earned, ...locked] : [...earned.slice(-2), ...locked.slice(0, 4)];
@@ -120,13 +119,12 @@ export default function Profile() {
               <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.line, marginBottom: space.md }}>
                 <View style={{ height: 8, borderRadius: 4, width: `${Math.round((earned.length / Math.max(1, all.length)) * 100)}%`, backgroundColor: colors.accent }} />
               </View>
-              {listed.map((m) => <Achievement key={m.id} m={m} />)}
-              <Button testID="milestones-all" title={showAll ? 'Show fewer' : `Show all ${all.length}`} kind="plain" onPress={() => setShowAll((v) => !v)} />
-              {latest && pilot ? <ShareStory testID="milestone-share" label={`Share "${latest.title}"`} story={{
-                kind: 'milestone', kicker: 'Milestone unlocked', headline: latest.title.length > 14 ? '★' : latest.title, subtitle: latest.title.length > 14 ? latest.title : latest.goal,
+              {listed.map((m) => <Achievement key={m.id} m={m} share={m.earned && pilot ? {
+                kind: 'milestone', kicker: 'Milestone unlocked', headline: m.title.length > 14 ? '★' : m.title, subtitle: m.title.length > 14 ? m.title : m.goal,
                 stats: [{ label: 'hexes', value: String(stats.hexes) }, { label: 'airports', value: String(stats.airports) }, { label: 'flights', value: String(stats.flights) }],
                 pilot,
-              }} /> : null}
+              } : null} />)}
+              <Button testID="milestones-all" title={showAll ? 'Show fewer' : `Show all ${all.length}`} kind="plain" onPress={() => setShowAll((v) => !v)} />
             </Card>
           </Section>
         ) : null}
@@ -205,7 +203,7 @@ function Total({ icon, value, label }: { icon: IconName; value: string; label: s
 }
 
 /** One achievement row: icon, name, goal, progress, and what it unlocks. */
-function Achievement({ m }: { m: Milestone }) {
+function Achievement({ m, share }: { m: Milestone; share: Story | null }) {
   const rewards = rewardsFor(m);
   return (
     <View testID={`milestone-${m.id}`} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', paddingVertical: space.md, borderTopWidth: 1, borderColor: colors.line, opacity: m.earned ? 1 : 0.85 }}>
@@ -229,6 +227,7 @@ function Achievement({ m }: { m: Milestone }) {
           </Text>
         ))}
       </View>
+      {share ? <ShareStory compact testID="milestone-share" label={`Share "${m.title}"`} story={share} /> : null}
     </View>
   );
 }

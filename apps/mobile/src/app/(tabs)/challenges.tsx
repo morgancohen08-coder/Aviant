@@ -1,25 +1,22 @@
 /**
- * Challenges tab: this week's three challenges (earn coins), the daily shop
- * (spend them on emblem extras) and the gift box (a little something for
- * opening the app on consecutive days). Coins are cosmetic only: they never
- * touch points or standings. The server decides every balance and unlock.
+ * Challenges tab: this week's three challenges and the daily rewards (a little
+ * something for opening the app on consecutive days). Both earn coins, spent in
+ * the Shop tab. Coins are cosmetic only: they never touch points or standings.
+ * The server decides every balance and unlock.
  */
-import { GIFT_TIERS, REROLL_COST, type Emblem as EmblemT, type ShopKind } from '@airspace/core';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { GIFT_TIERS, REROLL_COST } from '@airspace/core';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, View } from 'react-native';
-import Coin, { Coins } from '../../components/Coin';
-import Emblem from '../../components/Emblem';
+import { Coins } from '../../components/Coin';
 import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Section, Segmented } from '../../components/ui';
 import { SPRING, useStill } from '../../lib/motion';
-import { useMyPilot } from '../../lib/pilot';
 import { refreshGift } from '../../lib/gift';
 import { supabase } from '../../lib/supabase';
 import { colors, radius, space, type } from '../../theme';
 
-type View_ = 'challenges' | 'shop' | 'gift';
+type View_ = 'challenges' | 'gift';
 interface Challenge { slot: number; template: string; title: string; metric: string; target: number; coins: number; progress: number; claimed: boolean; week: string; rerolls_used: number; reroll_cost: number; balance: number }
-interface ShopRow { id: string; kind: ShopKind; value: string; label: string; price: number; owned: boolean; day: string; balance: number }
 interface Gift { claimed_today: boolean; tier: number; missed_one: boolean; coins: number[]; balance: number }
 
 export default function Challenges() {
@@ -32,7 +29,7 @@ export default function Challenges() {
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space.lg, marginTop: space.lg }}>
-            <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Coins buy emblem extras. They never change points or standings.</Text>
+            <Text style={[type.small, { color: colors.muted, flex: 1 }]}>Earn coins here, spend them in the Shop. They never change points or standings.</Text>
             <View testID="coin-balance" style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, marginLeft: space.md }}>
               <Coins amount={balance ?? 0} testID="coin-amount" />
             </View>
@@ -40,11 +37,10 @@ export default function Challenges() {
           <View style={{ marginHorizontal: space.lg }}>
             <Segmented testID="challenge-view" value={view} onChange={setView} options={[
               { value: 'challenges', label: 'Weekly', icon: 'trophy' },
-              { value: 'shop', label: 'Shop', icon: 'bag-handle' },
-              { value: 'gift', label: 'Gift box', icon: 'gift' },
+              { value: 'gift', label: 'Daily rewards', icon: 'gift' },
             ]} />
           </View>
-          {view === 'challenges' ? <Weekly onBalance={setBalance} /> : view === 'shop' ? <Shop onBalance={setBalance} /> : <GiftBox onBalance={setBalance} />}
+          {view === 'challenges' ? <Weekly onBalance={setBalance} /> : <GiftBox onBalance={setBalance} />}
         </Column>
       </ScrollView>
     </Screen>
@@ -117,66 +113,6 @@ const METRIC_ICON: Record<string, 'grid' | 'ribbon' | 'airplane' | 'calendar' | 
 };
 const fmtProgress = (c: Challenge) => `${Math.floor(c.progress)} of ${c.target}${c.metric === 'distance_nm' ? ' NM' : ''}`;
 
-function Shop({ onBalance }: { onBalance: (n: number) => void }) {
-  const [items, setItems] = useState<ShopRow[] | null>(null);
-  const [error, setError] = useState('');
-  const [just, setJust] = useState('');
-  const pilot = useMyPilot();
-  const load = useCallback(async () => {
-    const { data, error: e } = await supabase.rpc('shop_today');
-    if (e) { setError(e.message); return; }
-    const r = data as ShopRow[];
-    setItems(r);
-    if (r[0]) onBalance(r[0].balance);
-  }, [onBalance]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
-  const buy = async (i: ShopRow) => {
-    setError(''); setJust('');
-    const { error: e } = await supabase.rpc('buy_item', { p_item: i.id });
-    if (e) setError(e.message); else setJust(i.label);
-    await load();
-  };
-  const preview = (i: ShopRow): EmblemT | null => {
-    if (!pilot) return null;
-    const base = { ...pilot.emblem };
-    return i.kind === 'glyph' ? { ...base, glyph: i.value as EmblemT['glyph'], finish: base.finish ?? 'glossy' }
-      : i.kind === 'shape' ? { ...base, shape: i.value as EmblemT['shape'] }
-      : i.kind === 'finish' ? { ...base, finish: i.value as EmblemT['finish'] }
-      : { ...base, color: i.value };
-  };
-  const balance = items?.[0]?.balance ?? 0;
-  return (
-    <Section title="Today's shop" right={<Text style={[type.small, { color: colors.muted }]}>New items daily at 00:00Z</Text>}>
-      <Card>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-          {(items ?? []).map((i) => {
-            const e = preview(i);
-            return (
-              <View key={i.id} testID="shop-item" style={{ width: '46%', flexGrow: 1, minWidth: 140, padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{KIND_LABEL[i.kind]}</Text>
-                <View style={{ height: 96, justifyContent: 'center' }}>{e && pilot ? <Emblem emblem={e} name={pilot.name} size={84} ring={colors.card} /> : null}</View>
-                <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{i.label}</Text>
-                {i.owned ? <Text testID="shop-owned" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>Owned</Text> : (
-                  <View style={{ alignSelf: 'stretch' }}>
-                    <Button testID={`buy-${i.id}`} title={`${i.price}`} icon="bag-add" kind={i.price <= balance ? 'primary' : 'plain'} disabled={i.price > balance} onPress={() => buy(i)} />
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-        {just ? <Text testID="shop-bought" style={{ color: colors.ok, fontWeight: '700', marginTop: space.md }}>{just} is yours. Put it on in your emblem.</Text> : null}
-        <ErrorText>{error}</ErrorText>
-        {just ? <Button testID="shop-wear" title="Put it on" icon="brush" kind="plain" onPress={() => router.push('/emblem')} /> : null}
-      </Card>
-      <Card testID="coin-packs">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Coin size={22} /><H>Coin packs</H></View>
-        <P muted>Coming with the App Store and Google Play release, through their in-app purchase. Bought coins will only ever buy looks, never points or standings. For now, earn coins with challenges and the gift box.</P>
-      </Card>
-    </Section>
-  );
-}
-const KIND_LABEL: Record<ShopKind, string> = { glyph: 'Aircraft', shape: 'Badge shape', finish: '3D finish', color: 'Colour' };
 
 function GiftBox({ onBalance }: { onBalance: (n: number) => void }) {
   const [gift, setGift] = useState<Gift | null>(null);
@@ -200,9 +136,9 @@ function GiftBox({ onBalance }: { onBalance: (n: number) => void }) {
     refreshGift();
     if (!still) { pop.setValue(0.6); Animated.spring(pop, { ...SPRING, toValue: 1 }).start(); }
   };
-  if (!gift) return <Section title="Gift box"><Card><ErrorText>{error}</ErrorText></Card></Section>;
+  if (!gift) return <Section title="Daily rewards"><Card><ErrorText>{error}</ErrorText></Card></Section>;
   return (
-    <Section title="Gift box">
+    <Section title="Daily rewards">
       <Card testID="gift-box">
         <P muted>Open the app on days in a row to walk the track; day 7 is the big one, then it starts again. Miss one day and you keep your place. No notifications, and nothing here is about flying.</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md, justifyContent: 'center' }}>
@@ -227,8 +163,8 @@ function GiftBox({ onBalance }: { onBalance: (n: number) => void }) {
         </View>
         {gift.missed_one && !gift.claimed_today ? <Text style={{ color: colors.muted, marginTop: space.md }}>You missed a day, so it was forgiven: you keep your place.</Text> : null}
         {gift.claimed_today
-          ? <Text testID="gift-opened" style={{ color: colors.ok, fontWeight: '700', marginTop: space.md, textAlign: 'center' }}>{opened ? `+${opened} coins. ` : ''}Today's gift is open. Next one after 00:00Z.</Text>
-          : <Button testID="open-gift" title={`Open day ${gift.tier}`} icon="gift" onPress={open} />}
+          ? <Text testID="gift-opened" style={{ color: colors.ok, fontWeight: '700', marginTop: space.md, textAlign: 'center' }}>{opened ? `+${opened} coins. ` : ''}Today's reward is collected. Next one after 00:00Z.</Text>
+          : <Button testID="open-gift" title={`Collect day ${gift.tier}`} icon="gift" onPress={open} />}
         <ErrorText>{error}</ErrorText>
       </Card>
     </Section>

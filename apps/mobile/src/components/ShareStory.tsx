@@ -1,4 +1,9 @@
-/** A "Share" button that opens a preview of the story card and shares it as an image. */
+/**
+ * A "Share" button that opens a preview of the story card and shares it as an
+ * image. `compact` is a small round icon button for a row (an achievement, a
+ * flight); `load` builds the card only when the button is pressed.
+ */
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { shareStory } from '../lib/shareStory';
@@ -7,17 +12,31 @@ import StoryCard, { STORY_STYLES, type Story, type StoryStyle } from './StoryCar
 import { heroGradient } from '../theme';
 import { Button, ErrorText } from './ui';
 
-export default function ShareStory({ story, label = 'Share', testID }: { story: Story | null; label?: string; testID?: string }) {
+export default function ShareStory({ story: given, load, label = 'Share', testID, compact }: {
+  story?: Story | null; load?: () => Promise<Story>; label?: string; testID?: string; compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<Story | null>(null);
+  const [busy, setBusy] = useState(false);
+  const story = given ?? loaded;
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [style, setStyle] = useState<StoryStyle>('sky');
   const ref = useRef<never>(null);
-  if (!story) return null;
+  if (!story && !load) return null;
+  const start = async () => {
+    setError(''); setNote('');
+    if (!story && load) {
+      setBusy(true);
+      try { setLoaded(await load()); } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false); return; }
+      setBusy(false);
+    }
+    setOpen(true);
+  };
   const share = async () => {
     setError(''); setNote('');
     try {
-      const r = await shareStory(ref, `${story.kind}-${Date.now()}.png`);
+      const r = await shareStory(ref, `${story!.kind}-${Date.now()}.png`);
       setNote(r === 'downloaded' ? 'Saved the image. Post it from your photos.' : r === 'unavailable' ? 'Sharing isn\'t available here.' : '');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -25,8 +44,14 @@ export default function ShareStory({ story, label = 'Share', testID }: { story: 
   };
   return (
     <>
-      <Button testID={testID} title={label} kind="plain" icon="share-social" onPress={() => setOpen(true)} />
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
+      {compact ? (
+        <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={start} disabled={busy} hitSlop={8}
+          style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft, opacity: busy ? 0.5 : pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+          <Ionicons name="share-outline" size={18} color={colors.accent} />
+        </Pressable>
+      ) : <Button testID={testID} title={label} kind="plain" icon="share-social" onPress={start} />}
+      {compact && error && !open ? <ErrorText>{error}</ErrorText> : null}
+      {story ? <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.82)', justifyContent: 'center' }}>
           <ScrollView contentContainerStyle={{ alignItems: 'center', paddingVertical: 24 }}>
             {/* A checkerboard behind the card shows where the clear style is see-through. */}
@@ -61,7 +86,7 @@ export default function ShareStory({ story, label = 'Share', testID }: { story: 
             </View>
           </ScrollView>
         </View>
-      </Modal>
+      </Modal> : null}
     </>
   );
 }
