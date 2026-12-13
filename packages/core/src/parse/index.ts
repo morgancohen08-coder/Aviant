@@ -130,3 +130,16 @@ function parseKml(doc: Node): ParsedTrack {
   }
   return { format: 'kml', name, points };
 }
+
+/**
+ * Content-Type to store an uploaded track file under, from its name. Browsers
+ * often report no type at all for .gpx and .kml (Safari, Firefox, Windows),
+ * and storage rejects an empty Content-Type, so never pass the browser's
+ * value through. The server reads the file itself; this is only a label.
+ */
+export function trackContentType(fileName: string): string {
+  const ext = fileName.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+  if (ext === 'gpx') return 'application/gpx+xml';
+  if (ext === 'kml') return 'application/vnd.google-earth.kml+xml';
+  return 'application/octet-stream';
+}

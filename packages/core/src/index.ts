@@ -1,6 +1,6 @@
 export { gameConfig, type GameConfig } from './config.ts';
 export * from './types.ts';
-export { parseTrackFile } from './parse/index.ts';
+export { parseTrackFile, trackContentType } from './parse/index.ts';
 export { validateTrack, isSuspicious } from './validate.ts';
 export { trackToCells, cellsToGeoJSON, type CellCrossing } from './hex.ts';
 export { fileHash, trackFingerprint, sameFlightScore } from './dedupe.ts';

@@ -39,6 +39,9 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 400, height: 820 }, deviceScaleFactor: SHOTS ? 2 : 1 });
 // Map tiles come from the internet, which this test doesn't depend on: serve a plain background style instead.
 await page.route(/tiles\.openfreemap\.org|style\.json/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8eef3' } }] }) }));
+// Like Safari, Firefox and Windows browsers, report no file type for .gpx/.kml:
+// the upload must not depend on it (storage refuses an empty Content-Type).
+await page.addInitScript({ content: "Object.defineProperty(File.prototype, 'type', { get() { return ''; } });" });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 if (process.env.DEBUG_MAP) page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 300)));

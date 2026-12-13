@@ -1,4 +1,4 @@
-import { AIRCRAFT_CLASSES, gameConfig, type AircraftClass } from '@airspace/core';
+import { AIRCRAFT_CLASSES, gameConfig, trackContentType, type AircraftClass } from '@airspace/core';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -72,7 +72,7 @@ export default function Flights() {
       const bytes = asset.file ? await asset.file.arrayBuffer() : await (await fetch(asset.uri)).arrayBuffer();
       const safeName = asset.name.replace(/[^A-Za-z0-9._-]/g, '_');
       const path = `${session!.user.id}/${Date.now()}-${safeName}`;
-      const up = await supabase.storage.from('tracks').upload(path, bytes, { contentType: asset.mimeType ?? 'application/octet-stream' });
+      const up = await supabase.storage.from('tracks').upload(path, bytes, { contentType: trackContentType(asset.name) });
       if (up.error) throw up.error;
       const { data: flightId, error: e } = await supabase.rpc('submit_flight', { p_file_path: path, p_registration: registration.trim() || null, p_class: cls });
       if (e) throw e;

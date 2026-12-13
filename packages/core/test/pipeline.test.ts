@@ -215,3 +215,13 @@ describe('duplicates', () => {
     expect(sameFlightScore(a, b)).toBeGreaterThan(0.95);
   });
 });
+
+describe('upload content type', () => {
+  it('labels uploads by file name, never empty (browsers often give no type for .gpx)', async () => {
+    const { trackContentType } = await import('../src/index.ts');
+    expect(trackContentType('Flight.GPX')).toBe('application/gpx+xml');
+    expect(trackContentType('track.kml')).toBe('application/vnd.google-earth.kml+xml');
+    expect(trackContentType('track.kmz')).toBe('application/octet-stream');
+    expect(trackContentType('no-extension')).toBe('application/octet-stream');
+  });
+});
