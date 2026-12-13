@@ -26,6 +26,8 @@
 - A recording must start before take-off and end after landing (file edges are treated as ground for the ground-travel check).
 - ADS-B identifies an aircraft, not a pilot: it can verify a claimed flight, never award territory on its own.
 - Launch testbed: Springbank (CYBW). Canada and US.
+- Basemap: OpenFreeMap (free, no key, commercial use allowed, attribution, no SLA) via `EXPO_PUBLIC_MAP_STYLE_URL`. Paid fallbacks if it proves unreliable: Stadia Starter or MapTiler Flex (their free tiers bar commercial use), or self-hosted Protomaps.
+- Phone builds: Expo dev client + EAS (`apps/mobile/eas.json`). App name, slug, scheme and bundle ID live in `apps/mobile/brand.json` only, so the placeholder name can change.
 - ADS-B provider: Flightradar24 Explorer planned (pending their written answers). adsb.lol is ODbL: commercial use allowed but share-alike conflicts with private-by-default, so internal testing only.
 - ADS-B data is fetched, compared in memory and discarded. Only `adsb_checks` (result, reason, two shares) is stored. Never persist provider positions.
 - An ADS-B fail never removes personal-map hexes; competitive scoring (later) will use the check result.
