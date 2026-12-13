@@ -26,7 +26,8 @@
     "try:reset": "supabase db reset && tsx scripts/try-local.ts --rebuild",
     "try:ios": "tsx scripts/try-ios.ts",
     "try:phone": "tsx scripts/try-local.ts --phone",
-    "reviewer": "tsx scripts/reviewer.ts"
+    "reviewer": "tsx scripts/reviewer.ts",
+    "cloud:check": "tsx scripts/cloud-check.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

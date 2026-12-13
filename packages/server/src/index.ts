@@ -5,3 +5,4 @@ export { claimJob, completeJob, failJob, MAX_ATTEMPTS, type Job } from './jobs.t
 export { rescoreDays, scoreFlightCompetitive, daysBetween, seasonClosed, holdersOf, recomputeSeason } from './competitive.ts';
 export { importAirports, importRegistry } from './reference-data.ts';
 export { syncRegions } from './regions.ts';
+export { Fr24Provider, Fr24Error, adsbFromEnv, fr24Time, FR24_BASE_URL } from './fr24.ts';

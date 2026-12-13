@@ -1,5 +1,6 @@
 import { gameConfig } from '@airspace/core';
 import type { AdsbProvider } from '@airspace/core';
+import { adsbFromEnv } from './fr24.ts';
 import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
 import { daysBetween, recomputeSeason, rescoreDays, scoreFlightCompetitive, seasonClosed } from './competitive.ts';
@@ -97,7 +98,7 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
   }
 }
 
-/** Long-running worker. Env: DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. */
+/** Long-running worker. Env: DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional FR24_API_TOKEN. */
 export async function main(adsb?: AdsbProvider) {
   const need = (k: string) => process.env[k] ?? (() => { throw new Error(`Missing env ${k}`); })();
   const db = new pg.Pool({ connectionString: need('DATABASE_URL') });
@@ -112,5 +113,5 @@ export async function main(adsb?: AdsbProvider) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch((e) => { console.error(e); process.exit(1); });
+  main(adsbFromEnv()).catch((e) => { console.error(e); process.exit(1); });
 }
