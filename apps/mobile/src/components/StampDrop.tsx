@@ -47,6 +47,8 @@ export function StampDrop({ airport, still, onDone }: { airport: DropAirport; st
           { scale: v.interpolate({ inputRange: [0, 1], outputRange: [2.4, 1] }) },
           { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [`${tilt - 18}deg`, '0deg'] }) },
         ],
+        // Round, so the shadow follows the stamp instead of drawing a square box (web turns this into box-shadow).
+        borderRadius: 999,
         shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 },
       }}>
         <Stamp ident={airport.ident} name={airport.name} date="NEW" size={170} />

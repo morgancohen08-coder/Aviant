@@ -16,8 +16,10 @@ export type ShopKind = 'glyph' | 'shape' | 'finish' | 'color';
 export interface ShopItem { id: string; kind: ShopKind; value: string; label: string; price: number }
 
 const GLYPH_LABEL: Record<(typeof SHOP_GLYPHS)[number], [string, number]> = {
-  jet: ['Fighter jet', 300], bizjet: ['Business jet', 250], cargo: ['Cargo jet', 300], airliner: ['Airliner', 300], turboprop: ['Turboprop', 250],
-  biplane: ['Biplane', 250], glider: ['Glider', 200], bushplane: ['Bush plane', 200], balloon: ['Hot-air balloon', 200],
+  jet: ['Delta-wing fighter', 300], fighter: ['Twin-tail fighter', 300], bizjet: ['Business jet', 250], cargo: ['Cargo jet', 300],
+  airliner: ['Twin-jet airliner', 300], trijet: ['Tri-jet airliner', 300], quadjet: ['Four-engine jumbo jet', 350],
+  turboprop: ['Turboprop', 250], quadprop: ['Four-engine propliner', 300],
+  biplane: ['Biplane', 250], glider: ['Glider', 200], bushplane: ['Bush plane', 200], gyroplane: ['Gyroplane', 200], balloon: ['Hot-air balloon', 200],
 };
 const SHAPE_LABEL: Record<(typeof SHOP_SHAPES)[number], [string, number]> = { roundel: ['Roundel', 180], wings: ['Wings badge', 220], octagon: ['Octagon', 150] };
 const FINISH_LABEL: Record<Exclude<(typeof EMBLEM_FINISHES)[number], 'flat'>, [string, number]> = {

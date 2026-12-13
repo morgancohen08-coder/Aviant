@@ -93,7 +93,7 @@ navigation and not a logbook.
 
 **Milestone 13, Morgan's second round:**
 
-- Your aircraft: the emblem symbol is now always an aircraft (single engine, twin, seaplane and helicopter free; fighter, business jet, cargo jet, airliner, turboprop, biplane, glider, bush plane and balloon in the shop), drawn top-down with 3D shading in your colour. It's your animated map avatar: propellers spin, it floats over its shadow, it points along the route on the reveal and waits where your latest flight ended
+- Your aircraft: the emblem symbol is now always an aircraft (single engine, twin, seaplane, helicopter, ultralight and motor glider free; delta-wing and twin-tail fighters, business jet, cargo jet, twin-jet, tri-jet and four-engine jumbo airliners, turboprop, four-engine propliner, biplane, glider, bush plane, gyroplane and balloon in the shop, previewed in the emblem editor), drawn top-down with 3D shading in your colour. It's your animated map avatar: propellers spin, it floats over its shadow, it points along the route on the reveal and waits where your latest flight ended
 - Flight share cards lead with the route flown, like a run on Strava (a switch hides it), distance as the headline and hex counts at the bottom; wider margins on every card
 - A short bio on your profile (filtered like names; others see it only on a public profile)
 - Upload order can't be gamed: deleting a flight and uploading it again restores exactly the same totals, and an older flight uploaded later no longer makes its hexes "new this week"

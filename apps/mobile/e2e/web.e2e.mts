@@ -176,6 +176,9 @@ try {
   await page.getByTestId('watch-flight').first().click();
   await page.getByTestId('reveal-skip').waitFor();
   await page.getByTestId('stamp-drop').waitFor({ timeout: 15000 });
+  // The stamp's shadow must follow the round stamp, never draw a square box around it.
+  const stampBox = await page.getByTestId('stamp-drop').evaluate((el: Element) => { const s = getComputedStyle(el.firstElementChild as Element); return { r: parseFloat(s.borderRadius), bg: s.backgroundColor }; });
+  if (!(stampBox.r >= 80) || stampBox.bg !== 'rgba(0, 0, 0, 0)') throw new Error(`stamp drop should be round with no box: ${JSON.stringify(stampBox)}`);
   await page.getByTestId('reveal-done').waitFor({ timeout: 20000 });
   await page.getByText('Your map: 72 hexes · 2 airports').waitFor();
   await page.getByTestId('reveal-done').click();
@@ -280,6 +283,10 @@ try {
   await page.getByTestId('shop-bought').waitFor();
   if ((await page.getByTestId('shop-owned').count()) < 1) throw new Error('bought item should show as owned');
   await page.getByTestId('shop-wear').click();
+  // Aircraft not owned yet show as a preview with their price; the bought one has moved up into the choices.
+  await page.getByTestId('locked-aircraft').waitFor();
+  if (await page.getByTestId(`locked-${bought.value}`).count()) throw new Error('a bought aircraft should no longer show as locked');
+  if ((await page.locator('[data-testid^="locked-"]').count()) < 10) throw new Error('the editor should preview the shop aircraft');
   await page.getByRole('button', { name: `${bought.label} symbol`, exact: true }).click();
   await page.getByTestId('emblem-save').click();
   await page.getByTestId('lifetime-stats').or(page.getByTestId('coin-balance')).first().waitFor();

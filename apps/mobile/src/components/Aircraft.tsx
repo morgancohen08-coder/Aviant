@@ -15,29 +15,37 @@ import { Circle, Defs, Ellipse, G, LinearGradient, Line, Path, RadialGradient, R
 import { useStill } from '../lib/motion';
 
 export type AircraftKind =
-  | 'plane' | 'twin' | 'floatplane' | 'helicopter'
-  | 'jet' | 'bizjet' | 'cargo' | 'airliner' | 'turboprop' | 'biplane' | 'glider' | 'bushplane' | 'balloon';
+  | 'plane' | 'twin' | 'floatplane' | 'helicopter' | 'ultralight' | 'motorglider'
+  | 'jet' | 'fighter' | 'bizjet' | 'cargo' | 'airliner' | 'trijet' | 'quadjet' | 'turboprop' | 'quadprop'
+  | 'biplane' | 'glider' | 'bushplane' | 'gyroplane' | 'balloon';
 
 /** The avatar for an emblem: its aircraft, or the single engine for initials. */
 export const avatarKind = (e: { glyph: string }): AircraftKind => (e.glyph === 'initials' ? 'plane' : (e.glyph as AircraftKind));
 
 /** Names shown in the emblem editor and shop. */
 export const AIRCRAFT_NAMES: Record<AircraftKind, string> = {
-  plane: 'Single engine', twin: 'Twin engine', floatplane: 'Seaplane', helicopter: 'Helicopter',
-  jet: 'Fighter jet', bizjet: 'Business jet', cargo: 'Cargo jet', airliner: 'Airliner', turboprop: 'Turboprop',
-  biplane: 'Biplane', glider: 'Glider', bushplane: 'Bush plane', balloon: 'Hot-air balloon',
+  plane: 'Single engine', twin: 'Twin engine', floatplane: 'Seaplane', helicopter: 'Helicopter', ultralight: 'Ultralight', motorglider: 'Motor glider',
+  jet: 'Delta-wing fighter', fighter: 'Twin-tail fighter', bizjet: 'Business jet', cargo: 'Cargo jet',
+  airliner: 'Twin-jet airliner', trijet: 'Tri-jet airliner', quadjet: 'Four-engine jumbo jet', turboprop: 'Turboprop', quadprop: 'Four-engine propliner',
+  biplane: 'Biplane', glider: 'Glider', bushplane: 'Bush plane', gyroplane: 'Gyroplane', balloon: 'Hot-air balloon',
 };
 
 interface Wing { y: number; span: number; root: number; tip: number; sweep?: number }
 interface Spec {
   body: { nose: number; tail: number; w: number; pointed?: boolean };
   wing?: Wing; wing2?: Wing; stab?: Wing;
-  /** Engine pods: x offset from the centre line (both sides), top y, length, width. */
+  /** Engine pods: x offset from the centre line (both sides; 0 = one on the centre line, drawn over the tail), top y, length, width. */
   pods?: { x: number; y: number; len: number; w: number }[];
-  /** Propellers: centre and radius (mirrored when x ≠ 50). */
-  props?: { x: number; y: number; r: number; blades: number }[];
+  /** Propellers: centre and radius (mirrored when x ≠ 50); `a` turns the blades at rest (pushers sit over the body). */
+  props?: { x: number; y: number; r: number; blades: number; a?: number }[];
   floats?: boolean; tires?: boolean; canopy: { y: number; len: number; w: number };
-  rotor?: { y: number; r: number }; delta?: boolean;
+  rotor?: { y: number; r: number; blades?: number }; delta?: boolean;
+  /** A thin tail boom behind the cabin (helicopter, gyroplane): from y to y + len. */
+  boom?: { y: number; len: number; w: number };
+  /** Twin fins seen from above: x offset from the centre line, top y, length. */
+  fins?: { x: number; y: number; len: number };
+  /** A bump over the forward fuselage (the jumbo's upper deck). */
+  hump?: { y: number; len: number; w: number };
 }
 
 const SPECS: Record<Exclude<AircraftKind, 'balloon'>, Spec> = {
@@ -48,22 +56,41 @@ const SPECS: Record<Exclude<AircraftKind, 'balloon'>, Spec> = {
   floatplane: { body: { nose: 14, tail: 86, w: 12 }, wing: { y: 34, span: 94, root: 15, tip: 11 }, stab: { y: 79, span: 34, root: 9, tip: 6 },
     props: [{ x: 50, y: 12, r: 12, blades: 2 }], floats: true, canopy: { y: 24, len: 12, w: 8 } },
   helicopter: { body: { nose: 26, tail: 64, w: 22 }, stab: { y: 84, span: 18, root: 5, tip: 4 }, canopy: { y: 27, len: 14, w: 17 }, rotor: { y: 44, r: 44 },
-    props: [{ x: 55.5, y: 90, r: 6, blades: 2 }] },
+    props: [{ x: 55.5, y: 90, r: 6, blades: 2 }], boom: { y: 58, len: 34, w: 4 } },
+  // A high, straight wing on a slim pod with a pusher propeller behind the cabin.
+  ultralight: { body: { nose: 22, tail: 52, w: 10 }, wing: { y: 36, span: 98, root: 15, tip: 14 }, stab: { y: 86, span: 30, root: 9, tip: 7 },
+    props: [{ x: 50, y: 56, r: 12, blades: 2, a: 90 }], canopy: { y: 24, len: 10, w: 7 }, boom: { y: 50, len: 40, w: 2.6 } },
+  motorglider: { body: { nose: 14, tail: 90, w: 8 }, wing: { y: 40, span: 99, root: 10, tip: 4 }, stab: { y: 86, span: 24, root: 6, tip: 4 },
+    props: [{ x: 50, y: 13, r: 9, blades: 2 }], canopy: { y: 22, len: 14, w: 6 } },
   jet: { body: { nose: 4, tail: 92, w: 10, pointed: true }, wing: { y: 58, span: 66, root: 38, tip: 6, sweep: 24 }, stab: { y: 86, span: 32, root: 10, tip: 4, sweep: 6 },
     canopy: { y: 18, len: 16, w: 6 }, delta: true },
+  fighter: { body: { nose: 4, tail: 93, w: 12, pointed: true }, wing: { y: 58, span: 70, root: 26, tip: 6, sweep: 15 }, stab: { y: 88, span: 40, root: 11, tip: 5, sweep: 7 },
+    canopy: { y: 16, len: 15, w: 6 }, fins: { x: 7, y: 72, len: 16 } },
   bizjet: { body: { nose: 10, tail: 88, w: 10 }, wing: { y: 50, span: 76, root: 18, tip: 7, sweep: 14 }, stab: { y: 86, span: 28, root: 8, tip: 4, sweep: 6 },
     pods: [{ x: 9, y: 62, len: 13, w: 6 }], canopy: { y: 14, len: 9, w: 7 } },
-  cargo: { body: { nose: 5, tail: 92, w: 15 }, wing: { y: 40, span: 98, root: 20, tip: 8, sweep: 12 }, stab: { y: 85, span: 40, root: 10, tip: 5, sweep: 6 },
-    pods: [{ x: 19, y: 38, len: 13, w: 6 }, { x: 34, y: 44, len: 12, w: 5.5 }], canopy: { y: 9, len: 7, w: 10 } },
+  // A wide-body freighter: fat, windowless fuselage and two big engines.
+  cargo: { body: { nose: 6, tail: 92, w: 18 }, wing: { y: 44, span: 96, root: 22, tip: 8, sweep: 12 }, stab: { y: 86, span: 40, root: 11, tip: 5, sweep: 6 },
+    pods: [{ x: 23, y: 41, len: 16, w: 9 }], canopy: { y: 9, len: 6, w: 11 } },
   airliner: { body: { nose: 5, tail: 93, w: 12 }, wing: { y: 46, span: 96, root: 22, tip: 7, sweep: 18 }, stab: { y: 86, span: 36, root: 10, tip: 5, sweep: 7 },
     pods: [{ x: 21, y: 44, len: 14, w: 7 }], canopy: { y: 9, len: 6, w: 8 } },
+  // Two wing engines and a third in the tail.
+  trijet: { body: { nose: 5, tail: 93, w: 13 }, wing: { y: 46, span: 96, root: 22, tip: 7, sweep: 18 }, stab: { y: 87, span: 34, root: 9, tip: 5, sweep: 7 },
+    pods: [{ x: 22, y: 44, len: 14, w: 7 }, { x: 0, y: 74, len: 14, w: 8 }], canopy: { y: 9, len: 6, w: 8 } },
+  quadjet: { body: { nose: 3, tail: 95, w: 15 }, wing: { y: 48, span: 100, root: 25, tip: 7, sweep: 20 }, stab: { y: 87, span: 40, root: 11, tip: 5, sweep: 8 },
+    pods: [{ x: 17, y: 43, len: 13, w: 6.5 }, { x: 32, y: 52, len: 12, w: 6 }], canopy: { y: 7, len: 6, w: 9 }, hump: { y: 7, len: 28, w: 10 } },
   turboprop: { body: { nose: 9, tail: 90, w: 11 }, wing: { y: 36, span: 96, root: 14, tip: 9 }, stab: { y: 84, span: 30, root: 8, tip: 5 },
     pods: [{ x: 18, y: 25, len: 20, w: 6.5 }], props: [{ x: 32, y: 24, r: 11, blades: 4 }], canopy: { y: 14, len: 9, w: 8 } },
+  quadprop: { body: { nose: 7, tail: 92, w: 12 }, wing: { y: 37, span: 100, root: 15, tip: 8 }, stab: { y: 85, span: 34, root: 9, tip: 5 },
+    pods: [{ x: 15, y: 27, len: 18, w: 6 }, { x: 31, y: 29, len: 16, w: 5.5 }],
+    props: [{ x: 35, y: 26, r: 7.5, blades: 4 }, { x: 19, y: 28, r: 7.5, blades: 4 }], canopy: { y: 12, len: 8, w: 8 } },
   biplane: { body: { nose: 16, tail: 86, w: 11 }, wing: { y: 32, span: 88, root: 13, tip: 13 }, wing2: { y: 44, span: 82, root: 11, tip: 11 }, stab: { y: 79, span: 32, root: 9, tip: 7 },
     props: [{ x: 50, y: 14, r: 12, blades: 2 }], canopy: { y: 52, len: 9, w: 7 } },
   glider: { body: { nose: 16, tail: 90, w: 7 }, wing: { y: 38, span: 99, root: 9, tip: 4 }, stab: { y: 86, span: 24, root: 6, tip: 4 }, canopy: { y: 20, len: 13, w: 5.5 } },
   bushplane: { body: { nose: 14, tail: 86, w: 13 }, wing: { y: 34, span: 92, root: 16, tip: 13 }, stab: { y: 79, span: 36, root: 10, tip: 7 },
     props: [{ x: 50, y: 12, r: 12.5, blades: 2 }], tires: true, canopy: { y: 24, len: 11, w: 9 } },
+  // A rotor that turns freely in the airflow, pushed by a propeller behind the seat.
+  gyroplane: { body: { nose: 28, tail: 66, w: 16 }, stab: { y: 88, span: 24, root: 7, tip: 6 }, canopy: { y: 30, len: 12, w: 11 },
+    props: [{ x: 50, y: 70, r: 11, blades: 3, a: 60 }], boom: { y: 60, len: 30, w: 3.5 }, rotor: { y: 46, r: 44, blades: 2 } },
 };
 
 function mix(hex: string, to: string, t: number) {
@@ -92,9 +119,10 @@ function bodyPath(b: Spec['body']) {
     C${50 - h} ${b.nose + len * 0.18} ${50 - h * (b.pointed ? 0.5 : 1)} ${n + (b.pointed ? len * 0.12 : 0)} 50 ${b.nose} Z`;
 }
 /** Pods are given as offsets from the centre line. */
-const podList = (s: Spec) => (s.pods ?? []).flatMap((p) => [{ ...p, x: 50 - p.x }, { ...p, x: 50 + p.x }]);
+const podList = (s: Spec) => (s.pods ?? []).filter((p) => p.x !== 0).flatMap((p) => [{ ...p, x: 50 - p.x }, { ...p, x: 50 + p.x }]);
+const centrePods = (s: Spec) => (s.pods ?? []).filter((p) => p.x === 0).map((p) => ({ ...p, x: 50 }));
 /** Propeller centres in the 100 box (mirrored pairs for twins). */
-export function propCentres(kind: AircraftKind): { x: number; y: number; r: number; blades: number }[] {
+export function propCentres(kind: AircraftKind): { x: number; y: number; r: number; blades: number; a?: number }[] {
   if (kind === 'balloon') return [];
   const s = SPECS[kind];
   return (s.props ?? []).flatMap((p) => (p.x === 50 || kind === 'helicopter' ? [p] : [{ ...p, x: 100 - p.x }, p]));
@@ -149,6 +177,12 @@ export function AircraftArt({ kind, color, flat, ink, hubsOnly }: { kind: Aircra
   const s = SPECS[kind];
   const half = s.body.w / 2;
   const spinning = !hubsOnly;
+  const pod = (p: { x: number; y: number; len: number; w: number }, key: number | string) => (
+    <G key={key}>
+      <Rect x={p.x - p.w / 2} y={p.y} width={p.w} height={p.len} rx={p.w / 2} fill={flat ? f! : dark} />
+      {!flat ? <Rect x={p.x - p.w / 2 + p.w * 0.22} y={p.y + 1} width={p.w * 0.22} height={p.len - 2} rx={p.w * 0.11} fill="#FFFFFF" opacity={0.35} /> : null}
+    </G>
+  );
   return (
     <G>
       {defs}
@@ -163,27 +197,25 @@ export function AircraftArt({ kind, color, flat, ink, hubsOnly }: { kind: Aircra
       {s.wing && !flat && !s.delta ? [-1, 1].map((d) => (
         <Rect key={d} x={d < 0 ? 50 - s.wing!.span / 2 : 50 + s.wing!.span / 2 - 3} y={s.wing!.y - s.wing!.root / 2 + (s.wing!.sweep ?? 0)} width={3} height={s.wing!.tip} fill={color} />
       )) : null}
-      {podList(s).map((p, i) => (
-        <G key={i}>
-          <Rect x={p.x - p.w / 2} y={p.y} width={p.w} height={p.len} rx={p.w / 2} fill={flat ? f! : dark} />
-          {!flat ? <Rect x={p.x - p.w / 2 + p.w * 0.22} y={p.y + 1} width={p.w * 0.22} height={p.len - 2} rx={p.w * 0.11} fill="#FFFFFF" opacity={0.35} /> : null}
-        </G>
-      ))}
+      {podList(s).map((p, i) => pod(p, i))}
       {/* Big tundra tyres ahead of the wing, so the bush plane reads at a glance. */}
       {s.tires ? [40.5, 59.5].map((x) => <Ellipse key={x} cx={x} cy={23} rx={4.6} ry={6.2} fill={f ?? '#20242C'} stroke={flat ? undefined : '#5C6675'} strokeWidth={flat ? 0 : 1} />) : null}
-      {kind === 'helicopter' ? <Rect x={48} y={58} width={4} height={34} rx={2} fill={body} /> : null}
+      {s.boom ? <Rect x={50 - s.boom.w / 2} y={s.boom.y} width={s.boom.w} height={s.boom.len} rx={s.boom.w / 2} fill={body} /> : null}
       <Path d={bodyPath(s.body)} fill={body} {...edge} />
+      {s.hump ? <Ellipse cx={50} cy={s.hump.y + s.hump.len / 2} rx={s.hump.w / 2} ry={s.hump.len / 2} fill={flat ? (ink === '#FFFFFF' ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.25)') : mix(color, '#FFFFFF', 0.4)} stroke={flat ? undefined : 'rgba(10,14,24,0.35)'} strokeWidth={0.7} /> : null}
+      {centrePods(s).map((p, i) => pod(p, `c${i}`))}
+      {s.fins ? [-1, 1].map((d) => <Rect key={`f${d}`} x={50 + d * s.fins!.x - 1.3} y={s.fins!.y} width={2.6} height={s.fins!.len} rx={1.3} fill={dark} />) : null}
       {!flat ? <Path d={`M${50 - half * 0.18} ${s.body.nose + 6} L${50 - half * 0.18} ${s.body.tail - 10}`} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={half * 0.22} strokeLinecap="round" /> : null}
       {s.canopy ? <Ellipse cx={50} cy={s.canopy.y + s.canopy.len / 2} rx={s.canopy.w / 2} ry={s.canopy.len / 2} fill={flat ? (ink === '#FFFFFF' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.35)') : glass} /> : null}
       {s.canopy && !flat ? <Ellipse cx={50 - s.canopy.w * 0.15} cy={s.canopy.y + s.canopy.len * 0.32} rx={s.canopy.w * 0.14} ry={s.canopy.len * 0.18} fill="#FFFFFF" opacity={0.75} /> : null}
       {/* Propellers: blades (flat or still) or just the spinner when the avatar spins them on top. */}
       {propCentres(kind).map((p, i) => (
         <G key={`p${i}`}>
-          {spinning ? <Blades x={p.x} y={p.y} r={p.r} n={p.blades} fill={flat ? f! : '#2A2F38'} /> : null}
+          {spinning ? <Blades x={p.x} y={p.y} r={p.r} n={p.blades} angle={p.a} fill={flat ? f! : '#2A2F38'} /> : null}
           <Circle cx={p.x} cy={p.y} r={2.4} fill={flat ? f! : mix(color, '#FFFFFF', 0.2)} stroke={flat ? 'none' : '#1A1E25'} strokeWidth={0.6} />
         </G>
       ))}
-      {s.rotor && spinning ? <Blades x={50} y={s.rotor.y} r={s.rotor.r} n={4} fill={flat ? f! : '#2A2F38'} thin /> : null}
+      {s.rotor && spinning ? <Blades x={50} y={s.rotor.y} r={s.rotor.r} n={s.rotor.blades ?? 4} angle={s.rotor.blades === 2 ? 70 : 0} fill={flat ? f! : '#2A2F38'} thin /> : null}
       {s.rotor ? <Circle cx={50} cy={s.rotor.y} r={3.4} fill={flat ? f! : '#2A2F38'} /> : null}
     </G>
   );
@@ -233,7 +265,7 @@ function useFloat(still: boolean) {
  */
 export function AircraftAvatar({ kind, color, size = 56, heading = 0, animate = true, testID }: { kind: AircraftKind; color: string; size?: number; heading?: number; animate?: boolean; testID?: string }) {
   const still = useStill() || !animate;
-  const prop = useSpin(kind === 'jet' || kind === 'bizjet' ? 1 : 180, still);
+  const prop = useSpin(180, still);
   const rotor = useSpin(520, still);
   const lift = useFloat(still);
   const k = size / 100;
@@ -256,7 +288,7 @@ export function AircraftAvatar({ kind, color, size = 56, heading = 0, animate = 
             <Svg width={2 * p.r * k} height={2 * p.r * k} viewBox={`0 0 ${2 * p.r} ${2 * p.r}`}>
               {/* A faint disc, as a fast propeller looks, under the blades. */}
               {!still ? <Circle cx={p.r} cy={p.r} r={p.r} fill="#FFFFFF" opacity={0.18} /> : null}
-              <Blades x={p.r} y={p.r} r={p.r} n={p.blades} fill="#2A2F38" />
+              <Blades x={p.r} y={p.r} r={p.r} n={p.blades} angle={p.a} fill="#2A2F38" />
             </Svg>
           </Animated.View>
         ))}
@@ -264,7 +296,7 @@ export function AircraftAvatar({ kind, color, size = 56, heading = 0, animate = 
           <Animated.View style={{ position: 'absolute', left: (50 - r.r) * k, top: (r.y - r.r) * k, width: 2 * r.r * k, height: 2 * r.r * k, transform: [{ rotate: rotor }] }}>
             <Svg width={2 * r.r * k} height={2 * r.r * k} viewBox={`0 0 ${2 * r.r} ${2 * r.r}`}>
               {!still ? <Circle cx={r.r} cy={r.r} r={r.r} fill="#FFFFFF" opacity={0.12} /> : null}
-              <Blades x={r.r} y={r.r} r={r.r} n={4} fill="#2A2F38" thin />
+              <Blades x={r.r} y={r.r} r={r.r} n={r.blades ?? 4} angle={r.blades === 2 ? 70 : 0} fill="#2A2F38" thin />
             </Svg>
           </Animated.View>
         ) : null}

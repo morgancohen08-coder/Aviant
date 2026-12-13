@@ -50,6 +50,7 @@ export default function EmblemEditor() {
   const glyphs = [...EMBLEM_GLYPHS, ...shopValues('glyph').filter((i) => has('glyph', i.value)).map((i) => i.value)] as EmblemT['glyph'][];
   const colorsList = [...EMBLEM_COLORS, ...shopValues('color').filter((i) => has('color', i.value)).map((i) => i.value)];
   const finishes = ['flat', ...shopValues('finish').filter((i) => has('finish', i.value)).map((i) => i.value)] as EmblemFinish[];
+  const lockedAircraft = shopValues('glyph').filter((i) => !has('glyph', i.value));
   const lockedCount = SHOP_ITEMS.filter((i) => !owned.has(i.id)).length;
   const option = (on: boolean) => ({
     alignItems: 'center' as const, padding: 8, borderRadius: 14, borderWidth: 2,
@@ -97,10 +98,25 @@ export default function EmblemEditor() {
                   {g === 'initials'
                     ? <Emblem emblem={{ ...e, glyph: g }} name={name} size={60} ring={colors.card} />
                     : <AircraftAvatar kind={g as AircraftKind} color={e.color} size={60} animate={e.glyph === g} />}
-                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{GLYPH_LABEL[g]}</Text>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>{GLYPH_LABEL[g]}</Text>
                 </Pressable>
               ))}
             </View>
+            {lockedAircraft.length ? (
+              <>
+                {/* The rest of the hangar: a look at each, bought with coins in the shop. */}
+                <Text style={[type.small, { color: colors.muted, fontWeight: '700', marginTop: 14, marginBottom: 6 }]}>In the shop</Text>
+                <View testID="locked-aircraft" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {lockedAircraft.map((i) => (
+                    <Pressable key={i.id} testID={`locked-${i.value}`} accessibilityRole="button" accessibilityLabel={`${i.label}, ${i.price} coins in the shop`} onPress={() => router.navigate('/shop')} style={[option(false), { width: 92, opacity: 0.6 }]}>
+                      <AircraftAvatar kind={i.value as AircraftKind} color={e.color} size={52} animate={false} />
+                      <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>{GLYPH_LABEL[i.value]}</Text>
+                      <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>{i.price} coins</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : null}
           </Card>
           <Card>
             <H>Finish</H>

@@ -18,7 +18,8 @@ describe('emblems', () => {
   });
   it('only offers aircraft (and initials) as symbols', () => {
     expect([...EMBLEM_GLYPHS, ...SHOP_GLYPHS]).not.toContain('mountain');
-    expect(EMBLEM_GLYPHS).toEqual(['plane', 'twin', 'floatplane', 'helicopter', 'initials']);
+    expect(EMBLEM_GLYPHS).toEqual(['plane', 'twin', 'floatplane', 'helicopter', 'ultralight', 'motorglider', 'initials']);
+    expect(SHOP_GLYPHS).toEqual(expect.arrayContaining(['fighter', 'trijet', 'quadjet', 'quadprop', 'gyroplane']));
     expect(SHOP_GLYPHS).toContain('cargo');
   });
   it('makes initials from display names', () => {

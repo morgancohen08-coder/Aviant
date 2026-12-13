@@ -9,7 +9,9 @@ export const EMBLEM_COLORS = ['#1C5CFF', '#E8452C', '#00A884', '#FFB400', '#8A3F
  * The symbol is an aircraft (Morgan: aircraft only, no stars or mountains). It
  * also chooses the pilot's animated map avatar. 'plane' is the single engine.
  */
-export const EMBLEM_GLYPHS = ['plane', 'twin', 'floatplane', 'helicopter', 'initials'] as const;
+export const EMBLEM_GLYPHS = ['plane', 'twin', 'floatplane', 'helicopter', 'ultralight', 'motorglider', 'initials'] as const;
+/** The aircraft a pilot without a chosen emblem gets (kept to the first four so existing defaults never change). */
+export const DEFAULT_GLYPHS = ['plane', 'twin', 'floatplane', 'helicopter'] as const;
 /** Symbols retired in favour of aircraft; stored emblems that used them became 'plane'. */
 export const RETIRED_GLYPHS = ['star', 'mountain', 'bolt', 'compass', 'wave', 'sun', 'feather'] as const;
 
@@ -21,7 +23,10 @@ export const RETIRED_GLYPHS = ['star', 'mountain', 'bolt', 'compass', 'wave', 's
  */
 export const SHOP_SHAPES = ['roundel', 'wings', 'octagon'] as const;
 export const SHOP_COLORS = ['#00B4D8', '#C9A227', '#9AA5B1', '#D6336C', '#0F172A', '#2F9E44'] as const;
-export const SHOP_GLYPHS = ['jet', 'bizjet', 'cargo', 'airliner', 'turboprop', 'biplane', 'glider', 'bushplane', 'balloon'] as const;
+export const SHOP_GLYPHS = [
+  'jet', 'fighter', 'bizjet', 'cargo', 'airliner', 'trijet', 'quadjet', 'turboprop', 'quadprop',
+  'biplane', 'glider', 'bushplane', 'gyroplane', 'balloon',
+] as const;
 /** How the badge is lit: flat (free) or one of the 3D finishes. */
 export const EMBLEM_FINISHES = ['flat', 'glossy', 'chrome', 'gold', 'glass'] as const;
 
@@ -41,7 +46,7 @@ export function defaultEmblem(seed: string): Emblem {
   return {
     shape: EMBLEM_SHAPES[h % EMBLEM_SHAPES.length]!,
     color: EMBLEM_COLORS[(h >>> 4) % EMBLEM_COLORS.length]!,
-    glyph: EMBLEM_GLYPHS[(h >>> 9) % (EMBLEM_GLYPHS.length - 1)]!, // never 'initials' by default
+    glyph: DEFAULT_GLYPHS[(h >>> 9) % DEFAULT_GLYPHS.length]!, // never 'initials' by default
   };
 }
 
