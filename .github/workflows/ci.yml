@@ -41,3 +41,12 @@ jobs:
         env: { DO_NOT_TRACK: '1', EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' }
       - run: npm --workspace @airspace/mobile run e2e:web
         env: { DO_NOT_TRACK: '1' }
+      - name: Tester path (npm run try) starts and serves the app
+        run: |
+          npm run try -- --no-open > try.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "The app is running" try.log && break; sleep 5; done
+          cat try.log | tail -20
+          curl -fsS http://127.0.0.1:8099/ | grep -q '<div id="root"'
+          curl -fsS http://127.0.0.1:8099/flights | grep -q '<div id="root"'
+          pkill -INT -f scripts/try-local.ts
+        env: { DO_NOT_TRACK: '1' }
