@@ -86,7 +86,7 @@ export default function EmblemEditor() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {colorsList.map((c, i) => (
                 <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Colour ${i + 1}`} accessibilityState={{ selected: e.color === c }} onPress={() => pick('color', c)}
-                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 4, borderColor: e.color === c ? colors.text : colors.card }} />
+                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: e.color === c ? 4 : 1.5, borderColor: e.color === c ? colors.text : colors.line }} />
               ))}
             </View>
           </Card>
