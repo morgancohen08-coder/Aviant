@@ -1,0 +1,114 @@
+import { AIRCRAFT_CLASSES, gameConfig, type AircraftClass } from '@airspace/core';
+import * as DocumentPicker from 'expo-document-picker';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, Text, View } from 'react-native';
+import { colors } from '../../brand';
+import { Button, Card, ErrorText, Field, H, P, Screen, Segmented } from '../../components/ui';
+import { useSession } from '../../lib/session';
+import { supabase } from '../../lib/supabase';
+import { fmtDate } from '../../lib/time';
+
+interface Flight {
+  id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
+  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null;
+}
+
+const STATUS: Record<string, { label: string; color: string }> = {
+  pending: { label: 'Waiting', color: colors.muted },
+  processing: { label: 'Processing', color: colors.muted },
+  scored: { label: 'Scored', color: colors.ok },
+  flagged: { label: 'On your map, held for review', color: colors.warn },
+  rejected: { label: 'Not scored', color: colors.danger },
+  duplicate: { label: 'Already uploaded', color: colors.muted },
+};
+
+const classLabel = (c: string | null) => (c ? gameConfig.aircraftClasses[c as AircraftClass]?.label ?? c : '');
+
+export default function Flights() {
+  const { session } = useSession();
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [registration, setRegistration] = useState('');
+  const [cls, setCls] = useState<AircraftClass>('trainer');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+
+  const load = useCallback(async () => {
+    const { data, error: e } = await supabase.from('flights')
+      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration')
+      .order('created_at', { ascending: false }).limit(100);
+    if (e) setError(e.message); else setFlights(data as Flight[]);
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const upload = async () => {
+    setError(''); setNote('');
+    const pick = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
+    if (pick.canceled || !pick.assets[0]) return;
+    const asset = pick.assets[0];
+    setBusy(true);
+    try {
+      const bytes = asset.file ? await asset.file.arrayBuffer() : await (await fetch(asset.uri)).arrayBuffer();
+      const safeName = asset.name.replace(/[^A-Za-z0-9._-]/g, '_');
+      const path = `${session!.user.id}/${Date.now()}-${safeName}`;
+      const up = await supabase.storage.from('tracks').upload(path, bytes, { contentType: asset.mimeType ?? 'application/octet-stream' });
+      if (up.error) throw up.error;
+      const { error: e } = await supabase.rpc('submit_flight', { p_file_path: path, p_registration: registration.trim() || null, p_class: cls });
+      if (e) throw e;
+      setNote('Uploaded. Scoring takes a moment; pull to refresh.');
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    const { error: e } = await supabase.from('flights').delete().eq('id', id);
+    if (e) setError(e.message); else load();
+  };
+
+  return (
+    <Screen>
+      <FlatList
+        data={flights}
+        keyExtractor={(f) => f.id}
+        onRefresh={load}
+        refreshing={false}
+        ListHeaderComponent={
+          <Card>
+            <H>Upload a flight</H>
+            <P muted>After you land, export the track (GPX or KML) from your app or device and upload it here.</P>
+            <Field label="Registration (optional, kept private)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
+            <Text style={{ fontSize: 13, color: colors.muted }}>Aircraft class</Text>
+            <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: gameConfig.aircraftClasses[c].label }))} />
+            <Button testID="upload" title={busy ? 'Uploading…' : 'Choose track file'} onPress={upload} disabled={busy} />
+            <ErrorText>{error}</ErrorText>
+            {note ? <P muted>{note}</P> : null}
+          </Card>
+        }
+        ListEmptyComponent={<Card><P muted>No flights yet.</P></Card>}
+        renderItem={({ item: f }) => {
+          const st = STATUS[f.status] ?? { label: f.status, color: colors.muted };
+          return (
+            <Card>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontWeight: '600', color: colors.text }}>{fmtDate(f.started_at ?? f.created_at)}</Text>
+                <Text testID="flight-status" style={{ color: st.color }}>{st.label}</Text>
+              </View>
+              {f.status === 'scored' || f.status === 'flagged' ? (
+                <P muted>
+                  {f.hex_count} hexes, {f.new_hex_count} new · {f.new_airport_count ?? 0} new airports · {classLabel(f.aircraft_class)}{f.class_bumped ? ' (moved up from your choice by the track or register)' : ''}
+                </P>
+              ) : null}
+              {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
+              <Button title="Delete" kind="danger" onPress={() => remove(f.id)} />
+            </Card>
+          );
+        }}
+      />
+    </Screen>
+  );
+}

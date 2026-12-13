@@ -22,3 +22,22 @@ jobs:
         env: { DO_NOT_TRACK: '1' }
       - run: npx vitest run packages/server --testTimeout 60000
         env: { DO_NOT_TRACK: '1' }
+  app-web:
+    # Builds the app for web and drives it in a browser against a local Supabase.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm --workspace @airspace/mobile run typecheck
+      - run: npm run db:start
+        env: { DO_NOT_TRACK: '1' }
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Export web build
+        run: |
+          eval "$(npx supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          EXPO_PUBLIC_SUPABASE_URL=$API_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY npm --workspace @airspace/mobile run export:web
+        env: { DO_NOT_TRACK: '1', EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' }
+      - run: npm --workspace @airspace/mobile run e2e:web
+        env: { DO_NOT_TRACK: '1' }

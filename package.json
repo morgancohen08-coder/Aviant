@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/server --noEmit && tsc -p . --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/server --noEmit && tsc -p . --noEmit && npm --workspace @airspace/mobile run typecheck",
     "samples": "tsx scripts/generate-samples.ts",
     "process": "tsx scripts/process-track.ts",
     "debug-map": "tsx scripts/debug-map.ts",
@@ -17,7 +18,9 @@
     "worker": "tsx packages/server/src/worker.ts",
     "airports": "tsx scripts/import-airports.ts",
     "registry:faa": "tsx scripts/import-faa-registry.ts",
-    "registry:tc": "tsx scripts/import-tc-registry.ts"
+    "registry:tc": "tsx scripts/import-tc-registry.ts",
+    "app:web": "npm --workspace @airspace/mobile run web",
+    "app:e2e": "npm --workspace @airspace/mobile run export:web && npm --workspace @airspace/mobile run e2e:web"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -41,7 +41,15 @@ navigation and not a logbook.
 - Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
 - Weekly crown bonus (3, 2, 1) on its own crowns board, only where at least two pilots competed that week
 
-Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), the app.
+**Milestone 6, first app (in progress):** Expo app in `apps/mobile` (working name Aerohex, set in `apps/mobile/brand.json`)
+
+- Sign in, upload a GPX/KML after landing (with optional private registration and aircraft class), flight list with results and delete
+- Personal map of every hex flown, airport collection, boards (hexes held, new hexes, distance, new airports, crowns) by home airport and month, region crowns this week
+- Profile: display name, home airport, opt-in to the competitive map (off by default), title form, sign out, delete account, data attributions
+- Tested: the web build, end to end in a browser against a local Supabase (`npm run app:e2e`). Not yet run on an iPhone or Android device; the native map needs a development build
+- The basemap needs a tile provider; dev uses the MapLibre demo style
+
+Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), store builds.
 
 ## Data sources and attribution
 
