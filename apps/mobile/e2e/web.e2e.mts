@@ -98,6 +98,7 @@ try {
   await runUntilEmpty(deps);
   // The flight opens by itself once it's scored: the post-flight reveal.
   await page.getByTestId('reveal-skip').waitFor({ timeout: 20000 });
+  await page.getByTestId('head-marker').waitFor({ timeout: 8000 });
   await page.waitForTimeout(2500);
   await shot('2a-reveal-playing');
   await page.getByTestId('reveal-skip').click();
@@ -109,8 +110,14 @@ try {
   if ((await page.getByTestId('reveal-airports').textContent()) !== '2') throw new Error('expected 2 new airports on the reveal');
   if (Number(await page.locator('[data-hex-count]').last().getAttribute('data-hex-count')) !== 72) throw new Error('reveal map should end with 72 hexes');
   await shot('2b-reveal-done');
-  step('post-flight reveal opened by itself: route, 72 new hexes, 2 new stamps, skip works');
+  step('post-flight reveal opened by itself: emblem leads the route, 72 new hexes, 2 new stamps, skip works');
   await page.getByTestId('reveal-done').click();
+  await page.getByTestId('stamp-collect').waitFor();
+  await page.waitForTimeout(1400);
+  if ((await page.getByTestId('collected-stamp').count()) !== 2) throw new Error('expected 2 stamps dropping into the collection');
+  await shot('2c-stamps-collected');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  step('leaving the reveal drops the 2 new stamps into the collection');
   await page.getByTestId('flight-status').filter({ hasText: 'Scored' }).first().waitFor({ timeout: 10000 });
   if ((await page.getByTestId('flight-hexes').first().textContent()) !== '72' || (await page.getByTestId('flight-new-airports').first().textContent()) !== '2') throw new Error('flight card should show 72 hexes and 2 new airports');
   await shot('2-flights');
@@ -118,11 +125,13 @@ try {
   // Replaying from the list plays through to the end without skipping.
   await page.getByTestId('watch-flight').first().click();
   await page.getByTestId('reveal-skip').waitFor();
+  await page.getByTestId('stamp-drop').waitFor({ timeout: 15000 });
   await page.getByTestId('reveal-done').waitFor({ timeout: 20000 });
   await page.getByText('Your map: 72 hexes · 2 airports').waitFor();
   await page.getByTestId('reveal-done').click();
   await page.getByTestId('watch-flight').first().waitFor();
-  step('replay from the flights list plays to the end');
+  if (await page.getByTestId('stamp-collect').count()) throw new Error('a replay should not collect the stamps again');
+  step('replay from the flights list plays to the end, with a stamp drop at each new airport');
 
   await tab('My map');
   await page.getByText('72 hexes flown').waitFor();

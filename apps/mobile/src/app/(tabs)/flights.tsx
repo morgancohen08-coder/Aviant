@@ -58,7 +58,7 @@ export default function Flights() {
       const status = (data as { status: string } | null)?.status;
       if (status === 'scored' || status === 'flagged') {
         setWaitingFor(null); setNote('');
-        router.push(`/flight/${waitingFor}`);
+        router.push(`/flight/${waitingFor}?fresh=1`);
       } else if (!status || ['rejected', 'duplicate', 'error'].includes(status) || ++polls.current > 90) {
         setWaitingFor(null); setNote('');
         load();
@@ -97,7 +97,7 @@ export default function Flights() {
     if (e) { setError(e.message); return; }
     setJoinCode('');
     await load();
-    router.push(`/flight/${data as string}`);
+    router.push(`/flight/${data as string}?fresh=1`);
   };
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

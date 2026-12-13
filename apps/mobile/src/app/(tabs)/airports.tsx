@@ -1,15 +1,13 @@
-import { EMBLEM_COLORS } from '@airspace/core';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Text, useWindowDimensions, View } from 'react-native';
 import { Card, ErrorText, H, Icon, P, Screen, Title } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
+import Stamp from '../../components/Stamp';
 import { colors } from '../../theme';
 
 interface Stamp { airport_ident: string; first_time: string; airports: { name: string; municipality: string } | null }
 
-const tint = (ident: string) => EMBLEM_COLORS[[...ident].reduce((a, c) => a + c.charCodeAt(0), 0) % EMBLEM_COLORS.length]!;
-const tilt = (ident: string) => (([...ident].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9) - 4);
 
 /** The airport collection, as passport stamps: one for each airport landed at or departed from. */
 export default function Airports() {
@@ -41,19 +39,11 @@ export default function Airports() {
           </Card>
         }
         ListEmptyComponent={<Card><H>Your passport is empty</H><P muted>Your first flight stamps the airports you leave from and land at.</P></Card>}
-        renderItem={({ item }) => {
-          const c = tint(item.airport_ident);
-          return (
-            <View style={{ flex: 1 / cols, padding: 6, marginTop: 6 }}>
-              <View style={{ aspectRatio: 1, borderRadius: 999, borderWidth: 4, borderColor: c, alignItems: 'center', justifyContent: 'center', padding: 14, transform: [{ rotate: `${tilt(item.airport_ident)}deg` }], backgroundColor: colors.card }}>
-                <View style={{ position: 'absolute', top: 6, left: 6, right: 6, bottom: 6, borderRadius: 999, borderWidth: 1.5, borderColor: c, borderStyle: 'dashed' }} />
-                <Text testID="stamp" style={{ fontSize: 26, fontWeight: '900', color: c, letterSpacing: 1 }}>{item.airport_ident}</Text>
-                <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: '700', color: colors.text, textAlign: 'center', marginTop: 2 }}>{item.airports?.name}</Text>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: c, marginTop: 4 }}>{item.first_time.slice(0, 10)}</Text>
-              </View>
-            </View>
-          );
-        }}
+        renderItem={({ item }) => (
+          <View style={{ flex: 1 / cols, padding: 8, marginTop: 8 }}>
+            <Stamp testID="stamp" ident={item.airport_ident} name={item.airports?.name} date={item.first_time.slice(0, 10)} />
+          </View>
+        )}
       />
     </Screen>
   );

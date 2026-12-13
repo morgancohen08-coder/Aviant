@@ -1,7 +1,8 @@
 /**
  * The post-flight reveal: the route draws itself, new hexes pop in, hexes
  * taken from other pilots flip with their display name, airports get
- * stamped and the totals tick up. Skippable, and it jumps straight to the
+ * stamped (a stamp drops as the route reaches each new one, and they drop
+ * into the collection again on the way out) and the totals tick up. Skippable, and it jumps straight to the
  * finished picture when the phone asks for reduced motion.
  *
  * Everything shown comes from the server (my_flight_reveal); this screen
@@ -11,7 +12,10 @@ import { cellsToGeoJSON, gameConfig, planReveal, revealFrame, type RevealPlan } 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, Text, View } from 'react-native';
-import { colors } from '../../theme';
+import { colors, space } from '../../theme';
+import Emblem from '../../components/Emblem';
+import { StampCollect, StampDrop, type DropAirport } from '../../components/StampDrop';
+import { getSettings, useSettings } from '../../lib/settings';
 import HexMap from '../../components/HexMap';
 import { Button, ErrorText, Loading, Screen } from '../../components/ui';
 import { routeBounds, textToH3, type HexFeatures } from '../../lib/hexes';
@@ -35,7 +39,8 @@ const durationMs = (vertices: number) => Math.min(10_000, Math.max(5_000, 4_000 
 const FRAME_MS = 50;
 
 export default function Reveal() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // fresh: opened right after scoring, so the new stamps go into the collection on the way out.
+  const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const [data, setData] = useState<RevealData | null>(null);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(0);
@@ -43,9 +48,16 @@ export default function Reveal() {
   const reduceMotion = useRef(false);
   const skipped = useRef(false);
   const pilot = useMyPilot();
+  const settings = useSettings();
+  const [systemStill, setSystemStill] = useState(false);
+  const still = settings.reduceMotion || systemStill;
+  // Stamps waiting to drop during the route, and which have dropped this run.
+  const [drops, setDrops] = useState<DropAirport[]>([]);
+  const dropped = useRef(new Set<string>());
+  const [collecting, setCollecting] = useState(false);
 
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; }).catch(() => {});
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; setSystemStill(v); }).catch(() => {});
     supabase.rpc('my_flight_reveal', { p_flight: id }).then(({ data: d, error: e }) => {
       if (e) setError(e.message);
       else if (!d) setError('Flight not found.');
@@ -72,7 +84,9 @@ export default function Reveal() {
   useEffect(() => {
     if (!plan) return;
     skipped.current = false;
-    if (reduceMotion.current) { setProgress(1); return; }
+    dropped.current = new Set();
+    setDrops([]);
+    if (reduceMotion.current || getSettings().reduceMotion) { setProgress(1); return; }
     const total = durationMs(plan.vertexCount);
     let start: number | null = null, last = 0, raf = 0;
     const tick = (t: number) => {
@@ -92,6 +106,18 @@ export default function Reveal() {
     () => ({ type: 'FeatureCollection', features: (frame?.cells ?? []).map((c) => polygons.get(c.cell)!).filter(Boolean) }),
     [frame, polygons],
   );
+  // A stamp drops each time the route reaches a new airport (not after a skip:
+  // the stamps still drop into the collection on the way out).
+  useEffect(() => {
+    if (!frame || skipped.current || still) return;
+    const fresh = frame.airports.filter((a) => a.isNew && !dropped.current.has(a.ident));
+    if (!fresh.length) return;
+    for (const a of fresh) dropped.current.add(a.ident);
+    const named = fresh.map((a) => ({ ident: a.ident, name: data?.airports.find((x) => x.ident === a.ident)?.name ?? '' }));
+    setDrops((q) => [...q, ...named]);
+  }, [frame, data, still]);
+  const newAirports: DropAirport[] = useMemo(() => (data?.airports ?? []).filter((a) => a.new).map((a) => ({ ident: a.ident, name: a.name })), [data]);
+
   const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo }), [frame, fitTo]);
 
   // The share card: this flight's hexes as a shape, and its numbers. No route, times or registration.
@@ -111,6 +137,7 @@ export default function Reveal() {
   }, [plan, data, pilot]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/flights'));
+  const done = () => (fresh && newAirports.length ? setCollecting(true) : close());
   if (error) return <Screen><View style={{ padding: 16 }}><ErrorText>{error}</ErrorText><Button title="Back" kind="plain" onPress={close} /></View></Screen>;
   if (!data || !frame) return <Screen><Loading /></Screen>;
 
@@ -123,15 +150,16 @@ export default function Reveal() {
         <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} overlay={overlay} />
+        <HexMap hexes={hexes} overlay={overlay} headMarker={pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={38} ring={colors.card} /> : undefined} />
+        {drops[0] ? <StampDrop key={drops[0].ident} airport={drops[0]} still={still} onDone={() => setDrops((q) => q.slice(1))} /> : null}
       </View>
-      <ScrollView style={{ maxHeight: 300, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: 16 }}>
+      <ScrollView style={{ maxHeight: 340, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Stat testID="reveal-new" value={c.newHexes} label={c.newHexes === 1 ? 'new hex' : 'new hexes'} color={colors.accent} />
           <Stat testID="reveal-taken" value={c.takeovers} label="taken" color={colors.rival} />
           <Stat testID="reveal-airports" value={c.newAirports} label={c.newAirports === 1 ? 'new airport' : 'new airports'} color={colors.warn} />
         </View>
-        <Text testID="reveal-totals" style={{ marginTop: 10, color: colors.text, fontSize: 15 }}>
+        <Text testID="reveal-totals" style={{ marginTop: space.sm, color: colors.text, fontSize: 15 }}>
           Your map: {c.totalHexes} {c.totalHexes === 1 ? 'hex' : 'hexes'} · {c.totalAirports} {c.totalAirports === 1 ? 'airport' : 'airports'}
         </Text>
         {frame.takenFrom.map((t) => (
@@ -152,16 +180,17 @@ export default function Reveal() {
         ) : null}
         {frame.done ? (
           <>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.sm }}>
               <View style={{ flex: 1 }}><Button title="Replay" icon="refresh" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
               <View style={{ flex: 1 }}><ShareStory testID="reveal-share" story={story} /></View>
             </View>
-            <Button testID="reveal-done" title="Done" onPress={close} />
+            <Button testID="reveal-done" title="Done" onPress={done} />
           </>
         ) : (
-          <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setProgress(1); }} />
+          <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setDrops([]); setProgress(1); }} />
         )}
       </ScrollView>
+      {collecting ? <StampCollect airports={newAirports} still={still} onDone={close} /> : null}
     </Screen>
   );
 }
