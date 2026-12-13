@@ -20,7 +20,10 @@
     "registry:faa": "tsx scripts/import-faa-registry.ts",
     "registry:tc": "tsx scripts/import-tc-registry.ts",
     "app:web": "npm --workspace @airspace/mobile run web",
-    "app:e2e": "npm --workspace @airspace/mobile run export:web && npm --workspace @airspace/mobile run e2e:web"
+    "app:e2e": "npm --workspace @airspace/mobile run export:web && npm --workspace @airspace/mobile run e2e:web",
+    "try": "tsx scripts/try-local.ts",
+    "try:stop": "supabase stop",
+    "try:reset": "supabase db reset && tsx scripts/try-local.ts --rebuild"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

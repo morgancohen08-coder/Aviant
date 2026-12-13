@@ -5,15 +5,15 @@
  *
  *   npm run e2e:web    (needs `npm run db:start` and a web export in apps/mobile/dist)
  */
-import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import pg from 'pg';
 import { parseOurAirports } from '@airspace/core';
 import { importAirports, runUntilEmpty, supabaseStorage, syncRegions } from '@airspace/server';
 import { localSupabase } from '../../../packages/server/test/helpers.ts';
+import { serveDist } from '../../../scripts/lib/serve-dist.ts';
 
 // Playwright is provided by the environment (CI installs it); load it the CommonJS way so a global install resolves.
 const { chromium } = createRequire(import.meta.url)('playwright') as typeof import('playwright');
@@ -27,14 +27,7 @@ const cfg = localSupabase();
 if (!cfg) throw new Error('Local Supabase is not running (npm run db:start)');
 if (!existsSync(join(DIST, 'index.html'))) throw new Error(`No web export at ${DIST}`);
 
-const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.ttf': 'font/ttf' };
-const server = createServer(async (req, res) => {
-  const path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
-  let file = join(DIST, path);
-  if (!file.startsWith(DIST) || !existsSync(file) || path.endsWith('/')) file = join(DIST, 'index.html'); // single-page fallback
-  res.setHeader('content-type', types[extname(file)] ?? 'application/octet-stream');
-  res.end(await readFile(file));
-}).listen(PORT);
+const server = await serveDist(DIST, PORT);
 
 const db = new pg.Pool({ connectionString: cfg.dbUrl });
 await importAirports(db, parseOurAirports(await readFile(join(ROOT, 'samples/airports/ourairports-alberta.csv'), 'utf8')));
@@ -54,7 +47,7 @@ const step = (s: string) => console.log(`✓ ${s}`);
 const tab = (name: string) => page.getByRole('tab', { name }).or(page.getByRole('link', { name })).first().click();
 
 try {
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`http://127.0.0.1:${PORT}/`);
   const email = `e2e${Date.now()}@example.test`;
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('e2e-password-123');

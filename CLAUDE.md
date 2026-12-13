@@ -35,6 +35,8 @@
 - Users never write results: only the worker (service role / direct DB) writes flights' results, cells and checks. RLS gives users read access to their own rows, plus delete on their own flights.
 - Work queue is the `jobs` table (FOR UPDATE SKIP LOCKED), not pgmq, to keep it portable and testable.
 
+- `npm run try` (scripts/try-local.ts, guide in TRY-IT.md) runs everything locally for testers. It sets `allSeasonsOpen` so old flights score; production never sets it.
+
 ## Conventions
 - `packages/core` must stay runtime-neutral: no `node:` imports, no Buffer. Use TextEncoder and Web Crypto.
 - Import with explicit `.ts` extensions.

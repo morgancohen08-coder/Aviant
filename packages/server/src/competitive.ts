@@ -69,10 +69,10 @@ interface CellRow {
  * taking the best occurrence that day. Distance is credited to the day the
  * flight started, minute by minute with the same weights.
  */
-export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, days: string[], nowMs: number): Promise<void> {
+export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, days: string[], nowMs: number | null): Promise<void> {
   for (const day of days) {
     const season = day.slice(0, 7);
-    if (seasonClosed(season, nowMs)) continue;
+    if (nowMs !== null && seasonClosed(season, nowMs)) continue;
     const dayStart = Date.parse(`${day}T00:00:00Z`);
     // Flights that could cross a hex that day (started up to a day earlier),
     // and the flights in the taper window before those.
@@ -138,7 +138,7 @@ export async function holdersOf(db: pg.Pool | pg.PoolClient, season: string, cel
 /**
  * Score a flight's days and record the hexes it took from other pilots.
  */
-export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowMs: number): Promise<number> {
+export async function scoreFlightCompetitive(db: pg.Pool, flightId: string, nowMs: number | null): Promise<number> {
   const { rows } = await db.query<{ owner: string; started_at: Date | null; ended_at: Date | null }>(
     'select owner, started_at, ended_at from public.flights where id = $1', [flightId]);
   const f = rows[0];

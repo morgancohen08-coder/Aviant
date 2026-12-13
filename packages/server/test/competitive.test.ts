@@ -230,4 +230,11 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect(await points(flightId)).toEqual([]);
     expect(f.new_hex_count).toBe(f.hex_count);
   });
+
+  it('scores an old flight when the local testing switch keeps every season open', async () => {
+    const a = await pilot('Tester');
+    const { flightId } = await env.upload(a, 'cybw-circuits.gpx');
+    await work({ ...deps, now: () => Date.parse('2026-12-12T00:00:00Z'), allSeasonsOpen: true });
+    expect((await points(flightId)).length).toBeGreaterThan(0);
+  });
 });

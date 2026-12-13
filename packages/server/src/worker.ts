@@ -3,7 +3,7 @@ import type { AdsbProvider } from '@airspace/core';
 import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
 import { daysBetween, rescoreDays } from './competitive.ts';
-import { processFlight, retryAdsb, type ProcessDeps } from './process-flight.ts';
+import { processFlight, retryAdsb, seasonClock, type ProcessDeps } from './process-flight.ts';
 import { supabaseStorage } from './storage.ts';
 import { syncRegions } from './regions.ts';
 
@@ -44,7 +44,7 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
     case 'rescore_days': {
       const from = Date.parse(job.payload.from!), to = Date.parse(job.payload.to ?? job.payload.from!);
       // Flights in the following taper window may have been affected too.
-      await rescoreDays(deps.db, job.payload.owner!, daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000), deps.now?.() ?? Date.now());
+      await rescoreDays(deps.db, job.payload.owner!, daysBetween(from, to + gameConfig.scoring.taperWindowHours * 3_600_000), seasonClock(deps));
       return 'rescored';
     }
     case 'delete_file':

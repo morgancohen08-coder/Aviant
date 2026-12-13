@@ -53,6 +53,11 @@ export interface ProcessDeps {
   storage: Storage;
   adsb?: AdsbProvider;
   now?: () => number;
+  /**
+   * Local testing only (`npm run try`): never close a season, so older flights
+   * still score on that month's boards. Production never sets this.
+   */
+  allSeasonsOpen?: boolean;
 }
 
 /** H3 index (hex string) to the bigint form stored in Postgres. */
@@ -195,7 +200,7 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
 
   // ADS-B first: a failed check keeps the flight out of competitive scoring.
   if (flight.registration && deps.adsb) await verifyWithAdsb(deps, flightId, flight.registration, track);
-  if (status === 'scored') await scoreFlightCompetitive(db, flightId, deps.now?.() ?? Date.now());
+  if (status === 'scored') await scoreFlightCompetitive(db, flightId, seasonClock(deps));
   return status;
 }
 
@@ -207,7 +212,7 @@ export async function retryAdsb(deps: ProcessDeps, flightId: string): Promise<st
   if (!f || !f.registration || !deps.adsb || !['scored', 'flagged'].includes(f.status)) return 'skipped';
   const { track } = processTrackFile(await deps.storage.download(f.file_path), { now: deps.now?.() });
   await verifyWithAdsb(deps, flightId, f.registration, track);
-  if (f.status === 'scored') await scoreFlightCompetitive(deps.db, flightId, deps.now?.() ?? Date.now());
+  if (f.status === 'scored') await scoreFlightCompetitive(deps.db, flightId, seasonClock(deps));
   return 'checked';
 }
 
@@ -261,4 +266,9 @@ function airbornePath(track: ValidatedTrack) {
       return out.length >= 2 ? out : [...out, ...out];
     });
   return { type: 'MultiLineString', coordinates: lines };
+}
+
+/** The time used to close seasons, or null when every season stays open (local testing). */
+export function seasonClock(deps: ProcessDeps): number | null {
+  return deps.allSeasonsOpen ? null : deps.now?.() ?? Date.now();
 }
