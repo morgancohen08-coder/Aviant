@@ -274,13 +274,17 @@ try {
   const saved = await page.evaluate(() => localStorage.getItem('aviant.settings.v1') ?? '');
   if (!saved.includes('"theme":"violet"')) throw new Error(`violet theme not saved: ${saved}`);
   if (!page.url().includes('/settings')) throw new Error(`theme change left Settings: ${page.url()}`);
+  if (!(await page.getByTestId('glass-material').textContent())?.includes('frosted blur')) throw new Error('web tab bar should use the blur material');
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await page.waitForTimeout(700);
+  await shot('12b-settings-dark');
   await page.waitForFunction(() => getComputedStyle(document.body.querySelector('[data-testid="theme-sky"]')!).backgroundColor !== 'rgb(255, 255, 255)');
   await page.getByRole('button', { name: 'Auto', exact: true }).click();
   await page.getByTestId('theme-sky').click();
   await page.getByTestId('theme-sky').waitFor();
   await tab('Flights');
-  step('settings: theme and dark mode switch in place; back to the default');
+  await page.locator('[role="tab"][aria-selected="true"]', { hasText: 'Flights' }).waitFor({ timeout: 5000 }).catch(() => { throw new Error('Flights tab should be selected in the glass bar'); });
+  step('settings: theme and dark mode switch in place; back to the default; glass tab bar marks the tab you are on');
 
   // Reviewing held flights: the operator makes us a reviewer; we clear another pilot's held flight.
   const env2 = makeEnv(cfg);

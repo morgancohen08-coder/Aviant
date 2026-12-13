@@ -13,10 +13,20 @@ import { setBlocked, useBlocks } from '../../lib/blocks';
 import { setReturnTab } from '../../lib/returnTab';
 import { updateSettings, useSettings, type Appearance } from '../../lib/settings';
 import { supabase } from '../../lib/supabase';
-import { colors, radius, space, THEMES, triad, type ThemeId } from '../../theme';
+import { colors, radius, space, THEMES, triad, type, type ThemeId } from '../../theme';
+import { glassMaterial } from '../../components/GlassTabBar';
+import { useSolid } from '../../lib/motion';
+
+const MATERIAL_NOTE = {
+  'liquid-glass': "Tab bar: Apple's Liquid Glass.",
+  blur: "Tab bar: frosted blur. Apple's Liquid Glass appears on iPhones with iOS 26 or later.",
+  frosted: 'Tab bar: frosted surface.',
+  solid: 'Tab bar: solid, because Reduce Transparency is on in your phone settings.',
+} as const;
 
 export default function Settings() {
   const settings = useSettings();
+  const solid = useSolid();
   const [name, setName] = useState('');
   const [home, setHome] = useState('');
   const [optIn, setOptIn] = useState(false);
@@ -83,9 +93,10 @@ export default function Settings() {
                 })}
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.lg }}>
-                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Reduce motion (skip reveal animations)</Text>
+                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Reduce motion (no sliding, springs or reveal animations)</Text>
                 <Switch accessibilityLabel="Reduce motion" value={settings.reduceMotion} onValueChange={(v) => updateSettings({ reduceMotion: v })} />
               </View>
+              <Text testID="glass-material" style={[type.small, { color: colors.muted, marginTop: space.md }]}>{MATERIAL_NOTE[glassMaterial(solid)]}</Text>
             </Card>
           </Section>
 

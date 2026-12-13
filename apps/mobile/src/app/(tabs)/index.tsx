@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
+import { useBarRoom } from '../../components/GlassTabBar';
 import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { hexGeoJSON, ownedGeoJSON, type HexFeatures } from '../../lib/hexes';
 import { supabase } from '../../lib/supabase';
@@ -23,6 +24,7 @@ const MODES: { value: Mode; label: string; icon: IconName }[] = [
  * - Club: armor. Each club pilot adds 1, a rival pilot takes 1 off, never 0 once flown; resets monthly.
  */
 export default function MyMap() {
+  const barRoom = useBarRoom();
   const [mode, setMode] = useState<Mode>('personal');
   const [season, setSeason] = useState(currentSeason());
   const [hexes, setHexes] = useState<HexFeatures>(hexGeoJSON([]));
@@ -110,7 +112,7 @@ export default function MyMap() {
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} padding={{ top: 120, bottom: 220, left: 40, right: 40 }} />
+        <HexMap hexes={hexes} padding={{ top: 120, bottom: 220 + barRoom, left: 40, right: 40 }} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
           <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES} floating />
@@ -123,7 +125,7 @@ export default function MyMap() {
           ) : null}
         </View>
         {/* The card at the bottom: what you're looking at, a legend, and what to do next. */}
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom }}>
           <Column>
             <Card style={{ marginBottom: 12 }}>
               {mode === 'personal' ? (

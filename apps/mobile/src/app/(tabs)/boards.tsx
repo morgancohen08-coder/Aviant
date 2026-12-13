@@ -51,7 +51,8 @@ export default function Leaderboards() {
   const [scope, setScope] = useState<Scope>('home');
   const [home, setHome] = useState<string | null>(null);
   const [optIn, setOptIn] = useState(true);
-  const [rows, setRows] = useState<Row[]>([]);
+  // Rows remember which board they belong to, so a stale list never shows under a new heading.
+  const [result, setResult] = useState<{ key: string; rows: Row[] }>({ key: '', rows: [] });
   const [regions, setRegions] = useState<{ id: string; name: string; week: Standing[] }[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,8 +86,10 @@ export default function Leaderboards() {
     });
     if (req !== latest.current) return;
     setLoading(false);
-    if (e) { setError(e.message); setRows([]); } else setRows(data as Row[]);
+    const key = `${kind}|${cat.value}|${per}|${scope}`;
+    if (e) { setError(e.message); setResult({ key, rows: [] }); } else setResult({ key, rows: data as Row[] });
   }, [kind, cat.value, per, scope]);
+  const rows = result.key === `${kind}|${cat.value}|${per}|${scope}` ? result.rows : [];
 
   useFocusEffect(useCallback(() => { load(); blocks.reload(); }, [load, blocks.reload]));
 
