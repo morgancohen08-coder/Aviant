@@ -47,6 +47,9 @@
 - Milestones (`packages/core/src/milestones.ts`): only counts that go up. No streaks that break, nothing for speed, altitude, duty length or time windows.
 - Story cards are 1080x1920 SVG, shared through the system share sheet. Never show the track, registration or exact position, only the hex shape. Instagram's direct Stories link needs a Meta app ID, so it waits for Morgan.
 - ForeFlight hand-off: iOS document types for GPX and KML plus `+native-intent.tsx` route to `/import`; `expo-sharing` adds a share extension (off in `LOCAL_TEST_BUILD`) and Android share target. Untested on a device.
+- Flightradar24: `packages/server/src/fr24.ts`, on when `FR24_API_TOKEN` is set on the worker. Endpoints from FR24's official SDKs (flight-summary/light by registration, then flight-tracks). Registration format and altitude unit unverified; altitude unused.
+- Deploy: Supabase Canada (Central), worker as the root `Dockerfile` on any always-on container host, `npm run cloud:check` before launch (DEPLOY.md). Store steps and privacy labels in STORE.md.
+- User-generated names (guideline 1.2): `blocked_terms` filter via triggers on profiles and teams (keep false positives out: whole-word by default, real names like "Dick Rutan" must pass); `report_content`, `block_pilot`/`my_blocks` by `seed` (md5 of id, never the raw id); `profiles.suspended_at` keeps a pilot off boards. Moderation only through `npm run moderate`.
 
 ## Conventions
 - `packages/core` must stay runtime-neutral: no `node:` imports, no Buffer. Use TextEncoder and Web Crypto.

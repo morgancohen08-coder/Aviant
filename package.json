@@ -27,7 +27,8 @@
     "try:ios": "tsx scripts/try-ios.ts",
     "try:phone": "tsx scripts/try-local.ts --phone",
     "reviewer": "tsx scripts/reviewer.ts",
-    "cloud:check": "tsx scripts/cloud-check.ts"
+    "cloud:check": "tsx scripts/cloud-check.ts",
+    "moderate": "tsx scripts/moderate.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

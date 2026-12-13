@@ -1,7 +1,9 @@
 import { crownTitle, emblemOrDefault, gameConfig, seasonStatus, type TitleStyle } from '@airspace/core';
+import PilotActions, { type Target } from '../../components/PilotActions';
+import { useBlocks } from '../../lib/blocks';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Segmented } from '../../components/ui';
 import Emblem from '../../components/Emblem';
@@ -38,6 +40,8 @@ export default function Boards() {
   // Only the latest request may fill the board: a slow answer for an earlier
   // board or month must not overwrite the one now on screen.
   const latest = useRef(0);
+  const blocks = useBlocks();
+  const [target, setTarget] = useState<Target | null>(null);
   const load = useCallback(async (b: Board) => {
     const req = ++latest.current;
     const stale = () => req !== latest.current;
@@ -70,7 +74,7 @@ export default function Boards() {
     if (e) setError(e.message); else setRows(data as Row[]);
   }, [season]);
 
-  useFocusEffect(useCallback(() => { load(board); }, [board, load]));
+  useFocusEffect(useCallback(() => { load(board); blocks.reload(); }, [board, load, blocks.reload]));
   const def = BOARDS.find((x) => x.value === board)!;
   const myRow = rows.find((r) => r.is_me);
   const status = seasonStatus(season, Date.now());
@@ -98,14 +102,14 @@ export default function Boards() {
           regions.map((r) => (
             <Card key={r.id}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="ribbon" color={colors.fresh} /><H>{r.name} · this week</H></View>
-              {r.week.length === 0 ? <P muted>Unclaimed this week.</P> : r.week.map((s) => (
-                <View key={s.place} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              {r.week.length === 0 ? <P muted>Unclaimed this week.</P> : r.week.filter((s) => !s.seed || !blocks.seeds.has(s.seed)).map((s) => (
+                <Pressable accessibilityRole="button" key={s.place} disabled={s.is_me || !s.seed} accessibilityLabel={`${s.display_name}: report or block`} onPress={() => s.seed && setTarget({ kind: 'pilot', seed: s.seed, name: s.display_name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
                   <Emblem emblem={emblemOrDefault(s.emblem, s.seed ?? s.display_name)} name={s.display_name} size={34} ring={colors.card} />
                   <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
                     {crownTitle(s.place, s.title_style)} {s.display_name}{s.is_me ? ' (you)' : ''}
                   </Text>
                   <Text style={{ color: colors.muted, fontWeight: '700' }}>{Number(s.score).toFixed(1)} hex-days</Text>
-                </View>
+                </Pressable>
               ))}
             </Card>
           ))
@@ -117,8 +121,11 @@ export default function Boards() {
             {board === 'clubs' ? <P muted>Hexes your club holds on the club map this month. Each pilot adds a layer of armor (up to {gameConfig.clubs.maxArmor}).</P> : null}
             {!home && board !== 'clubs' ? <P muted>Set your home airport in Profile to see your airport's boards.</P> : null}
             {(home || board === 'clubs') && rows.length === 0 ? <P muted>Nobody on this board yet this month.</P> : null}
-            {rows.map((r) => (
-              <View key={`${r.rank}-${r.display_name}`} testID="board-row" style={{
+            {rows.filter((r) => !(typeof r.seed === 'string' && blocks.seeds.has(r.seed))).map((r) => (
+              <Pressable accessibilityRole="button" key={`${r.rank}-${r.display_name}`} testID="board-row" disabled={r.is_me}
+                accessibilityLabel={r.is_me ? undefined : `${board === 'clubs' ? String(r.team_name) : r.display_name}: report${board === 'clubs' ? '' : ' or block'}`}
+                onPress={() => setTarget(board === 'clubs' ? { kind: 'club', name: String(r.team_name) } : { kind: 'pilot', seed: String(r.seed), name: r.display_name })}
+                style={{
                 flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 8, marginHorizontal: -8,
                 borderRadius: 12, backgroundColor: r.is_me ? colors.accentSoft : 'transparent',
               }}>
@@ -128,7 +135,7 @@ export default function Boards() {
                   : <Emblem emblem={emblemOrDefault(r.emblem, (r.seed as string) ?? r.display_name)} name={r.display_name} size={34} ring={colors.card} />}
                 <Text style={{ flex: 1, color: colors.text, fontWeight: r.is_me ? '800' : '500', fontSize: 15 }}>{r.display_name}{r.is_me ? (board === 'clubs' ? ' (your club)' : ' (you)') : ''}</Text>
                 <Text style={{ color: colors.text, fontWeight: '800' }}>{String(r[def.col!])} <Text style={{ color: colors.muted, fontWeight: '600' }}>{def.unit}</Text></Text>
-              </View>
+              </Pressable>
             ))}
             {myRow && pilot ? <ShareStory testID="board-share" label={`Share your #${myRow.rank}`} story={{
               kind: 'rank',
@@ -140,7 +147,8 @@ export default function Boards() {
             }} /> : null}
           </Card>
         )}
-        <Card><P muted>Seasons and days run on Zulu time. Points count fully for your first 4 airborne hours in any 12, then taper to zero at 5.</P></Card>
+        <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={blocks.reload} />
+        <Card><P muted>Tap a pilot or club to report a name or block a pilot. Seasons and days run on Zulu time. Points count fully for your first 4 airborne hours in any 12, then taper to zero at 5.</P></Card>
         </Column>
       </ScrollView>
     </Screen>

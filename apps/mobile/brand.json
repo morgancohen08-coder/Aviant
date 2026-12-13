@@ -2,5 +2,8 @@
   "name": "Aviant",
   "slug": "aviant",
   "scheme": "aviant",
-  "bundleId": "app.aviant.mobile"
+  "bundleId": "app.aviant.mobile",
+  "supportEmail": "",
+  "privacyPolicyUrl": "",
+  "termsUrl": ""
 }

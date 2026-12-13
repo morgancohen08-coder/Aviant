@@ -11,3 +11,7 @@ export const APP_SCHEME = brand.scheme;
 
 // Colours, type and dark mode live in theme.ts.
 export { colors } from './theme';
+/** Filled in before launch (STORE.md). Empty means "not set yet": the app says so plainly. */
+export const SUPPORT_EMAIL: string = brand.supportEmail;
+export const PRIVACY_URL: string = brand.privacyPolicyUrl;
+export const TERMS_URL: string = brand.termsUrl;

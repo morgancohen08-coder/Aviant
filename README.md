@@ -72,9 +72,16 @@ navigation and not a logbook.
 - Dark basemap: `EXPO_PUBLIC_MAP_STYLE_URL_DARK`, default OpenFreeMap `/styles/dark` (URL not verified in their docs); the map falls back to the light style if it fails to load
 - Screenshots of every screen: `SHOTS_DIR=<dir> npx tsx e2e/screens.e2e.mts` in `apps/mobile` (after a web export)
 
+**Milestone 10, launch prep:**
+
+- Flightradar24 adapter (`packages/server/src/fr24.ts`): built from Flightradar24's own SDKs, tested against a stand-in, switched on by `FR24_API_TOKEN` on the worker. Never run with a real token yet
+- Worker container (`Dockerfile`), read-only readiness check (`npm run cloud:check`) and the cloud guide [DEPLOY.md](DEPLOY.md)
+- Safety for names others see (App Store guideline 1.2): a name filter, report and block from any board row, blocked pilots in Profile, and operator moderation (`npm run moderate -- reports`). Suspended pilots leave the boards; their own map stays
+- Original app icon (`scripts/make-icons.mjs`), support contact and policy links from `brand.json`, and the store guide with privacy-label answers [STORE.md](STORE.md)
+
 **Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
 
-Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), store builds.
+Not done yet (needs Morgan's accounts): a real Flightradar24 token, the cloud project, store builds, and testing on a real iPhone.
 
 ## Data sources and attribution
 

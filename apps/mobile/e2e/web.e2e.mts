@@ -227,6 +227,38 @@ try {
   await other.db.end();
   step('shared flight: joined with a crew code, reveal played, both flights listed, own flight offers a code');
 
+  // Safety (App Store 1.2): offensive names are refused; another pilot can be reported and blocked.
+  await tab('Profile');
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'E2E Pilot'));
+  await page.waitForTimeout(500); // let the other profile requests land before typing
+  await page.getByLabel('Display name (shown on boards)').fill('Sh1t Pilot');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText(/isn't allowed on Aviant/).waitFor({ timeout: 10000 });
+  await page.getByLabel('Display name (shown on boards)').fill('E2E Pilot');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await db.query('update public.profiles set competitive_opt_in = true, home_airport = $2 where id = $1', [bee.id, apt]);
+  await runUntilEmpty(deps);
+  await tab('Boards');
+  await page.getByRole('button', { name: 'New hexes', exact: true }).click();
+  await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Bee Instructor: report or block' }).click();
+  await page.getByTestId('report-name').click();
+  await page.getByTestId('pilot-actions-done').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const reported = (await db.query<{ n: number }>(`select count(*)::int as n from public.reports where target_pilot = $1 and reason = 'name'`, [bee.id])).rows[0]!.n;
+  if (reported !== 1) throw new Error(`report not stored: ${reported}`);
+  await page.getByRole('button', { name: 'Bee Instructor: report or block' }).click();
+  await page.getByTestId('block-pilot').click();
+  await page.getByTestId('pilot-actions-done').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByText('Bee Instructor', { exact: true }).waitFor({ state: 'detached', timeout: 10000 });
+  await tab('Profile');
+  await page.getByTestId('blocked-pilots').getByText('Bee Instructor').waitFor({ timeout: 10000 });
+  await page.getByTestId('blocked-pilots').getByRole('button', { name: 'Unblock', exact: true }).click();
+  await page.getByTestId('blocked-pilots').waitFor({ state: 'detached', timeout: 10000 });
+  await tab('Flights'); // leave Profile so it reloads next time
+  step('safety: offensive name refused; reported and blocked another pilot, then unblocked');
+
   // Reviewing held flights: the operator makes us a reviewer; we clear another pilot's held flight.
   const env2 = makeEnv(cfg);
   const heldPilot = await env2.newPilot();
