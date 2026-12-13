@@ -195,6 +195,32 @@ for (const [file, cruise, alt, seed] of [
   write('long-day-cybw-loop.gpx', toGpx(pts, 'Long day loop'));
 }
 
+// 8d. A drive from Springbank's apron to Banff's, over a mountain road that
+// climbs about 3,000 ft in 25 minutes at highway speed. On altitude above its
+// own ends it looks airborne; against the two airports' elevations the climb
+// and descent are far too gradual for an aeroplane.
+{
+  const CYBA = { lat: 51.208222, lon: -115.540624, elevFt: 4583 };
+  const apron = off(CYBW, 0.35, -0.2);
+  const bApron = off(CYBA, 0.2, 0.2);
+  const pts = simulate({
+    start: { ...apron, altFt: CYBW.elevFt },
+    startTime: '2026-11-25T16:00:00Z',
+    legs: [
+      hold(apron, CYBW.elevFt, 120),
+      { to: off(CYBW, 0.8, -0.8), altFt: CYBW.elevFt, speedKt: 20 },
+      { to: off(CYBW, 6, -30), altFt: CYBW.elevFt + 1500, speedKt: 52 },
+      { to: off(CYBW, 9, -50), altFt: CYBW.elevFt + 3000, speedKt: 50 },
+      { to: off(CYBA, -2, 12), altFt: CYBA.elevFt + 300, speedKt: 52 },
+      { to: off(CYBA, 0.6, 1.2), altFt: CYBA.elevFt, speedKt: 45 },
+      { to: bApron, altFt: CYBA.elevFt, speedKt: 15 },
+      hold(bApron, CYBA.elevFt, 120),
+    ],
+    seed: 111,
+  });
+  write('mountain-drive-cybw-cyba.gpx', toGpx(pts, 'Mountain drive from Springbank to Banff'));
+}
+
 // 9. Files that are not usable tracks.
 write('route-only.gpx', `<?xml version="1.0"?>
 <gpx version="1.1" creator="planner" xmlns="http://www.topografix.com/GPX/1/1">

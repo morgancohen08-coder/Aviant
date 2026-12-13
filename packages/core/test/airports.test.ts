@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseCcar, classFromRegister, groundStops, nearestAirport, normalizeRegistration, parseCsv, parseFaaAcftRef, parseFaaMaster, parseOurAirports, processTrackFile } from '../src/index.ts';
+import { airportClimbCheck, parseCcar, classFromRegister, groundStops, nearestAirport, normalizeRegistration, parseCsv, parseFaaAcftRef, parseFaaMaster, parseOurAirports, processTrackFile } from '../src/index.ts';
 
 const SAMPLES = join(import.meta.dirname, '..', '..', '..', 'samples');
 const text = (p: string) => readFileSync(join(SAMPLES, p), 'utf8');
@@ -83,5 +83,25 @@ describe('Canadian register (Transport Canada CCAR)', () => {
     expect(by['C-FSRT']!.aircraftClass).toBe('high_performance'); // SR22T, from modelClasses
     expect(by['C-GTRN']!.aircraftClass).toBeNull(); // single piston, no speed: claim and track decide
     expect(by['C-GJET']!.aircraftClass).toBeNull(); // jet
+  });
+});
+
+describe('ground-travel check against airport elevation', () => {
+  const elev = (ident: string) => airports.find((a) => a.ident === ident)!.elevationFt;
+  const check = (file: string) => {
+    const t = run(file);
+    const stops = groundStops(t);
+    const dep = stops.find((s) => s.kind === 'departure'), arr = stops.find((s) => s.kind === 'landing');
+    return airportClimbCheck(t, dep ? nearestAirport(dep, airports)?.elevationFt ?? null : null, arr ? nearestAirport(arr, airports)?.elevationFt ?? null : null);
+  };
+  it('passes real-looking flights at both ends', () => {
+    for (const f of ['cybw-circuits.gpx', 'cybw-cyqf.gpx', 'fast-piston-cybw-cyqf.gpx', 'turboprop-cybw-cyqf.gpx', 'long-day-cybw-loop.gpx']) {
+      expect(check(f), f).toEqual({ departureOk: true, arrivalOk: true });
+    }
+  });
+  it('catches a mountain drive between two airports that the track-only check let through', () => {
+    expect(run('mountain-drive-cybw-cyba.gpx').segments.some((s) => s.airborne)).toBe(true);
+    expect(elev('CYBA')).toBe(4583);
+    expect(check('mountain-drive-cybw-cyba.gpx')).toEqual({ departureOk: false, arrivalOk: false });
   });
 });

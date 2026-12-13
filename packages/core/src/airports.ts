@@ -1,6 +1,6 @@
 import { gameConfig } from './config.ts';
 import { parseCsvObjects } from './csv.ts';
-import { distanceKm, KM_PER_NM } from './geo.ts';
+import { distanceKm, FT_PER_M, KM_PER_NM } from './geo.ts';
 import type { ValidatedTrack } from './types.ts';
 
 export interface Airport {
@@ -81,4 +81,27 @@ export function nearestAirport(p: { lat: number; lon: number }, airports: Airpor
     if (d <= bestKm) { best = a; bestKm = d; }
   }
   return best;
+}
+
+/**
+ * Did the track climb away from (and descend into) the airports at its ends
+ * like an aeroplane? Each result is null when that end's airport isn't known.
+ * Altitudes are GPS altitudes; the margin is generous for GPS error.
+ */
+export function airportClimbCheck(track: ValidatedTrack, departureElevFt: number | null, arrivalElevFt: number | null): { departureOk: boolean | null; arrivalOk: boolean | null } {
+  const cfg = gameConfig.airports;
+  const air = track.segments.filter((s) => s.airborne);
+  if (air.length === 0) return { departureOk: null, arrivalOk: null };
+  const pts = air.flatMap((s) => s.points);
+  const t0 = pts[0]!.t, t1 = pts[pts.length - 1]!.t;
+  const maxFt = (from: number, to: number) => {
+    let m = -Infinity;
+    for (const p of pts) if (p.t >= from && p.t <= to && p.altM !== null) m = Math.max(m, p.altM * FT_PER_M);
+    return m;
+  };
+  const w = cfg.climbWindowSec * 1000;
+  return {
+    departureOk: departureElevFt == null ? null : maxFt(t0, t0 + w) >= departureElevFt + cfg.climbAboveFieldFt,
+    arrivalOk: arrivalElevFt == null ? null : maxFt(t1 - w, t1) >= arrivalElevFt + cfg.climbAboveFieldFt,
+  };
 }

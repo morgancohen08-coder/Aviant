@@ -43,7 +43,9 @@
 - Schema changes go in a new file in `supabase/migrations/`; never edit an applied migration once it is on main.
 - Backend tests need `npm run db:start`; they skip themselves otherwise.
 
-## Known limits (milestone 1)
-- Ground-travel check uses altitude relative to the track's own ground points; no terrain model yet. A drive over a high mountain pass could pass. Airport elevations (milestone 3) will tighten it.
+- Ground-travel check, second stage (server): within 180 s of leaving the ground at a known airport the track must be 500 ft above that airport's elevation, and likewise before touchdown. Both ends known and both failing → rejected GROUND_TRAVEL; one failing → flag WEAK_CLIMB (held for review). No known airport at either end → no extra check (fair to off-airport and unlisted strips).
+
+## Known limits
+- No terrain model. A drive over a mountain pass that starts or ends away from any listed airport is only caught by the track-only check.
 - Fabrication flags catch generated straight lines, not careful fakes.
 - KML layout is based on the gx:Track standard; real ForeFlight exports are untested.

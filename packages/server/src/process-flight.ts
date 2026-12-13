@@ -1,6 +1,7 @@
 import {
   AIRCRAFT_CLASSES,
   groundStops,
+  airportClimbCheck,
   normalizeRegistration,
   airborneSecondsBefore, airborneDistanceProfile,
   compareWithAdsb,
@@ -18,6 +19,27 @@ import {
 import type pg from 'pg';
 import { scoreFlightCompetitive } from './competitive.ts';
 import type { Storage } from './storage.ts';
+
+async function reject(db: pg.Pool, flightId: string, e: TrackError, sha: string): Promise<string> {
+  await db.query(
+    `update public.flights set status = 'rejected', rejection_code = $2, rejection_message = $3,
+       file_sha256 = $4, config_version = $5, processed_at = now() where id = $1`,
+    [flightId, e.code, e.message, sha, gameConfig.version],
+  );
+  return 'rejected';
+}
+
+/** Nearest airport within the visit radius, from the airports table. */
+export async function nearestAirportInDb(db: pg.Pool | pg.PoolClient, lat: number, lon: number): Promise<{ ident: string; elevation_ft: number | null } | null> {
+  const { rows } = await db.query<{ ident: string; elevation_ft: number | null }>(
+    `select a.ident, a.elevation_ft from public.airports a
+     where extensions.st_dwithin(a.geog, extensions.st_setsrid(extensions.st_makepoint($2, $1), 4326)::extensions.geography, $3)
+     order by a.geog operator(extensions.<->) extensions.st_setsrid(extensions.st_makepoint($2, $1), 4326)::extensions.geography
+     limit 1`,
+    [lat, lon, gameConfig.airports.visitRadiusNm * 1852],
+  );
+  return rows[0] ?? null;
+}
 
 /** Class from the national register for this registration, if we have it. */
 export async function lookupRegistryClass(db: pg.Pool | pg.PoolClient, registration: string): Promise<AircraftClass | null> {
@@ -66,12 +88,7 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
     result = processTrackFile(bytes, { now: deps.now?.() });
   } catch (e) {
     if (!(e instanceof TrackError)) throw e;
-    await db.query(
-      `update public.flights set status = 'rejected', rejection_code = $2, rejection_message = $3,
-         file_sha256 = $4, config_version = $5, processed_at = now() where id = $1`,
-      [flightId, e.code, e.message, sha, gameConfig.version],
-    );
-    return 'rejected';
+    return reject(db, flightId, e, sha);
   }
   const { track, cells } = result;
 
@@ -88,13 +105,23 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
   );
   if (overlap.rows[0]) return markDuplicate(db, flightId, overlap.rows[0].id, sha);
 
+  // Airports at the ground stops, and the climb check against their elevations.
+  const stops = groundStops(track);
+  const stopAirports = await Promise.all(stops.map((st) => nearestAirportInDb(db, st.lat, st.lon)));
+  const depAirport = stopAirports[stops.findIndex((st) => st.kind === 'departure')] ?? null;
+  const arrAirport = stopAirports[stops.findIndex((st) => st.kind === 'landing')] ?? null;
+  const climb = airportClimbCheck(track, depAirport?.elevation_ft ?? null, arrAirport?.elevation_ft ?? null);
+  if (climb.departureOk === false && climb.arrivalOk === false) {
+    return reject(db, flightId, new TrackError('GROUND_TRAVEL', 'This looks like ground travel, not a flight: it left and arrived at airports without climbing or descending like an aircraft. If it was a flight, start recording before take-off and stop after landing.'), sha);
+  }
+  if (climb.departureOk === false || climb.arrivalOk === false) track.flags.push('WEAK_CLIMB');
+
   const status = isSuspicious(track.flags) ? 'flagged' : 'scored';
   // The class is never lower than the pilot's claim, the register's type, or the track's speed.
   const registryClass = flight.registration ? await lookupRegistryClass(db, flight.registration) : null;
   const floor = registryClass && AIRCRAFT_CLASSES.indexOf(registryClass) > AIRCRAFT_CLASSES.indexOf(flight.claimed_class) ? registryClass : flight.claimed_class;
   const inferred = inferClass(track, floor);
   const cls = { ...inferred, bumped: AIRCRAFT_CLASSES.indexOf(inferred.cls) > AIRCRAFT_CLASSES.indexOf(flight.claimed_class) };
-  const stops = groundStops(track);
   const fingerprint = await trackFingerprint(track.points);
   const client = await db.connect();
   let newHexes = 0;
@@ -126,16 +153,13 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
 
     // Airports: each ground stop within the visit radius of an airport is a visit.
     await client.query('delete from public.flight_visits where flight_id = $1', [flightId]);
-    for (const stop of stops) {
+    for (const [i, stop] of stops.entries()) {
+      const apt = stopAirports[i];
+      if (!apt) continue;
       await client.query(
         `insert into public.flight_visits (flight_id, airport_ident, kind, visited_at)
-         select $1, a.ident, $2, to_timestamp($3 / 1000.0)
-         from public.airports a
-         where extensions.st_dwithin(a.geog, extensions.st_setsrid(extensions.st_makepoint($5, $4), 4326)::extensions.geography, $6)
-         order by a.geog operator(extensions.<->) extensions.st_setsrid(extensions.st_makepoint($5, $4), 4326)::extensions.geography
-         limit 1
-         on conflict do nothing`,
-        [flightId, stop.kind, stop.t, stop.lat, stop.lon, gameConfig.airports.visitRadiusNm * 1852],
+         values ($1, $2, $3, to_timestamp($4 / 1000.0)) on conflict do nothing`,
+        [flightId, apt.ident, stop.kind, stop.t],
       );
     }
     const newAirports = (await client.query(

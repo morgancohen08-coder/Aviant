@@ -7,7 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 export const gameConfig = {
-  version: '2026-12-13.5',
+  version: '2026-12-13.6',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -67,6 +67,15 @@ export const gameConfig = {
     /** OurAirports types we import. Heliports, balloonports and closed fields are left out. */
     types: ['large_airport', 'medium_airport', 'small_airport', 'seaplane_base'] as readonly string[],
     countries: ['CA', 'US'] as readonly string[],
+    /**
+     * Ground-travel check against airport elevation: within this many seconds
+     * of leaving the ground at a known airport, the track must be at least
+     * `climbAboveFieldFt` above that airport's published elevation (about
+     * 170 ft/min, well below any aeroplane's climb), and likewise in the
+     * seconds before touching down. A drive up a mountain road is far slower.
+     */
+    climbWindowSec: 180,
+    climbAboveFieldFt: 500,
   },
 
   scoring: {

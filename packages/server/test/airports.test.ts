@@ -51,6 +51,16 @@ describe.runIf(cfg)('airports and aircraft types (local Supabase)', () => {
     expect((await flight(second.flightId)).new_airport_count).toBe(0);
   });
 
+  it('rejects a mountain drive between two airports, using their elevations', async () => {
+    const a = await pilot('Driver');
+    const { flightId } = await env.upload(a, 'mountain-drive-cybw-cyba.gpx');
+    await work();
+    const f = await flight(flightId);
+    expect(f.status).toBe('rejected');
+    expect(f.rejection_code).toBe('GROUND_TRAVEL');
+    expect(await stamps(a)).toEqual([]);
+  });
+
   it('lets pilots read airport data but not each other’s stamps', async () => {
     const a = await pilot('Private');
     await env.upload(a, 'cybw-cyqf.gpx');

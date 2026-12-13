@@ -42,7 +42,7 @@ export class TrackError extends Error {
   }
 }
 
-export type TrackFlag = 'CONSTANT_SPEED' | 'NO_GPS_NOISE';
+export type TrackFlag = 'CONSTANT_SPEED' | 'NO_GPS_NOISE' | 'WEAK_CLIMB';
 
 export interface Segment {
   points: TrackPoint[];
