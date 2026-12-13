@@ -23,6 +23,7 @@ import { heldReason } from '../../lib/held';
 import { supabase } from '../../lib/supabase';
 import { useMyPilot } from '../../lib/pilot';
 import ShareStory from '../../components/ShareStory';
+import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import type { Story } from '../../components/StoryCard';
 import { fmtDate } from '../../lib/time';
 import { flightStory } from '../../lib/flightStory';
@@ -119,6 +120,15 @@ export default function Reveal() {
   }, [frame, data, still]);
   const newAirports: DropAirport[] = useMemo(() => (data?.airports ?? []).filter((a) => a.new).map((a) => ({ ident: a.ident, name: a.name })), [data]);
 
+  // Which way the aircraft points: along the last stretch of the route drawn so far.
+  const heading = useMemo(() => {
+    const lines = frame?.lines ?? [];
+    const l = lines[lines.length - 1];
+    if (!l || l.length < 2) return 0;
+    const [a, b] = [l[Math.max(0, l.length - 4)]!, l[l.length - 1]!];
+    const dx = (b[0] - a[0]) * Math.cos((b[1] * Math.PI) / 180), dy = b[1] - a[1];
+    return dx === 0 && dy === 0 ? 0 : (Math.atan2(dx, dy) * 180) / Math.PI;
+  }, [frame]);
   const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo }), [frame, fitTo]);
 
   // The share card: this flight's hexes as a shape, and its numbers. No route, times or registration.
@@ -138,7 +148,7 @@ export default function Reveal() {
         <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} overlay={overlay} headMarker={pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={38} ring={colors.card} /> : undefined} />
+        <HexMap hexes={hexes} overlay={overlay} headMarker={pilot ? <AircraftAvatar testID="reveal-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={54} heading={heading} /> : undefined} />
         {drops[0] ? <StampDrop key={drops[0].ident} airport={drops[0]} still={still} onDone={() => setDrops((q) => q.slice(1))} /> : null}
       </View>
       <ScrollView style={{ maxHeight: 340, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>

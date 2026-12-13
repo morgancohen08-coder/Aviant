@@ -150,13 +150,19 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
        values ($1, extensions.st_setsrid(extensions.st_geomfromgeojson($2), 4326))`,
       [flightId, JSON.stringify(airbornePath(track))],
     );
-    const ins = await client.query(
+    // A hex's first time is the earliest flight over it, whatever order the files
+    // arrive in: an older flight uploaded later moves it back (so uploading in a
+    // different order, or deleting and uploading again, never makes old hexes
+    // count as new this week). New hexes are the ones that weren't on the map.
+    const ins = await client.query<{ inserted: boolean }>(
       `insert into public.personal_cells (owner, cell, first_flight_id, first_time)
        select $1, cell, flight_id, first_time from public.flight_cells where flight_id = $2
-       on conflict (owner, cell) do nothing`,
+       on conflict (owner, cell) do update set first_time = excluded.first_time, first_flight_id = excluded.first_flight_id
+         where excluded.first_time < public.personal_cells.first_time
+       returning (xmax = 0) as inserted`,
       [flight.owner, flightId],
     );
-    newHexes = ins.rowCount ?? 0;
+    newHexes = ins.rows.filter((r) => r.inserted).length;
 
     // Airports: each ground stop within the visit radius of an airport is a visit.
     await client.query('delete from public.flight_visits where flight_id = $1', [flightId]);
@@ -169,13 +175,15 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
         [flightId, apt.ident, stop.kind, stop.t],
       );
     }
-    const newAirports = (await client.query(
+    const newAirports = (await client.query<{ inserted: boolean }>(
       `insert into public.personal_airports (owner, airport_ident, first_flight_id, first_time)
        select distinct on (airport_ident) $1, airport_ident, flight_id, visited_at from public.flight_visits
        where flight_id = $2 order by airport_ident, visited_at
-       on conflict (owner, airport_ident) do nothing`,
+       on conflict (owner, airport_ident) do update set first_time = excluded.first_time, first_flight_id = excluded.first_flight_id
+         where excluded.first_time < public.personal_airports.first_time
+       returning (xmax = 0) as inserted`,
       [flight.owner, flightId],
-    )).rowCount ?? 0;
+    )).rows.filter((r) => r.inserted).length;
 
     await client.query(
       `update public.flights set new_airport_count = $2, registry_class = $3 where id = $1`,

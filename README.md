@@ -91,6 +91,13 @@ navigation and not a logbook.
 - Map: Calgary sector borders and tappable names that zoom in and show this week's crowns
 - Share cards in five styles (Sky, Midnight, Sunset, Paper, and Clear, a transparent sticker), laid out inside Instagram's safe area. A small share button on every earned achievement and every flight
 
+**Milestone 13, Morgan's second round:**
+
+- Your aircraft: the emblem symbol is now always an aircraft (single engine, twin, seaplane and helicopter free; fighter, business jet, cargo jet, airliner, turboprop, biplane, glider, bush plane and balloon in the shop), drawn top-down with 3D shading in your colour. It's your animated map avatar: propellers spin, it floats over its shadow, it points along the route on the reveal and waits where your latest flight ended
+- Flight share cards lead with the route flown, like a run on Strava (a switch hides it), distance as the headline and hex counts at the bottom; wider margins on every card
+- A short bio on your profile (filtered like names; others see it only on a public profile)
+- Upload order can't be gamed: deleting a flight and uploading it again restores exactly the same totals, and an older flight uploaded later no longer makes its hexes "new this week"
+
 **Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
 
 Not done yet (needs Morgan's accounts): a real Flightradar24 token, the cloud project, store builds, in-app purchases for coin packs, a Meta app ID for direct Instagram Stories sharing, and testing on a real iPhone.

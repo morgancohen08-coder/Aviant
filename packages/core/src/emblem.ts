@@ -5,7 +5,13 @@
  */
 export const EMBLEM_SHAPES = ['hex', 'circle', 'shield', 'diamond'] as const;
 export const EMBLEM_COLORS = ['#1C5CFF', '#E8452C', '#00A884', '#FFB400', '#8A3FFC', '#FF3D7F', '#0B7285', '#2B2D42', '#F76707', '#5C940D'] as const;
-export const EMBLEM_GLYPHS = ['plane', 'star', 'mountain', 'bolt', 'compass', 'wave', 'sun', 'feather', 'initials'] as const;
+/**
+ * The symbol is an aircraft (Morgan: aircraft only, no stars or mountains). It
+ * also chooses the pilot's animated map avatar. 'plane' is the single engine.
+ */
+export const EMBLEM_GLYPHS = ['plane', 'twin', 'floatplane', 'helicopter', 'initials'] as const;
+/** Symbols retired in favour of aircraft; stored emblems that used them became 'plane'. */
+export const RETIRED_GLYPHS = ['star', 'mountain', 'bolt', 'compass', 'wave', 'sun', 'feather'] as const;
 
 /**
  * Shop extras, bought with coins earned in the game (never with money that
@@ -15,7 +21,7 @@ export const EMBLEM_GLYPHS = ['plane', 'star', 'mountain', 'bolt', 'compass', 'w
  */
 export const SHOP_SHAPES = ['roundel', 'wings', 'octagon'] as const;
 export const SHOP_COLORS = ['#00B4D8', '#C9A227', '#9AA5B1', '#D6336C', '#0F172A', '#2F9E44'] as const;
-export const SHOP_GLYPHS = ['jet', 'airliner', 'biplane', 'floatplane', 'helicopter', 'glider', 'bushplane', 'balloon'] as const;
+export const SHOP_GLYPHS = ['jet', 'bizjet', 'cargo', 'airliner', 'turboprop', 'biplane', 'glider', 'bushplane', 'balloon'] as const;
 /** How the badge is lit: flat (free) or one of the 3D finishes. */
 export const EMBLEM_FINISHES = ['flat', 'glossy', 'chrome', 'gold', 'glass'] as const;
 
@@ -41,7 +47,9 @@ export function defaultEmblem(seed: string): Emblem {
 
 /** The stored value if it's a valid emblem, else the default for the seed. */
 export function emblemOrDefault(value: unknown, seed: string): Emblem {
-  const v = value as Partial<Emblem> | null;
+  let v = value as Partial<Emblem> | null;
+  // An emblem saved before the symbols became aircraft keeps its shape and colour.
+  if (v && (RETIRED_GLYPHS as readonly string[]).includes(v.glyph as string)) v = { ...v, glyph: 'plane' };
   if (v && (ALL_SHAPES as readonly string[]).includes(v.shape as string)
     && (ALL_COLORS as readonly string[]).includes(v.color as string)
     && (ALL_GLYPHS as readonly string[]).includes(v.glyph as string)

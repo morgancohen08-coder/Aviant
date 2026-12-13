@@ -113,6 +113,7 @@ try {
   // The flight opens by itself once it's scored: the post-flight reveal.
   await page.getByTestId('reveal-skip').waitFor({ timeout: 20000 });
   await page.getByTestId('head-marker').waitFor({ timeout: 8000 });
+  await page.getByTestId('reveal-avatar').waitFor({ timeout: 8000 });
   await page.waitForTimeout(2500);
   await shot('2a-reveal-playing');
   await page.getByTestId('reveal-skip').click();
@@ -124,10 +125,21 @@ try {
   if ((await page.getByTestId('reveal-airports').textContent()) !== '2') throw new Error('expected 2 new airports on the reveal');
   if (Number(await page.locator('[data-hex-count]').last().getAttribute('data-hex-count')) !== 72) throw new Error('reveal map should end with 72 hexes');
   await shot('2b-reveal-done');
-  step('post-flight reveal opened by itself: emblem leads the route, 72 new hexes, 2 new stamps, skip works');
+  step('post-flight reveal opened by itself: your aircraft leads the route, 72 new hexes, 2 new stamps, skip works');
   // Share card: five styles; Clear exports with a see-through background, inside the safe area.
   await page.getByTestId('reveal-share').click();
   await page.getByTestId('story-card').waitFor();
+  // The flight card leads with the route (a switch hides it) and puts distance up top.
+  if ((await page.locator('[data-testid="story-card"] polyline').count()) < 1) throw new Error('flight card should draw the route');
+  // …big, like a run on Strava: the route fills most of the card's height (the card is 480 px tall here).
+  const routeBox = await page.locator('[data-testid="story-card"] polyline').last().boundingBox();
+  if (!routeBox || routeBox.height < 120) throw new Error(`route should be drawn large on the card: ${JSON.stringify(routeBox)}`);
+  if (!/NM/.test((await page.getByTestId('story-card').textContent()) ?? '')) throw new Error('flight card headline should be the distance');
+  await shot('2c2-story-route');
+  await page.getByTestId('story-route').click();
+  await page.waitForTimeout(300);
+  if ((await page.locator('[data-testid="story-card"] polyline').count()) !== 0) throw new Error('Show route off should hide the route');
+  await page.getByTestId('story-route').click();
   const cornerAlpha = () => page.evaluate(async () => {
     const svg = document.querySelector('[data-testid="story-card"] svg') as SVGSVGElement;
     const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -191,6 +203,14 @@ try {
 
   await tab('Profile');
   await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();
+  // A short bio, filtered like names.
+  await page.getByTestId('bio').click();
+  await page.getByTestId('bio-input').fill('Sh1t landings only');
+  await page.getByTestId('bio-save').click();
+  await page.getByText(/bio isn't allowed/).waitFor({ timeout: 10000 });
+  await page.getByTestId('bio-input').fill('Weekend flyer out of Springbank.');
+  await page.getByTestId('bio-save').click();
+  await page.getByTestId('bio').filter({ hasText: 'Weekend flyer out of Springbank.' }).waitFor();
   await page.getByTestId('lifetime-stats').getByText('day flown').waitFor();
   await page.getByTestId('milestones-count').waitFor();
   await page.getByTestId('title-captain').waitFor();
@@ -209,7 +229,7 @@ try {
   await page.getByTestId('milestone-share').first().click();
   await page.getByTestId('story-card').waitFor();
   await page.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).first().click();
-  step(`profile: lifetime totals, milestones (${shares} shareable), wore the Aviator title and Bronze wings frame; Captain still locked`);
+  step(`profile: bio (filtered), lifetime totals, milestones (${shares} shareable), wore the Aviator title and Bronze wings frame; Captain still locked`);
   await page.getByTestId('open-passport').click();
   await page.getByText('2 airports collected').waitFor();
   if ((await page.getByTestId('stamp').count()) !== 2) throw new Error('passport should show 2 stamps');

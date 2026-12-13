@@ -218,9 +218,10 @@ export async function recomputeSeason(db: pg.Pool | pg.PoolClient, season: strin
   await db.query('delete from public.club_cells where season = $1', [season]);
   if (changes.length) {
     await db.query(
-      `insert into public.ranked_changes (season, cell, holder, at)
-       select $1, unnest($2::bigint[]), unnest($3::uuid[]), to_timestamp(unnest($4::float8[]) / 1000.0)`,
-      [season, changes.map((c) => c.cell), changes.map((c) => c.holder), changes.map((c) => c.at)]);
+      `insert into public.ranked_changes (season, cell, holder, at, seq)
+       select $1, unnest($2::bigint[]), unnest($3::uuid[]), to_timestamp(unnest($4::float8[]) / 1000.0), unnest($5::int[])`,
+      // seq: the replay's own order, so same-second ties resolve the way the replay did.
+      [season, changes.map((c) => c.cell), changes.map((c) => c.holder), changes.map((c) => c.at), changes.map((_, i) => i)]);
   }
   if (clubs.length) {
     await db.query(

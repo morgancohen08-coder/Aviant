@@ -72,4 +72,17 @@ describe.runIf(cfg)('search, profiles and follows (local Supabase)', () => {
     expect((await me.client.rpc('search_pilots', { p_query: `${tag} Ace` })).data).toEqual([]);
     expect((await me.client.rpc('follow_pilot', { p_seed: seed })).error?.message).toMatch(/private/);
   });
+  it('keeps a short, filtered bio, shown only on a public profile', async () => {
+    const me = await env.newPilot();
+    const other = await env.newPilot();
+    const bio = 'Weekend flyer out of Springbank. Mountains when the wind lets me.';
+    expect((await me.client.from('profiles').update({ bio }).eq('id', me.id)).error).toBeNull();
+    expect((await me.client.from('profiles').update({ bio: 'Sh1t landings only' }).eq('id', me.id)).error?.message).toMatch(/bio isn't allowed/);
+    expect((await me.client.from('profiles').update({ bio: 'x'.repeat(161) }).eq('id', me.id)).error).not.toBeNull();
+    const seed = await md5(me.id);
+    expect((await other.client.rpc('pilot_profile', { p_seed: seed })).error?.message).toMatch(/private/);
+    await me.client.from('profiles').update({ discoverable: true }).eq('id', me.id);
+    expect((await other.client.rpc('pilot_profile', { p_seed: seed })).data.bio).toBe(bio);
+    await me.client.from('profiles').update({ discoverable: false }).eq('id', me.id);
+  });
 });

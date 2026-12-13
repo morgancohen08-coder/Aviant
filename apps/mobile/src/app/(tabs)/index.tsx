@@ -5,6 +5,8 @@ import { Pressable, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
+import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
+import { useMyPilot } from '../../lib/pilot';
 import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { hexGeoJSON, ownedGeoJSON, textToH3, type HexFeatures, type MapRegion } from '../../lib/hexes';
 import { today } from '../../lib/time';
@@ -48,6 +50,21 @@ export default function MyMap() {
   const sel = gameConfig.regions.areas.find((r) => r.id === region) ?? null;
   const focus = useMemo(() => (sel ? regionBounds(sel) : null), [sel]);
   const selCells = useMemo(() => (sel ? regionCells(sel) : []), [sel]);
+
+  // Your aircraft, parked where your latest flight ended (only you see this map).
+  const pilot = useMyPilot();
+  const [parked, setParked] = useState<[number, number] | null>(null);
+  useFocusEffect(useCallback(() => {
+    supabase.from('flights').select('id').in('status', ['scored', 'flagged']).order('started_at', { ascending: false }).limit(1).then(async ({ data }) => {
+      const id = data?.[0]?.id;
+      if (!id) { setParked(null); return; }
+      const { data: r } = await supabase.rpc('my_flight_reveal', { p_flight: id });
+      const lines = (r?.route?.coordinates ?? []) as [number, number][][];
+      const last = lines[lines.length - 1];
+      setParked(last?.length ? last[last.length - 1]! : null);
+    });
+  }, []));
+  const parkedOverlay = useMemo(() => (parked ? { head: parked } : undefined), [parked]);
 
   const latest = useRef(0);
   const load = useCallback(async (m: Mode, s: string) => {
@@ -131,6 +148,8 @@ export default function MyMap() {
     <Screen>
       <View style={{ flex: 1 }}>
         <HexMap hexes={hexes} padding={{ top: 120, bottom: 220 + barRoom, left: 40, right: 40 }}
+          overlay={mode === 'personal' ? parkedOverlay : undefined}
+          headMarker={mode === 'personal' && pilot && parked ? <AircraftAvatar testID="map-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={50} heading={0} /> : undefined}
           regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>

@@ -15,6 +15,7 @@ import { supabase } from '../../lib/supabase';
 import { colors, space, type } from '../../theme';
 
 interface PublicProfile {
+  bio?: string;
   seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; is_me: boolean; following: boolean; club: string | null;
   counts: { flights: number; hexes: number; airports: number; months_flown: number; regions: number; followers: number };
 }
@@ -52,6 +53,7 @@ export default function PilotProfile() {
           <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
             <Text testID="public-name" style={[type.title, { color: colors.text }]}>{p.display_name}</Text>
             {title ? <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2 }}>{title}</Text> : null}
+            {p.bio ? <Text testID="public-bio" style={{ fontSize: 15, lineHeight: 21, color: colors.text, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.md }}>{p.bio}</Text> : null}
             <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
               <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
               <Chip icon="people" label={`${c.followers} ${c.followers === 1 ? 'follower' : 'followers'}`} />

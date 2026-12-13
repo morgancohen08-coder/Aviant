@@ -6,7 +6,7 @@
 import { explorerLevel, FRAMES, milestones, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { colors, radius, space, type } from '../../theme';
 import Banner from '../../components/Banner';
 import Emblem from '../../components/Emblem';
@@ -22,7 +22,13 @@ interface StampRow { airport_ident: string; first_time: string; airports: { name
 
 const nf = (n: number) => n.toLocaleString('en');
 
+const BIO_MAX = 160;
+
 export default function Profile() {
+  const [bio, setBio] = useState('');
+  const [draftBio, setDraftBio] = useState('');
+  const [editingBio, setEditingBio] = useState(false);
+  const [bioError, setBioError] = useState('');
   const [name, setName] = useState('');
   const [wear, setWear] = useState<{ title: string | null; frame: string | null }>({ title: null, frame: null });
   const [club, setClub] = useState<ClubRow[]>([]);
@@ -62,8 +68,8 @@ export default function Profile() {
 
   // Reloaded each time the tab opens.
   useFocusEffect(useCallback(() => {
-    supabase.from('profiles').select('display_name, title_id, frame_id').single().then(({ data }) => {
-      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); }
+    supabase.from('profiles').select('display_name, title_id, frame_id, bio').single().then(({ data }) => {
+      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); setBio(data.bio ?? ''); }
     });
     loadClub();
     supabase.rpc('my_progress').then(({ data }) => { if (data) setStats(data as ProgressStats); });
@@ -71,6 +77,14 @@ export default function Profile() {
       .then(({ data }) => { if (data) setStamps(data as unknown as StampRow[]); });
   }, []));
 
+  const saveBio = async () => {
+    setBioError('');
+    const next = draftBio.trim();
+    const { data: u } = await supabase.auth.getUser();
+    const { error: e } = await supabase.from('profiles').update({ bio: next }).eq('id', u.user!.id);
+    if (e) { setBioError(e.message); return; }
+    setBio(next); setEditingBio(false);
+  };
   const title = titleLabel(wear.title);
   return (
     <Screen>
@@ -91,6 +105,29 @@ export default function Profile() {
           <Text style={[type.title, { color: colors.text }]}>{name}</Text>
           {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
           {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
+        </View>
+
+        {/* Bio: a line or two about you, shown on your public profile if you turn that on. */}
+        <View style={{ marginHorizontal: space.lg, marginTop: space.md }}>
+          {editingBio ? (
+            <Card>
+              <TextInput testID="bio-input" accessibilityLabel="Bio" value={draftBio} onChangeText={(t) => setDraftBio(t.slice(0, BIO_MAX))} multiline autoFocus
+                placeholder="Where you fly, what you fly, what you're chasing…" placeholderTextColor={colors.muted}
+                style={{ minHeight: 84, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }} />
+              <Text style={[type.small, { color: colors.muted, textAlign: 'right' }]}>{draftBio.length}/{BIO_MAX}</Text>
+              <ErrorText>{bioError}</ErrorText>
+              <View style={{ flexDirection: 'row', gap: space.md }}>
+                <View style={{ flex: 1 }}><Button title="Cancel" kind="plain" onPress={() => { setEditingBio(false); setBioError(''); }} /></View>
+                <View style={{ flex: 1 }}><Button testID="bio-save" title="Save" icon="checkmark" onPress={saveBio} /></View>
+              </View>
+            </Card>
+          ) : (
+            <Pressable testID="bio" accessibilityRole="button" accessibilityLabel={bio ? `Bio: ${bio}. Edit` : 'Add a bio'} onPress={() => { setDraftBio(bio); setEditingBio(true); }}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, justifyContent: 'center', paddingHorizontal: space.md }}>
+              <Text style={{ fontSize: 15, lineHeight: 21, color: bio ? colors.text : colors.accent, fontWeight: bio ? '500' : '700', textAlign: 'center', flexShrink: 1 }}>{bio || 'Add a bio'}</Text>
+              <Icon name="pencil" size={14} color={colors.muted} />
+            </Pressable>
+          )}
         </View>
 
         {stats ? (

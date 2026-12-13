@@ -128,9 +128,13 @@ async function session(name: string, opts: { width: number; height: number; dark
   await shot('7-airports');
   await page.goBack();
   await page.getByTestId('milestones').waitFor();
+  // Every aircraft in the editor, as if bought (test data only), to see them all.
+  await db.query(`insert into public.pilot_items (pilot, item) select $1, id from public.shop_items where kind = 'glyph' on conflict do nothing`, [me.id]);
   await page.getByTestId('edit-emblem').click();
   await page.getByTestId('emblem-preview').waitFor();
   await shot('10-emblem');
+  await page.getByText('Aircraft', { exact: true }).scrollIntoViewIfNeeded();
+  await shot('10b-aircraft');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await tab('Challenges');
   await page.getByTestId('coin-balance').waitFor();

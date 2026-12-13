@@ -1,10 +1,12 @@
-/** The share card for one flight: its hex shape and counts, never the route, time of day or registration. */
+/** The share card for one flight: the route flown over its hexes, and its counts; never a map, time of day or registration. */
 import type { Emblem } from '@airspace/core';
 import type { Story } from '../components/StoryCard';
 import { supabase } from './supabase';
+import { textToH3 } from './hexes';
 
 export interface FlightStoryData {
-  flight: { started_at: string | null };
+  flight: { started_at: string | null; airborne_km?: number | null; airborne_sec?: number | null };
+  route?: { coordinates: [number, number][][] } | null;
   cells: { cell: string; new: boolean; taken: boolean }[];
   airports: { new: boolean }[];
 }
@@ -12,13 +14,19 @@ export interface FlightStoryData {
 export function flightStory(data: FlightStoryData, pilot: { name: string; emblem: Emblem }): Story {
   const n = data.cells.length, fresh = data.cells.filter((x) => x.new).length, taken = data.cells.filter((x) => x.taken).length;
   const month = data.flight.started_at ? new Date(data.flight.started_at).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const nm = data.flight.airborne_km ? Math.round(data.flight.airborne_km / 1.852) : null;
+  const sec = data.flight.airborne_sec ?? 0;
+  const aloft = sec ? `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')} min aloft` : '';
   return {
     kind: 'flight',
     kicker: fresh > 0 ? `New ground · ${month}` : `Back in the air · ${month}`,
-    headline: `${n} hexes`,
-    subtitle: fresh > 0 ? `${fresh} never flown before` : 'Familiar sky, still counts',
-    stats: [{ label: 'new hexes', value: String(fresh) }, { label: 'taken', value: String(taken) }, { label: 'new airports', value: String(data.airports.filter((a) => a.new).length) }],
-    cells: data.cells.map((x) => ({ cell: x.cell, tone: x.taken ? 'taken' : x.new ? 'new' : 'known' })),
+    // The route leads the card; distance is the headline, hex counts sit at the bottom.
+    headline: nm !== null ? `${nm} NM` : `${n} hexes`,
+    subtitle: aloft || (fresh > 0 ? `${fresh} hexes never flown before` : 'Familiar sky, still counts'),
+    stats: [{ label: 'hexes', value: String(n) }, { label: 'new hexes', value: String(fresh) }, taken > 0 ? { label: 'taken', value: String(taken) } : { label: 'new airports', value: String(data.airports.filter((a) => a.new).length) }],
+    // The server sends cells as bigint text; cards draw H3 strings.
+    cells: data.cells.map((x) => ({ cell: textToH3(x.cell), tone: x.taken ? 'taken' : x.new ? 'new' : 'known' })),
+    route: data.route?.coordinates ?? undefined,
     pilot,
   };
 }

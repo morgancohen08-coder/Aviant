@@ -5,7 +5,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { shareStory } from '../lib/shareStory';
 import { colors, type } from '../theme';
 import StoryCard, { STORY_STYLES, type Story, type StoryStyle } from './StoryCard';
@@ -22,6 +22,7 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [style, setStyle] = useState<StoryStyle>('sky');
+  const [showRoute, setShowRoute] = useState(true);
   const ref = useRef<never>(null);
   if (!story && !load) return null;
   const start = async () => {
@@ -58,7 +59,7 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
             <View style={{ borderRadius: 18, overflow: 'hidden', backgroundColor: style === 'clear' ? '#7A8194' : 'transparent' }}>
               {style === 'clear' ? <Checker /> : null}
               <View ref={ref} collapsable={false} testID="story-card" style={{ backgroundColor: 'transparent' }}>
-                <StoryCard story={story} width={270} style={style} />
+                <StoryCard story={story} width={270} style={style} showRoute={showRoute} />
               </View>
             </View>
             <View testID="story-styles" style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
@@ -75,6 +76,12 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
                 );
               })}
             </View>
+            {story.route?.length ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: 300, marginTop: 14 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Show route</Text>
+                <Switch testID="story-route" accessibilityLabel="Show route" value={showRoute} onValueChange={setShowRoute} />
+              </View>
+            ) : null}
             <View style={{ width: 300, marginTop: 12 }}>
               <Button testID="story-share" title="Share image" icon="share-outline" onPress={share} />
               <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{ padding: 14, alignItems: 'center' }}>
@@ -82,7 +89,7 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
               </Pressable>
               {note ? <Text style={{ color: '#FFFFFF', textAlign: 'center' }}>{note}</Text> : null}
               <ErrorText>{error}</ErrorText>
-              <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 12, marginTop: 4 }}>{style === 'clear' ? 'Clear has a see-through background: lay it over your own photo. ' : ''}Shows your hexes and numbers only: no route, times or registration.</Text>
+              <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 12, marginTop: 4 }}>{style === 'clear' ? 'Clear has a see-through background: lay it over your own photo. ' : ''}{story.route?.length && showRoute ? 'Shows the route shape and your numbers, with no map, place names, times or registration.' : 'Shows your hexes and numbers only: no route, times or registration.'}</Text>
             </View>
           </ScrollView>
         </View>

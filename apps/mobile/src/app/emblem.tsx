@@ -3,6 +3,7 @@
  * ranked map and your share cards. Shop extras you own appear alongside the
  * free ones; the rest show a lock and a link to the shop.
  */
+import { AircraftAvatar, AIRCRAFT_NAMES, type AircraftKind } from '../components/Aircraft';
 import { EMBLEM_COLORS, EMBLEM_GLYPHS, EMBLEM_SHAPES, emblemOrDefault, SHOP_ITEMS, type Emblem as EmblemT, type EmblemFinish, type ShopKind } from '@airspace/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,9 +14,9 @@ import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { colors, type } from '../theme';
 
-const GLYPH_LABEL: Record<string, string> = { plane: 'Plane', star: 'Star', mountain: 'Peaks', bolt: 'Bolt', compass: 'Compass', wave: 'Waves', sun: 'Sun', feather: 'Feather', initials: 'Initials' };
+const GLYPH_LABEL: Record<string, string> = { ...AIRCRAFT_NAMES, initials: 'Initials' };
 const SHAPE_LABEL: Record<string, string> = { hex: 'Hex', circle: 'Round', shield: 'Shield', diamond: 'Diamond' };
-for (const i of SHOP_ITEMS) (i.kind === 'glyph' ? GLYPH_LABEL : i.kind === 'shape' ? SHAPE_LABEL : {} as Record<string, string>)[i.value] = i.label;
+for (const i of SHOP_ITEMS) if (i.kind === 'shape') SHAPE_LABEL[i.value] = i.label;
 const shopValues = (kind: ShopKind) => SHOP_ITEMS.filter((i) => i.kind === kind);
 
 export default function EmblemEditor() {
@@ -60,9 +61,13 @@ export default function EmblemEditor() {
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Column>
           <View style={{ alignItems: 'center', paddingTop: 28, paddingBottom: 8 }}>
-            <Emblem emblem={e} name={name} size={148} ring={colors.card} testID="emblem-preview" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
+              <Emblem emblem={e} name={name} size={128} ring={colors.card} testID="emblem-preview" />
+              {/* The aircraft you fly across the map: animated, in your colour. */}
+              <AircraftAvatar testID="avatar-preview" kind={e.glyph === 'initials' ? 'plane' : (e.glyph as AircraftKind)} color={e.color} size={128} heading={20} />
+            </View>
             <Text style={[type.title, { color: colors.text, marginTop: 12 }]}>{name}</Text>
-            <P muted>Your emblem on boards, the ranked map and share cards.</P>
+            <P muted>Your badge on boards and share cards, and your aircraft on the map.</P>
           </View>
           <Card>
             <H>Shape</H>
@@ -85,11 +90,13 @@ export default function EmblemEditor() {
             </View>
           </Card>
           <Card>
-            <H>Symbol</H>
+            <H>Aircraft</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {glyphs.map((g) => (
-                <Pressable key={g} accessibilityRole="button" accessibilityLabel={`${GLYPH_LABEL[g]} symbol`} accessibilityState={{ selected: e.glyph === g }} onPress={() => pick('glyph', g)} style={option(e.glyph === g)}>
-                  <Emblem emblem={{ ...e, glyph: g }} name={name} size={52} ring={colors.card} />
+                <Pressable key={g} accessibilityRole="button" accessibilityLabel={`${GLYPH_LABEL[g]} symbol`} accessibilityState={{ selected: e.glyph === g }} onPress={() => pick('glyph', g)} style={[option(e.glyph === g), { width: 92 }]}>
+                  {g === 'initials'
+                    ? <Emblem emblem={{ ...e, glyph: g }} name={name} size={60} ring={colors.card} />
+                    : <AircraftAvatar kind={g as AircraftKind} color={e.color} size={60} animate={e.glyph === g} />}
                   <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{GLYPH_LABEL[g]}</Text>
                 </Pressable>
               ))}
