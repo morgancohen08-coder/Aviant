@@ -42,6 +42,11 @@
 - `npm run try:ios` (scripts/try-ios.ts, guide TRY-ON-IPHONE.md) builds the native app with Xcode for the Simulator or a free-Apple-ID iPhone, no paid accounts. `LOCAL_TEST_BUILD=1` allows plain http to the Mac; store builds never set it. Apple's program is 99 USD per membership year (no monthly option); Morgan declined it for now.
 - `npm run try:phone` serves the web app on the Wi-Fi (0.0.0.0) and points it at the Mac's LAN address, so an iPhone uses it in Safari. App Store Expo Go is stuck on SDK 54 (Expo, May 2026), so Expo Go is not a path for this SDK 58 app.
 - Uploads are labelled by file name (`trackContentType`), never the browser's type: browsers often give .gpx none and storage refuses an empty Content-Type.
+- Design: original look (no other app's art). Theme tokens in `apps/mobile/src/theme.ts` (light and dark, follows the phone); iPad and wide web get a sidebar (`WIDE` 768). Ownership is never shown by colour alone: yours solid outline, others dashed.
+- Emblems: shape, colour and symbol from fixed lists in `packages/core/src/emblem.ts`, checked by `valid_emblem` in the database (keep both in step; a test checks it). No uploaded images.
+- Milestones (`packages/core/src/milestones.ts`): only counts that go up. No streaks that break, nothing for speed, altitude, duty length or time windows.
+- Story cards are 1080x1920 SVG, shared through the system share sheet. Never show the track, registration or exact position, only the hex shape. Instagram's direct Stories link needs a Meta app ID, so it waits for Morgan.
+- ForeFlight hand-off: iOS document types for GPX and KML plus `+native-intent.tsx` route to `/import`; `expo-sharing` adds a share extension (off in `LOCAL_TEST_BUILD`) and Android share target. Untested on a device.
 
 ## Conventions
 - `packages/core` must stay runtime-neutral: no `node:` imports, no Buffer. Use TextEncoder and Web Crypto.

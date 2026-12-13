@@ -62,6 +62,16 @@ navigation and not a logbook.
   - Club: clubs anyone can start (code to join, up to 30 pilots, one club at a time, counts from the next Monday 00:00Z). Each club pilot who flies a hex adds 1 armor (cap 5); a rival pilot takes 1 off; once flown a hex is never empty, so a steal jumps straight to 1 for the new club. Two pilots in one aircraft count once. Resets monthly. Clubs board: hexes held
 - Each month is replayed from scratch when anything changes (upload, delete, crew, opt-in), so the order of uploads never matters
 
+**Milestone 9, design and engagement:**
+
+- Original look with its own colours and icons, light and dark mode that follow the phone, a full-bleed map with floating controls, a sidebar on iPad (wide screens), and layouts that work in both orientations
+- Pilot emblem: pick a shape, colour and symbol (or initials). It shows on boards, regions, share cards and the profile. The database only accepts the options the app offers, so no uploaded images (nothing to moderate)
+- Milestones and explorer levels (Profile): hexes, airports, months flown, flights, takeovers, regions, crew flights, club. Counts only go up; nothing breaks if you don't fly, and nothing rewards speed or long days (principle 1). One server call, `my_progress()`
+- Story cards (1080x1920, Instagram Stories size) for a flight, a board rank or a milestone: a preview, then the phone's share sheet (on the web, a PNG download or share). No track, registration or map position goes on a card, only the hex shape
+- Getting flights in: a guide (ForeFlight, other apps, files). On iOS the app registers as a viewer for GPX and KML, so ForeFlight's Track Logs > Send To > Open in... lists Aviant, and an import screen takes the file straight to the reveal. A share extension and Android share target are set up through `expo-sharing`. **Untested on a real device** (needs a Mac and a development build); the share extension is off in `LOCAL_TEST_BUILD` because free Apple IDs can't create App Groups
+- Dark basemap: `EXPO_PUBLIC_MAP_STYLE_URL_DARK`, default OpenFreeMap `/styles/dark` (URL not verified in their docs); the map falls back to the light style if it fails to load
+- Screenshots of every screen: `SHOTS_DIR=<dir> npx tsx e2e/screens.e2e.mts` in `apps/mobile` (after a web export)
+
 **Held flights:** a track that looks computer-made is held: on the personal map only. It's cleared when it passes the ADS-B check, or by a reviewer (Profile > Review held flights) who can clear it or keep it held, with a note to the pilot. Reviewers are added by the operator: `npm run reviewer -- add <email>`.
 
 Not built yet: the Flightradar24 adapter (waiting on their answers and API docs; tests use a stand-in provider), store builds.
