@@ -238,6 +238,10 @@ try {
   if (!(await page.getByTestId('title-captain').getAttribute('aria-disabled'))) throw new Error('Captain should be locked after one flight');
   await page.getByTestId('title-aviator').click();
   await page.getByTestId('frame-bronze-wings').click();
+  // Banner colours: a free one and the first-flight one wear; a later one stays locked.
+  await page.getByTestId('colour-sunrise').click();
+  if (!(await page.getByTestId('colour-royal').getAttribute('aria-disabled'))) throw new Error('Royal should be locked after one flight');
+  await page.locator('[data-testid="colour-sunrise"][aria-selected="true"]').waitFor({ timeout: 5000 }).catch(() => { throw new Error('Sunrise should be worn'); });
   await page.getByTestId('profile-title').filter({ hasText: 'Aviator' }).waitFor();
   await page.waitForTimeout(600);
   await page.getByTestId('profile-banner').scrollIntoViewIfNeeded();

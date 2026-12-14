@@ -17,7 +17,7 @@ import { colors, space, type } from '../../theme';
 
 interface PublicProfile {
   bio?: string;
-  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; is_me: boolean; following: boolean; club: string | null;
+  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; colour_id?: string | null; is_me: boolean; following: boolean; club: string | null;
   counts: { flights: number; hexes: number; airports: number; months_flown: number; regions: number; followers: number };
 }
 
@@ -49,7 +49,7 @@ export default function PilotProfile() {
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-            <Banner frame={p.frame_id}>
+            <Banner frame={p.frame_id} colour={p.colour_id}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
                 <Emblem emblem={emblem} name={p.display_name} size={104} ring={colors.card} />
                 <AircraftAvatar testID="public-avatar" kind={avatarKind(emblem)} color={emblem.color} size={104} heading={20} />
