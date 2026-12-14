@@ -348,6 +348,10 @@ try {
   if (!(await page.getByTestId('banner-design-gold-wings').getAttribute('aria-disabled'))) throw new Error('Gold wings should be locked after one flight');
   await page.waitForTimeout(500);
   await shot('4a0-banner-editor');
+  // Under one colour, the three wings still differ (metal, feathers, a star on gold).
+  await page.getByTestId('banner-design-silver-wings').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot('4a1-banner-wings');
   await page.getByTestId('banner-save').click();
   await page.getByTestId('banner-editor').waitFor({ state: 'detached' });
   await page.getByTestId('edit-banner').click();
@@ -855,7 +859,8 @@ try {
   await page.getByTestId('message-input').fill('Saturday 16Z at the pumps?');
   await page.getByTestId('send-message').click();
   await page.getByTestId('my-message').filter({ hasText: 'Saturday 16Z' }).waitFor({ timeout: 10000 });
-  const group = (await db.query<{ id: string }>(`select id from public.conversations where kind = 'group' and title = 'Olds fly-out'`)).rows[0]!.id;
+  // This run's group (a local database keeps the groups of earlier runs).
+  const group = (await db.query<{ id: string }>(`select id from public.conversations where kind = 'group' and title = 'Olds fly-out' and created_by = $1 order by created_at desc limit 1`, [meId])).rows[0]!.id;
   await cam.client.rpc('conversation', { p_conv: group });
   await page.getByTestId('receipt').filter({ hasText: 'Seen by 1' }).waitFor({ timeout: 15000 });
   const camSay = await cam.client.rpc('send_message', { p_conv: group, p_body: 'In! I\'ll top up the tanks.' });
