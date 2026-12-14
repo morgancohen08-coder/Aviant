@@ -14,7 +14,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
+import { projectUrl } from './lib/supabase-project.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const APP_FILE = join(ROOT, '.fly-app');
@@ -50,6 +52,29 @@ if (!app) {
   writeFileSync(APP_FILE, `${app}\n`);
 }
 console.log(`  Fly app: ${app}`);
+
+/** Check the key the same way the worker uses it, and say exactly what's wrong. */
+async function checkKey(url: string, key: string) {
+  if (/^sb_publishable_/.test(key)) stop('That\'s the publishable key, which goes in the app. The worker needs the Secret key (sb_secret_…).');
+  if (/^eyJ/.test(key)) {
+    try {
+      const role = JSON.parse(Buffer.from(key.split('.')[1]!, 'base64url').toString()).role;
+      if (role !== 'service_role') stop(`That's the "${role}" key. The worker needs the Secret key (sb_secret_…) from Project Settings > API Keys.`);
+    } catch { /* not a readable JWT: let Supabase decide */ }
+  }
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const users = await client.auth.admin.listUsers({ page: 1, perPage: 1 }).catch((e: unknown) => ({ error: { message: String(e) } }));
+  if (users.error) {
+    if (/fetch failed|ENOTFOUND|ECONNREFUSED/i.test(users.error.message)) stop(`Couldn't reach ${url}. Check the database link is the one from this project.`);
+    stop(`Supabase didn't accept that key (${users.error.message}). Copy the Secret key again from Project Settings > API Keys: click the copy button next to it.`);
+  }
+  const { error } = await client.storage.from('tracks').list('', { limit: 1 });
+  if (error) {
+    if (/not found/i.test(error.message)) stop('The key works, but the private "tracks" bucket is missing. Run  npx supabase db push --remote  and then this again.');
+    stop(`The key works, but storage answered: ${error.message}`);
+  }
+  console.log('  ✓ Supabase accepted the key and found the private tracks bucket.');
+}
 
 // 3. Secrets.
 const NAMES = ['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'] as const;
@@ -95,12 +120,11 @@ let ask = NAMES.some((n) => !have.has(n));
 if (!ask) ask = await yes('\nThe Supabase secrets are already set on Fly. Change them? (y/N) ');
 if (ask) {
   console.log(`
-  Paste each value and press Enter. Nothing shows while you paste; that's on purpose.
+  Paste each value and press Enter (the project's web address is worked out from the database link). Nothing shows while you paste; that's on purpose.
   Where to find them in your Supabase project (supabase.com/dashboard):
    • DATABASE_URL: click "Connect" at the top of the project page, choose
      "Session pooler", copy the URI, and put your database password in
      place of [YOUR-PASSWORD] (forgot it? Project Settings > Database > Reset password).
-   • SUPABASE_URL: Project Settings > Data API, "Project URL" (https://….supabase.co).
    • SUPABASE_SERVICE_ROLE_KEY: Project Settings > API Keys, the "Secret key"
      (starts with sb_secret_; click the eye or copy button). Never put it in the app.`);
   const values: Record<string, string> = {};
@@ -115,16 +139,14 @@ if (ask) {
   } catch (e) {
     stop(`Couldn't reach the database with that string (${e instanceof Error ? e.message : e}). Check the password and that you chose "Session pooler".`);
   }
-  values.SUPABASE_URL = (await hidden('SUPABASE_URL: ')).replace(/\/+$/, '');
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(values.SUPABASE_URL)) console.log('  (That isn\'t a usual https://….supabase.co address; carrying on.)');
+  values.SUPABASE_URL = projectUrl(values.DATABASE_URL) ?? '';
+  if (values.SUPABASE_URL) console.log(`  ✓ Project address: ${values.SUPABASE_URL}`);
+  else {
+    const pasted = await hidden('SUPABASE_URL (Project Settings > Data API, Project URL): ');
+    values.SUPABASE_URL = projectUrl(pasted) ?? (() => { try { return new URL(pasted).origin; } catch { return stop('That isn\'t a web address. It looks like https://abcdefghijklmnopqrst.supabase.co'); } })();
+  }
   values.SUPABASE_SERVICE_ROLE_KEY = await hidden('SUPABASE_SERVICE_ROLE_KEY: ');
-  if (/^sb_publishable_/.test(values.SUPABASE_SERVICE_ROLE_KEY)) stop('That\'s the publishable key, which goes in the app. The worker needs the Secret key (sb_secret_…).');
-  const res = await fetch(`${values.SUPABASE_URL}/storage/v1/bucket/tracks`, {
-    headers: { apikey: values.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${values.SUPABASE_SERVICE_ROLE_KEY}` },
-  }).catch(() => null);
-  if (!res) stop('Couldn\'t reach that SUPABASE_URL. Copy the Project URL again.');
-  if (!res.ok) stop(`Supabase refused that key or URL (HTTP ${res.status}). Copy the Secret key and the Project URL again.`);
-  console.log('  ✓ Supabase accepted the key and found the private tracks bucket.');
+  await checkKey(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY);
 
   const set = run(['secrets', 'import', '--app', app, '--stage'], NAMES.map((n) => `${n}=${values[n]}`).join('\n') + '\n');
   if (set.status !== 0) stop(`Couldn't store the secrets on Fly: ${set.stderr.trim()}`);
