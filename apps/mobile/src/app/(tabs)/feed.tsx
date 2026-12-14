@@ -4,10 +4,11 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import PostCard from '../../components/PostCard';
-import { Button, Card, Column, ErrorText, Loading, P } from '../../components/ui';
+import { Button, Card, Column, ErrorText, Icon, Loading, P } from '../../components/ui';
 import { loadPosts, type Post } from '../../lib/posts';
+import { followRequests } from '../../lib/social';
 import { colors, space } from '../../theme';
 
 export default function Feed() {
@@ -15,11 +16,12 @@ export default function Feed() {
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [end, setEnd] = useState(false);
+  const [requests, setRequests] = useState(0);
   const loadingMore = useRef(false);
   const reload = useCallback(async () => {
     try { const p = await loadPosts(); setPosts(p); setEnd(p.length < 20); setError(''); } catch (e) { setError((e as Error).message); setPosts((x) => x ?? []); }
   }, []);
-  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  useFocusEffect(useCallback(() => { reload(); followRequests().then((r) => setRequests(r.length)).catch(() => {}); }, [reload]));
   const more = async () => {
     if (end || loadingMore.current || !posts?.length) return;
     loadingMore.current = true;
@@ -40,7 +42,20 @@ export default function Feed() {
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}
       onEndReached={more}
       onEndReachedThreshold={0.6}
-      ListHeaderComponent={error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : undefined}
+      ListHeaderComponent={
+        <Column>
+          {requests ? (
+            <Pressable testID="feed-requests" accessibilityRole="button" accessibilityLabel={`${requests} follow ${requests === 1 ? 'request' : 'requests'}`} onPress={() => router.push('/followers')}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md }}>
+                <Icon name="person-add" color={colors.accent} />
+                <Text style={{ flex: 1, color: colors.text, fontSize: 16, fontWeight: '700' }}>{requests} follow {requests === 1 ? 'request' : 'requests'}</Text>
+                <Icon name="chevron-forward" color={colors.muted} />
+              </Card>
+            </Pressable>
+          ) : null}
+          {error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : null}
+        </Column>
+      }
       ListEmptyComponent={
         <Column><Card testID="feed-empty">
           <P muted>No posts yet.</P>
