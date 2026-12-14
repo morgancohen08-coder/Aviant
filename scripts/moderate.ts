@@ -9,6 +9,8 @@
  *   npm run moderate -- suspend <report id>        take the pilot off the boards (their own map stays)
  *   npm run moderate -- unsuspend <email>
  *   npm run moderate -- add-term <word> [anywhere] add a word to the name filter
+ *   npm run moderate -- remove-post <report id>    delete the reported post and its photos
+ *   npm run moderate -- restore-post <report id>   show a post that reports hid, and close the report
  *
  * Uses DATABASE_URL, or the local database when it isn't set.
  */
@@ -22,7 +24,7 @@ if (!url) throw new Error('Set DATABASE_URL, or start the local database (npm ru
 const [cmd, arg, ...rest] = process.argv.slice(2);
 const db = new pg.Pool({ connectionString: url, max: 1 });
 
-type Report = { id: string; reason: string; note: string | null; shown_name: string; created_at: Date; target_pilot: string | null; target_team: string | null; current: string | null; reports_on_target: number };
+type Report = { id: string; target_post: string | null; reason: string; note: string | null; shown_name: string; created_at: Date; target_pilot: string | null; target_team: string | null; current: string | null; reports_on_target: number };
 async function report(id: string | undefined): Promise<Report> {
   if (!id) throw new Error('Give the report id (see: npm run moderate -- reports).');
   const r = (await db.query<Report>(`select r.*, coalesce(p.display_name, t.name) as current from public.reports r
@@ -34,7 +36,7 @@ const close = (id: string, outcome: string) => db.query('update public.reports s
 
 try {
   if (cmd === 'reports') {
-    const { rows } = await db.query<Report>(`select r.id, r.reason, r.note, r.shown_name, r.created_at, r.target_pilot, r.target_team,
+    const { rows } = await db.query<Report>(`select r.id, r.target_post, r.reason, r.note, r.shown_name, r.created_at, r.target_pilot, r.target_team,
         coalesce(p.display_name, t.name) as current,
         (select count(*)::int from public.reports x where x.closed_at is null
           and (x.target_pilot = r.target_pilot or x.target_team = r.target_team)) as reports_on_target
@@ -42,7 +44,7 @@ try {
       where r.closed_at is null order by r.created_at`);
     if (!rows.length) console.log('No open reports.');
     for (const r of rows) {
-      console.log(`#${r.id}  ${r.created_at.toISOString().slice(0, 16)}Z  ${r.target_team ? 'club' : 'pilot'} "${r.shown_name}"${r.current !== r.shown_name ? ` (now "${r.current}")` : ''}  reason: ${r.reason}  (${r.reports_on_target} open on this ${r.target_team ? 'club' : 'pilot'})${r.note ? `\n      "${r.note}"` : ''}`);
+      console.log(`#${r.id}  ${r.created_at.toISOString().slice(0, 16)}Z  ${r.target_team ? 'club' : r.target_post ? 'post by' : 'pilot'} "${r.shown_name}"${r.current !== r.shown_name && !r.target_post ? ` (now "${r.current}")` : ''}  reason: ${r.reason}  (${r.reports_on_target} open on this ${r.target_team ? 'club' : 'pilot'})${r.note ? `\n      "${r.note}"` : ''}`);
     }
   } else if (cmd === 'close') {
     await report(arg); await close(arg!, rest.join(' ') || 'reviewed'); console.log(`Closed #${arg}.`);
@@ -66,12 +68,25 @@ try {
   } else if (cmd === 'unsuspend' && arg) {
     const res = await db.query(`update public.profiles set suspended_at = null where id = (select id from auth.users where lower(email) = lower($1))`, [arg]);
     console.log(res.rowCount ? `${arg} can opt back in to the boards.` : `No account with the email ${arg}.`);
+  } else if (cmd === 'remove-post' || cmd === 'restore-post') {
+    const r = await report(arg);
+    if (!r.target_post) throw new Error('That report is not about a post.');
+    if (cmd === 'remove-post') {
+      // The worker deletes the photos (queued by the posts table's delete trigger).
+      await db.query(`update public.reports set closed_at = now(), outcome = 'post removed' where target_post = $1 and closed_at is null`, [r.target_post]);
+      await db.query('delete from public.posts where id = $1', [r.target_post]);
+      console.log('Post removed (its photos are queued for deletion) and its open reports closed.');
+    } else {
+      await db.query('update public.posts set hidden_at = null where id = $1', [r.target_post]);
+      await db.query(`update public.reports set closed_at = now(), outcome = 'post kept' where target_post = $1 and closed_at is null`, [r.target_post]);
+      console.log(`Post shown again; its open reports are closed.`);
+    }
   } else if (cmd === 'add-term' && arg) {
     await db.query('insert into public.blocked_terms (term, whole_word) values (lower($1), $2) on conflict (term) do update set whole_word = excluded.whole_word',
       [arg, rest[0] !== 'anywhere']);
     console.log(`Names with "${arg.toLowerCase()}"${rest[0] === 'anywhere' ? ' anywhere in them' : ' as a word'} are now refused (existing names aren't changed).`);
   } else {
-    console.log('Usage: npm run moderate -- reports | close <id> [note] | rename-pilot <id> | rename-club <id> <name> | suspend <id> | unsuspend <email> | add-term <word> [anywhere]');
+    console.log('Usage: npm run moderate -- reports | close <id> [note] | rename-pilot <id> | rename-club <id> <name> | suspend <id> | unsuspend <email> | add-term <word> [anywhere] | remove-post <id> | restore-post <id>');
     process.exitCode = 1;
   }
 } finally {

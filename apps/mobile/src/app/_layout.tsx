@@ -27,6 +27,8 @@ function Gate() {
         <Stack.Screen name="pilots" />
         <Stack.Screen name="pilot/[seed]" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="post/new" />
+        <Stack.Screen name="post/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />
