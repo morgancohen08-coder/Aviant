@@ -5,8 +5,8 @@
  * tap outside or the button again to close. Under Reduce motion it just appears.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, type Href } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Modal, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { colors, scheme } from '../theme';
 import { SPRING, useStill } from '../lib/motion';
@@ -56,12 +56,16 @@ export default function MapMenu() {
     const a = Math.PI * (0.95 - (0.9 * i) / Math.max(1, n - 1));
     return { x: radius * Math.cos(a), y: -radius * Math.sin(a) - 18 };
   };
+  // Open at once and place the fan when the measurement comes back: waiting for
+  // it to open could leave a tap with no effect (seen on web while the map settles).
   const toggle = () => {
     if (open) { setOpen(false); return; }
-    const node = hubRef.current;
-    if (!node) { setOpen(true); return; }
-    node.measureInWindow((x: number, y: number, w: number, h: number) => { setAt({ x: x + w / 2, y: y + h / 2 }); setOpen(true); });
+    setOpen(true);
+    hubRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x: x + w / 2, y: y + h / 2 }));
   };
+  // Leaving the map closes the menu outright, so no half-closed (invisible) menu
+  // is left over to swallow the next tap when you come back.
+  useFocusEffect(useCallback(() => () => { t.stopAnimation(); t.setValue(0); setOpen(false); setShown(false); }, [t]));
   const go = (href: Href) => { setOpen(false); router.navigate(href as never); };
   const dark = scheme === 'dark';
 

@@ -88,6 +88,12 @@ const tab = async (name: string): Promise<void> => {
   }
   await t.click();
 };
+// Leaders filters: tap the pill, then the option in its sheet.
+const pickFilter = async (pill: 'board-category' | 'board-time' | 'board-scope', option: string) => {
+  await page.getByTestId(pill).filter({ visible: true }).first().click();
+  await page.getByTestId(`${pill}-sheet`).getByRole('button', { name: option, exact: true }).click();
+  await page.getByTestId(`${pill}-sheet`).waitFor({ state: 'detached' });
+};
 // Settings opens from the gear on Profile.
 // Waits until the profile has loaded (Save reads "Save", not "Loading…"); reopens once if it's slow.
 const openSettings = async () => {
@@ -421,10 +427,10 @@ try {
     if (i === 2) throw new Error('Leaderboards tab did not open');
   }
   // The sample flight is from November 2026, so it shows on the all-time boards.
-  await page.getByRole('button', { name: 'All time', exact: true }).filter({ visible: true }).first().click();
+  await pickFilter('board-time', 'All time');
   // The new-hexes board depends only on this pilot (hexes held can go to an
   // earlier pilot on a reused local database, where ties go to whoever was first).
-  await page.getByRole('button', { name: 'New hexes', exact: true }).click();
+  await pickFilter('board-category', 'New hexes');
   await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 20000 }).catch(async (e) => {
     // Say what the board showed instead, so a CI failure can be read from the log.
     console.log('board showed:', (await page.locator('body').innerText()).slice(0, 1500));
@@ -434,14 +440,20 @@ try {
   step('on the all-time new-hexes board for the home airport');
 
   // Ranked is won by hex-days held (by flight time); clubs have their own board; no hours board.
-  await page.getByRole('button', { name: 'Hex-days held', exact: true }).click();
+  await pickFilter('board-category', 'Hex-days held');
   await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
-  await page.getByRole('button', { name: 'Days flown', exact: true }).click();
+  await pickFilter('board-category', 'Days flown');
   await page.getByTestId('board-period').waitFor();
   await page.getByText('E2E Pilot (you)').first().waitFor({ timeout: 10000 });
-  if (await page.getByRole('button', { name: /hours/i }).count()) throw new Error('there must be no hours board');
+  await page.getByTestId('board-category').click();
+  await page.getByTestId('board-category-sheet').waitFor();
+  await page.waitForTimeout(500);
+  await shot('5b-board-sheet');
+  if (await page.getByTestId('board-category-sheet').getByRole('button', { name: /hours/i }).count()) throw new Error('there must be no hours board');
+  await page.getByTestId('board-category-sheet').getByRole('button', { name: 'Days flown', exact: true }).click();
   await page.getByTestId('board-kind').getByRole('button', { name: 'Club', exact: true }).click();
-  await page.getByRole('button', { name: 'Hexes held', exact: true }).waitFor();
+  await pickFilter('board-category', 'Hexes held');
+  await page.getByTestId('board-category').filter({ hasText: 'Hexes held' }).waitFor();
   step('hex-days and days-flown boards list us; club boards open; no hours board');
 
   // Three maps: the ranked map shows this month's owners.
@@ -540,8 +552,8 @@ try {
   await runUntilEmpty(deps);
   await tab('Leaders');
   await page.getByTestId('board-kind').getByRole('button', { name: 'Ranked', exact: true }).click();
-  await page.getByRole('button', { name: 'All time', exact: true }).click();
-  await page.getByRole('button', { name: 'New hexes', exact: true }).click();
+  await pickFilter('board-time', 'All time');
+  await pickFilter('board-category', 'New hexes');
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Bee Instructor: report or block' }).click();
   await page.getByTestId('report-name').click();
@@ -579,7 +591,7 @@ try {
   await page.getByTestId('following').getByText('Bee Instructor').waitFor();
   await shot('17-find-pilots');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: 'Following', exact: true }).click();
+  await pickFilter('board-scope', 'Following');
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 10000 });
   step('find pilots: hidden until they opt in; searched, opened the public profile (no private details), followed; Following board');
 
