@@ -37,7 +37,7 @@ export default function Notifications() {
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
 
-  const open = (n: Notification) => router.push(n.kind === 'message' ? `/messages/${n.seed}` : `/pilot/${n.seed}`);
+  const open = (n: Notification) => router.push(n.kind === 'message' ? `/messages/${n.conversation ?? n.seed}` : `/pilot/${n.seed}`);
   const text = (n: Notification) => n.kind === 'follow_request' ? 'asked to follow you.'
     : n.kind === 'follow_accepted' ? 'approved your follow request.'
     : n.kind === 'new_follower' ? 'started following you.'
@@ -61,7 +61,7 @@ export default function Notifications() {
               <Column>
                 <View testID={`notification-${n.kind}`} style={{ marginHorizontal: space.lg, marginTop: space.sm, paddingVertical: space.sm, paddingHorizontal: space.md,
                   borderRadius: radius.card, backgroundColor: unread ? colors.raised : colors.card, borderWidth: 1, borderColor: colors.line }}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`${n.display_name} ${text(n)}`} onPress={() => open(n)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${n.display_name}${n.group ? ` in ${n.group}` : ''} ${text(n)}`} onPress={() => open(n)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                     <View>
                       <Emblem emblem={emblemOrDefault(n.emblem, n.seed)} name={n.display_name} size={42} />
                       {n.kind === 'message' ? (
@@ -72,7 +72,8 @@ export default function Notifications() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={2} style={{ color: colors.text, fontSize: 15, lineHeight: 20 }}>
-                        <Text style={{ fontWeight: '800' }}>{n.display_name}</Text>{n.kind === 'message' ? ': ' : ' '}
+                        <Text style={{ fontWeight: '800' }}>{n.display_name}</Text>
+                        {n.group ? <>{' in '}<Text style={{ fontWeight: '800' }}>{n.group}</Text></> : null}{n.kind === 'message' ? ': ' : ' '}
                         <Text style={{ fontWeight: unread && n.kind === 'message' ? '700' : '400' }}>{text(n)}</Text>
                       </Text>
                       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{ago(n.at)}</Text>

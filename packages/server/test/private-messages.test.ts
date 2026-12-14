@@ -29,6 +29,16 @@ describe.runIf(cfg)('private accounts and messages (local Supabase)', () => {
     if (r.error) throw new Error(`${fn}: ${r.error.message}`);
     return r.data;
   };
+
+  const say = async (x: { client: SupabaseClient }, y: { seed: string }, body: string) =>
+    rpc(x.client, 'send_message', { p_conv: await rpc(x.client, 'open_direct', { p_seed: y.seed }), p_body: body });
+  const trySay = async (x: { client: SupabaseClient }, y: { seed: string }, body: string) => {
+    const c = await x.client.rpc('open_direct', { p_seed: y.seed });
+    if (c.error) return c.error;
+    return (await x.client.rpc('send_message', { p_conv: c.data, p_body: body })).error;
+  };
+  const view = async (x: { client: SupabaseClient }, y: { seed: string }, before?: number) =>
+    rpc(x.client, 'conversation', { p_conv: await rpc(x.client, 'open_direct', { p_seed: y.seed }), p_before: before ?? null });
   const followBoth = async (a: Awaited<ReturnType<typeof pilot>>, b: Awaited<ReturnType<typeof pilot>>) => {
     for (const [x, y] of [[a, b], [b, a]] as const) {
       if ((await rpc(x.client, 'follow_pilot', { p_seed: y.seed })) === 'requested') await rpc(y.client, 'answer_follow_request', { p_seed: x.seed, p_accept: true });
@@ -87,51 +97,51 @@ describe.runIf(cfg)('private accounts and messages (local Supabase)', () => {
 
   it('lets pilots who follow each other message, marks read, and stops when a follow ends', async () => {
     const ann = await pilot(), bob = await pilot();
-    expect((await ann.client.rpc('send_message', { p_seed: bob.seed, p_body: 'Hi' })).error?.message).toMatch(/follow you and whom you follow/);
+    expect((await trySay(ann, bob, 'Hi'))?.message).toMatch(/follow you and whom you follow/);
     // One way isn't enough.
     await rpc(ann.client, 'follow_pilot', { p_seed: bob.seed });
     await rpc(bob.client, 'answer_follow_request', { p_seed: ann.seed, p_accept: true });
-    expect((await ann.client.rpc('send_message', { p_seed: bob.seed, p_body: 'Hi' })).error).not.toBeNull();
+    expect((await trySay(ann, bob, 'Hi'))).not.toBeNull();
     await followBoth(ann, bob);
     expect(await rpc(ann.client, 'pilot_profile', { p_seed: bob.seed })).toMatchObject({ can_message: true, follows_you: true });
 
-    await rpc(ann.client, 'send_message', { p_seed: bob.seed, p_body: '  Flying to Olds Saturday?  ' });
-    await rpc(ann.client, 'send_message', { p_seed: bob.seed, p_body: 'Weather looks good.' });
-    expect((await ann.client.rpc('send_message', { p_seed: bob.seed, p_body: '   ' })).error?.message).toMatch(/Write something/);
-    expect((await ann.client.rpc('send_message', { p_seed: bob.seed, p_body: 'x'.repeat(1001) })).error?.message).toMatch(/1,000/);
-    expect((await ann.client.rpc('send_message', { p_seed: bob.seed, p_body: 'what a sh1t crosswind' })).error?.message).toMatch(/message isn't allowed/);
+    await say(ann, bob, '  Flying to Olds Saturday?  ');
+    await say(ann, bob, 'Weather looks good.');
+    expect((await trySay(ann, bob, '   '))?.message).toMatch(/Write something/);
+    expect((await trySay(ann, bob, 'x'.repeat(1001)))?.message).toMatch(/1,000/);
+    expect((await trySay(ann, bob, 'what a sh1t crosswind'))?.message).toMatch(/message isn't allowed/);
 
     expect(await rpc(bob.client, 'unread_messages')).toBe(2);
     const list = await rpc(bob.client, 'my_conversations') as { seed: string; last_body: string; unread: number; last_mine: boolean }[];
     expect(list).toEqual([expect.objectContaining({ seed: ann.seed, last_body: 'Weather looks good.', unread: 2, last_mine: false })]);
     expect(JSON.stringify(list)).not.toContain(ann.id);
-    const conv = await rpc(bob.client, 'conversation', { p_seed: ann.seed }) as { messages: { body: string; mine: boolean; id: number }[]; can_message: boolean };
+    const conv = await view(bob, ann) as { messages: { body: string; mine: boolean; id: number }[]; can_message: boolean };
     expect(conv.messages.map((m) => [m.body, m.mine])).toEqual([['Flying to Olds Saturday?', false], ['Weather looks good.', false]]);
     expect(await rpc(bob.client, 'unread_messages')).toBe(0);
     // The sender sees it was read.
-    await rpc(bob.client, 'send_message', { p_seed: ann.seed, p_body: 'Yes! Meet at the pumps.' });
-    const annView = await rpc(ann.client, 'conversation', { p_seed: bob.seed }) as { their_read_id: number; messages: { id: number }[] };
-    expect(annView.their_read_id).toBe(annView.messages[2]!.id);
+    await say(bob, ann, 'Yes! Meet at the pumps.');
+    const annView = await view(ann, bob) as { id: string; members: { seed: string; read_id: number; delivered_id: number }[]; messages: { id: number }[] };
+    expect(annView.members.find((m) => m.seed === bob.seed)).toMatchObject({ read_id: annView.messages[2]!.id });
     // Paging: older than a given id.
-    expect((await rpc(ann.client, 'conversation', { p_seed: bob.seed, p_before: annView.messages[1]!.id }) as { messages: unknown[] }).messages).toHaveLength(1);
+    expect((await view(ann, bob, annView.messages[1]!.id) as { messages: unknown[] }).messages).toHaveLength(1);
     // Messages are closed to direct reads.
     expect((await ann.client.from('messages').select('*')).data).toEqual([]);
     expect((await ann.client.from('conversations').select('*')).data).toEqual([]);
     // Someone else can't read it.
     const eve = await pilot();
-    const peek = await rpc(eve.client, 'conversation', { p_seed: ann.seed }) as { messages: unknown[] };
-    expect(peek.messages).toEqual([]);
+    expect((await eve.client.rpc('conversation', { p_conv: annView.id })).error?.message).toMatch(/couldn't find/);
+    expect((await eve.client.rpc('open_direct', { p_seed: ann.seed })).error?.message).toMatch(/follow you and whom you follow/);
 
     // Unfollowing ends writing; the history stays readable.
     await rpc(bob.client, 'follow_pilot', { p_seed: ann.seed, p_follow: false });
-    expect((await ann.client.rpc('send_message', { p_seed: bob.seed, p_body: 'Still there?' })).error).not.toBeNull();
+    expect((await trySay(ann, bob, 'Still there?'))).not.toBeNull();
     expect((await rpc(ann.client, 'my_conversations') as { can_message: boolean }[])[0]!.can_message).toBe(false);
   });
 
   it('reports a message (keeping its text) and a block hides the conversation both ways', async () => {
     const ann = await pilot(), bob = await pilot();
     await followBoth(ann, bob);
-    const id = await rpc(bob.client, 'send_message', { p_seed: ann.seed, p_body: 'Buy cheap avgas here' }) as number;
+    const id = await say(bob, ann, 'Buy cheap avgas here') as number;
     expect((await bob.client.rpc('report_content', { p_kind: 'message', p_ref: String(id), p_reason: 'message' })).error?.message).toMatch(/couldn't find/);
     const eve = await pilot();
     expect((await eve.client.rpc('report_content', { p_kind: 'message', p_ref: String(id), p_reason: 'message' })).error?.message).toMatch(/couldn't find/);
@@ -141,14 +151,14 @@ describe.runIf(cfg)('private accounts and messages (local Supabase)', () => {
     expect(r.shown_name).toContain('Buy cheap avgas here');
     // The operator removes it: both see "removed", not the text.
     await env.db.query('update public.messages set removed_at = now() where id = $1', [id]);
-    const after = await rpc(bob.client, 'conversation', { p_seed: ann.seed }) as { messages: { body: string | null; removed: boolean }[] };
+    const after = await view(bob, ann) as { messages: { body: string | null; removed: boolean }[] };
     expect(after.messages[0]).toMatchObject({ body: null, removed: true });
 
     await rpc(ann.client, 'block_pilot', { p_seed: bob.seed });
     expect(await rpc(ann.client, 'my_conversations')).toEqual([]);
     expect(await rpc(bob.client, 'my_conversations')).toEqual([]);
-    expect((await bob.client.rpc('conversation', { p_seed: ann.seed })).error?.message).toMatch(/couldn't find/);
-    expect((await bob.client.rpc('send_message', { p_seed: ann.seed, p_body: 'hello?' })).error).not.toBeNull();
+    expect((await bob.client.rpc('open_direct', { p_seed: ann.seed })).error?.message).toMatch(/couldn't find/);
+    expect((await trySay(bob, ann, 'hello?'))).not.toBeNull();
     // A block also clears follow requests.
     const carl = await pilot();
     await rpc(carl.client, 'follow_pilot', { p_seed: ann.seed });

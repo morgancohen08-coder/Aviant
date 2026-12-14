@@ -30,6 +30,11 @@ describe.runIf(cfg)('notifications and mutuals (local Supabase)', () => {
     if (r.error) throw new Error(`${fn}: ${r.error.message}`);
     return r.data;
   };
+
+  const say = async (x: { client: SupabaseClient }, y: { seed: string }, body: string) =>
+    rpc(x.client, 'send_message', { p_conv: await rpc(x.client, 'open_direct', { p_seed: y.seed }), p_body: body });
+  const view = async (x: { client: SupabaseClient }, y: { seed: string }, before?: number) =>
+    rpc(x.client, 'conversation', { p_conv: await rpc(x.client, 'open_direct', { p_seed: y.seed }), p_before: before ?? null });
   const notes = async (p: Pilot) => (await rpc(p.client, 'my_notifications')) as Note[];
   const unread = async (p: Pilot) => (await rpc(p.client, 'unread_notifications')) as number;
   const follow = async (a: Pilot, b: Pilot) => {
@@ -76,8 +81,8 @@ describe.runIf(cfg)('notifications and mutuals (local Supabase)', () => {
     const b = await pilot();
     await follow(a, b); await follow(b, a);
     await rpc(b.client, 'read_notifications');
-    await rpc(a.client, 'send_message', { p_seed: b.seed, p_body: 'Flying Saturday?' });
-    await rpc(a.client, 'send_message', { p_seed: b.seed, p_body: 'Wheels up 16Z' });
+    await say(a, b, 'Flying Saturday?');
+    await say(a, b, 'Wheels up 16Z');
     const msgs = (await notes(b)).filter((n) => n.kind === 'message');
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toMatchObject({ seed: a.seed, preview: 'Wheels up 16Z', read: false });
@@ -85,12 +90,12 @@ describe.runIf(cfg)('notifications and mutuals (local Supabase)', () => {
     // The bell doesn't read messages; the conversation does.
     await rpc(b.client, 'read_notifications');
     expect(await unread(b)).toBe(1);
-    await rpc(b.client, 'conversation', { p_seed: a.seed });
+    await view(b, a);
     expect(await unread(b)).toBe(0);
     // A reply notifies the other side, and a new message brings it back unread.
-    await rpc(b.client, 'send_message', { p_seed: a.seed, p_body: 'Yes!' });
+    await say(b, a, 'Yes!');
     expect((await notes(a)).find((n) => n.kind === 'message')).toMatchObject({ seed: b.seed, preview: 'Yes!', read: false });
-    await rpc(a.client, 'send_message', { p_seed: b.seed, p_body: 'See you there' });
+    await say(a, b, 'See you there');
     expect(await unread(b)).toBe(1);
 
     // A block clears both sides.

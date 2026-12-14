@@ -55,7 +55,7 @@ None of these are used for tracking, and nothing is shared with data brokers. Th
 | Location › Precise Location | positions inside uploaded track files | Yes | App Functionality |
 | User Content › Gameplay Content | hexes, airports, scores, emblem, club | Yes | App Functionality |
 | User Content › Photos or Videos | photos the pilot adds to a flight post (shrunk, camera data removed; seen only by followers) | Yes | App Functionality |
-| User Content › Other User Content | track files, optional registration, post captions, messages between pilots, reports the user sends | Yes | App Functionality |
+| User Content › Other User Content | track files, optional registration, post captions, messages between pilots (text, stickers, photos; direct and group chats; private nicknames), reports the user sends | Yes | App Functionality |
 | Identifiers › User ID | account ID | Yes | App Functionality |
 
 The app never reads the phone's GPS. Location comes only from files the pilot chooses to upload, so iOS never asks for location permission. That said, those uploads are still precise location data, so declare it.
@@ -66,7 +66,7 @@ The app never reads the phone's GPS. Location comes only from files the pilot ch
   - Names are filtered by a word list that `npm run moderate -- add-term <word>` extends.
   - Pilots can report a pilot or club, and block a pilot, from any board row.
   - Every post has a ••• menu to report the post or block its pilot; your own posts can be edited or deleted there. Captions go through the same word filter. A post that three pilots report is hidden until the operator runs `npm run moderate -- remove-post <id>` or `restore-post <id>`.
-  - Messages go only between pilots who follow each other (accounts are private by default, so following needs the other pilot's approval). Tapping a received message reports it; the conversation's ••• menu blocks the pilot, which ends the conversation for both. Messages use the same word filter. The operator removes a reported message with `npm run moderate -- remove-message <id>`.
+  - Messages go only between pilots who follow each other (accounts are private by default, so following needs the other pilot's approval). Groups are only of friends (mutual follows) and anyone can leave. Chat photos are re-encoded on the phone (no EXIF/GPS) and visible only to current members. Holding a received message reports it (the report keeps the text, or names the photo or sticker); the conversation's ••• menu blocks the pilot, which ends the conversation for both. Messages use the same word filter. The operator removes a reported message with `npm run moderate -- remove-message <id>`.
   - Blocked pilots are listed in Profile, where they can be unblocked.
   - The operator handles reports with `npm run moderate -- reports`, then `rename-pilot`, `rename-club` or `suspend`.
   - Published contact info comes from brand.json, which still needs filling in.

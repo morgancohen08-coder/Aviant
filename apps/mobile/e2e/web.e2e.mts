@@ -749,19 +749,72 @@ try {
   await page.getByTestId('message-input').fill('Nice crosswind work! Flying to Olds on Saturday?');
   await page.getByTestId('send-message').click();
   await page.getByTestId('my-message').filter({ hasText: 'Olds on Saturday' }).waitFor({ timeout: 10000 });
-  const reply = await bee.client.rpc('send_message', { p_seed: meSeed, p_body: 'Thanks! Yes, wheels up around 16Z if the ceiling lifts.' });
-  if (reply.error) throw reply.error;
+  // Opened by seed, the chat moves to its id.
+  await page.waitForURL(/\/messages\/[0-9a-f-]{36}/, { timeout: 10000 });
+  const beeConv = (await bee.client.rpc('open_direct', { p_seed: meSeed })).data as string;
+  const beeSay = async (args: Record<string, unknown>) => { const r = await bee.client.rpc('send_message', { p_conv: beeConv, ...args }); if (r.error) throw r.error; return r.data as number; };
+  // Receipts: Sent, Delivered once Bee's app has it, Seen once Bee opens the chat.
+  await page.getByTestId('receipt').filter({ hasText: 'Sent' }).waitFor({ timeout: 10000 });
+  await bee.client.rpc('messages_delivered');
+  await page.getByTestId('receipt').filter({ hasText: 'Delivered' }).waitFor({ timeout: 15000 });
+  await bee.client.rpc('conversation', { p_conv: beeConv });
+  await page.getByTestId('receipt').filter({ hasText: 'Seen' }).waitFor({ timeout: 15000 });
+  await beeSay({ p_body: 'Thanks! Yes, wheels up around 16Z if the ceiling lifts.' });
   // New messages arrive by polling every few seconds.
   await page.getByTestId('their-message').filter({ hasText: 'wheels up around 16Z' }).waitFor({ timeout: 15000 });
+  await beeSay({ p_kind: 'sticker', p_sticker: 'see-you-there' });
+  await page.getByRole('button', { name: /See you there sticker|: Sticker,/ }).first().waitFor({ timeout: 15000 });
+  // React to Bee's message (hold on a phone, tap on the web).
+  await page.getByTestId('their-message').filter({ hasText: 'wheels up around 16Z' }).click();
+  await page.getByTestId('react-5').click();
+  await page.getByTestId('reactions').filter({ hasText: '✈️' }).waitFor({ timeout: 10000 });
+  if ((await db.query<{ e: string }>(`select r.emoji as e from public.message_reactions r join public.messages m on m.id = r.message_id where m.sender = $1 and r.pilot = $2`, [bee.id, meId])).rows[0]?.e !== '✈️') throw new Error('reaction not stored');
+  // A sticker and emoji from us.
+  await page.getByTestId('chat-attach').click();
+  await page.getByTestId('attach-sticker').click();
+  await page.getByTestId('sticker-panel').waitFor();
+  await shot('22b-stickers');
+  await page.getByTestId('sticker-greaser').click();
+  await page.getByTestId('my-message').filter({ has: page.locator('svg') }).last().waitFor({ timeout: 10000 });
+  await page.getByTestId('chat-emoji').click();
+  await page.getByRole('button', { name: 'Add 🛩️', exact: true }).click();
+  await page.getByRole('button', { name: 'Add 🔥', exact: true }).click();
+  await page.getByTestId('send-message').click();
+  await page.getByTestId('my-message').filter({ hasText: '🛩️🔥' }).waitFor({ timeout: 10000 });
+  // A photo: shrunk on the phone like post photos, stored under the chat's id.
+  await page.getByTestId('chat-attach').click();
+  const chatChooser = page.waitForEvent('filechooser');
+  await page.getByTestId('attach-photo').click();
+  await (await chatChooser).setFiles([{ name: 'ramp.jpg', mimeType: 'image/jpeg', buffer: await skyJpeg(2400, 1800, 190) }]);
+  await page.getByTestId('chat-photo').waitFor({ timeout: 20000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.src.includes('/message-photos/') && i.naturalWidth > 0), null, { timeout: 15000 });
+  const chatPhoto = (await db.query<{ name: string; size: number }>(`select name, (metadata->>'size')::int as size from storage.objects where bucket_id = 'message-photos' and name like $1 || '/%'`, [beeConv])).rows;
+  if (chatPhoto.length !== 1 || chatPhoto[0]!.size > 1_000_000) throw new Error(`chat photo not stored small: ${JSON.stringify(chatPhoto)}`);
+  if ((await db.query<{ w: number }>(`select photo_w as w from public.messages where photo_path = $1`, [chatPhoto[0]!.name])).rows[0]!.w !== 1440) throw new Error('chat photo not resized');
   await page.waitForTimeout(600);
   await shot('22-conversation');
-  await page.getByTestId('their-message').first().click();
+  await page.getByTestId('chat-photo').click();
+  await page.getByTestId('photo-viewer').click();
+  // Report one of Bee's messages.
+  await page.getByTestId('their-message').filter({ hasText: 'wheels up around 16Z' }).click();
+  await page.getByTestId('report-message-start').click();
   await page.getByTestId('report-message').click();
   await page.getByTestId('message-reported').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   const msgReports = (await db.query<{ n: number }>(`select count(*)::int as n from public.reports r join public.messages m on m.id = r.target_message where r.reason = 'message' and m.sender = $1`, [bee.id])).rows[0]!.n;
   if (msgReports !== 1) throw new Error(`message report not stored: ${msgReports}`);
+  // A nickname for Bee, only for us: it names the chat.
+  await page.getByTestId('chat-info').click();
+  await page.getByTestId('edit-nickname').click();
+  await page.getByTestId('nickname-input').fill('Captain Bee');
+  await page.getByTestId('save-nickname').click();
+  await page.getByTestId('member').filter({ hasText: 'Captain Bee' }).waitFor({ timeout: 10000 });
+  await shot('24-chat-info');
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  await page.getByTestId('chat-title').filter({ hasText: 'Captain Bee' }).waitFor({ timeout: 10000 });
+  if ((await bee.client.rpc('pilot_profile', { p_seed: meSeed })).data?.nickname) throw new Error('nicknames are private');
   // A second message from Bee shows as unread on the Feed's Messages button and in the list.
-  await bee.client.rpc('send_message', { p_seed: meSeed, p_body: 'See you at the pumps.' });
+  await beeSay({ p_body: 'See you at the pumps.' });
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
   await tab('Feed');
   await page.getByTestId('messages-dot').waitFor({ timeout: 15000 });
@@ -771,15 +824,41 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
   await page.getByTestId('open-messages').click();
   await page.getByTestId('conversation').filter({ hasText: 'See you at the pumps.' }).getByTestId('unread-badge').waitFor({ timeout: 10000 });
-  await shot('23-messages');
+  await page.getByTestId('conversation').filter({ hasText: 'Captain Bee' }).waitFor();
   await page.getByTestId('conversation').first().click();
   await page.getByTestId('their-message').filter({ hasText: 'See you at the pumps.' }).waitFor();
   if (await bee.client.rpc('unread_messages').then((r) => r.data) !== 0) throw new Error('Bee read everything we sent');
-  // Bee unfollows: the conversation stays, but nobody can write.
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+
+  // A group chat with Bee and Cam (both friends: we follow each other).
+  const cam = await other.newPilot();
+  await cam.client.from('profiles').update({ display_name: 'Cam Mechanic', private_account: false }).eq('id', cam.id);
+  await db.query('insert into public.follows (follower, followee) values ($1, $2), ($2, $1), ($3, $2), ($2, $3) on conflict do nothing', [meId, cam.id, bee.id]);
+  await page.getByTestId('new-group').click();
+  await page.getByTestId('group-title').fill('Olds fly-out');
+  await page.getByTestId('group-friend').filter({ hasText: 'Captain Bee' }).click();
+  await page.getByTestId('group-friend').filter({ hasText: 'Cam Mechanic' }).click();
+  await page.getByTestId('create-group').click();
+  await page.getByTestId('chat-title').filter({ hasText: 'Olds fly-out' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('message-input').fill('Saturday 16Z at the pumps?');
+  await page.getByTestId('send-message').click();
+  await page.getByTestId('my-message').filter({ hasText: 'Saturday 16Z' }).waitFor({ timeout: 10000 });
+  const group = (await db.query<{ id: string }>(`select id from public.conversations where kind = 'group' and title = 'Olds fly-out'`)).rows[0]!.id;
+  await cam.client.rpc('conversation', { p_conv: group });
+  await page.getByTestId('receipt').filter({ hasText: 'Seen by 1' }).waitFor({ timeout: 15000 });
+  const camSay = await cam.client.rpc('send_message', { p_conv: group, p_body: 'In! I\'ll top up the tanks.' });
+  if (camSay.error) throw camSay.error;
+  await page.getByTestId('their-message').filter({ hasText: 'top up the tanks' }).waitFor({ timeout: 15000 });
+  await shot('25-group');
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  await page.getByTestId('conversation').filter({ hasText: 'Olds fly-out' }).waitFor({ timeout: 10000 });
+  await shot('23-messages');
+  // Bee unfollows: the direct chat stays, but nobody can write.
   await bee.client.rpc('follow_pilot', { p_seed: meSeed, p_follow: false });
+  await page.getByTestId('conversation').filter({ hasText: 'Captain Bee' }).click();
   await page.getByTestId('cannot-message').waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
-  step('private accounts and messages: follow requests both ways, approved from the Feed; messaged each other, replies arrive, reported a message; unread dot; unfollowing stops writing');
+  step('private accounts and chat: request approved from the bell; sent, delivered and seen; reaction, stickers, emoji, a shrunk photo; reported a message; a private nickname; unread dot; a group chat with seen by; unfollowing stops writing');
 
   // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
   // the app icon picker explains it needs the installed app.

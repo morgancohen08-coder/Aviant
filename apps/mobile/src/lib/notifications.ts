@@ -29,8 +29,10 @@ export function useBellCount(): number {
 /** Keeps the count fresh while the tabs are mounted. */
 export function useBellPolling(): void {
   useEffect(() => {
-    refreshBell();
-    const t = setInterval(refreshBell, 60_000);
+    // Each check also tells senders their messages reached this phone ("Delivered").
+    const tick = () => { refreshBell(); supabase.rpc('messages_delivered').then(() => {}, () => {}); };
+    tick();
+    const t = setInterval(tick, 60_000);
     return () => clearInterval(t);
   }, []);
 }
