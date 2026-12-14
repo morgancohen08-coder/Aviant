@@ -88,10 +88,10 @@ describe('Runways for the map', () => {
     expect(runwaysInBox(all, [-114.4, 51.09, -114.35, 51.12]).some((r) => r.airport === 'CYBW')).toBe(true);
     expect(runwaysInBox(all, [-114.4, 51.09, -114.35, 51.12]).some((r) => r.airport === 'CYYC')).toBe(false);
     expect(unpackRunways(packRunways(cybw))).toEqual(cybw);
-    const idents = new Set(shipped.features.map((f: { properties: { a: string } }) => f.properties.a));
+    const idents = new Set(all.map((r) => r.airport));
     for (const a of ['CYBW', 'CYYC', 'CEN3', 'CYQF', 'CYXC', 'KGTF', 'CYOW', 'CYHZ', 'KOSH', 'KAPA', 'PAMR', 'PHOG']) expect(idents.has(a)).toBe(true);
-    const lines = shipped.features.filter((f: { geometry: { type: string } }) => f.geometry.type === 'LineString');
+    const lines = shipped.features.filter((f) => f.geometry.type === 'LineString');
     expect(lines.length).toBeGreaterThan(400);
-    expect(shipped.features.filter((f: { properties: { n?: string } }) => f.properties.n).length).toBeGreaterThan(lines.length); // most runways have two named ends
+    expect(shipped.features.filter((f) => f.properties.n).length).toBeGreaterThan(lines.length); // most runways have two named ends
   });
 });
