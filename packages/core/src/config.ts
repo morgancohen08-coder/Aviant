@@ -6,8 +6,59 @@
  * long duty days or flying in a short time window. Speed and altitude are
  * used only to reject tracks that cannot be a GA flight.
  */
+import { ALBERTA_AREAS } from './regions-alberta.ts';
+
+type Area = { id: string; name: string; lat: number; lon: number; km: number };
+/** The first eight regions around Calgary (Morgan's), kept as they are. */
+export const CALGARY_AREAS: readonly Area[] = [
+  { id: 'carstairs', name: 'Crossfield', lat: 51.42, lon: -114.06, km: 13 },
+  { id: 'beiseker', name: 'Beiseker', lat: 51.38, lon: -113.55, km: 13 },
+  { id: 'strathmore', name: 'Strathmore', lat: 51.05, lon: -113.4, km: 13 },
+  { id: 'blackie', name: 'Blackie', lat: 50.66, lon: -113.62, km: 10 },
+  { id: 'okotoks', name: 'Okotoks', lat: 50.68, lon: -113.98, km: 10 },
+  { id: 'longview', name: 'Longview', lat: 50.6, lon: -114.32, km: 10 },
+  { id: 'bragg-creek', name: 'Elbow Springs', lat: 50.94, lon: -114.6, km: 12 },
+  { id: 'nw-practice', name: 'Cochrane', lat: 51.27, lon: -114.56, km: 12 },
+];
+/** Regions within 300 NM of Springbank outside Alberta. */
+export const NEIGHBOUR_AREAS: readonly Area[] = [
+  // British Columbia.
+  { id: 'golden', name: 'Golden', lat: 51.3, lon: -116.97, km: 13 },
+  { id: 'invermere', name: 'Invermere', lat: 50.51, lon: -116.03, km: 13 },
+  { id: 'sparwood', name: 'Sparwood', lat: 49.73, lon: -114.88, km: 12 },
+  { id: 'creston', name: 'Creston', lat: 49.1, lon: -116.51, km: 12 },
+  { id: 'nelson', name: 'Nelson', lat: 49.49, lon: -117.29, km: 12 },
+  { id: 'nakusp', name: 'Nakusp', lat: 50.24, lon: -117.8, km: 12 },
+  { id: 'revelstoke', name: 'Revelstoke', lat: 50.99, lon: -118.2, km: 12 },
+  { id: 'salmon-arm', name: 'Salmon Arm', lat: 50.7, lon: -119.28, km: 13 },
+  { id: 'vernon', name: 'Vernon', lat: 50.27, lon: -119.27, km: 12 },
+  { id: 'grand-forks', name: 'Grand Forks', lat: 49.03, lon: -118.44, km: 12 },
+  // Saskatchewan.
+  { id: 'kindersley', name: 'Kindersley', lat: 51.47, lon: -109.17, km: 15 },
+  { id: 'leader', name: 'Leader', lat: 50.89, lon: -109.54, km: 14 },
+  { id: 'maple-creek', name: 'Maple Creek', lat: 49.91, lon: -109.48, km: 14 },
+  { id: 'swift-current', name: 'Swift Current', lat: 50.29, lon: -107.8, km: 14 },
+  { id: 'rosetown', name: 'Rosetown', lat: 51.55, lon: -107.99, km: 14 },
+  { id: 'biggar', name: 'Biggar', lat: 52.06, lon: -107.98, km: 14 },
+  { id: 'unity', name: 'Unity', lat: 52.44, lon: -109.16, km: 14 },
+  // Montana and Idaho.
+  { id: 'cut-bank', name: 'Cut Bank', lat: 48.63, lon: -112.33, km: 14 },
+  { id: 'shelby', name: 'Shelby', lat: 48.51, lon: -111.86, km: 13 },
+  { id: 'conrad', name: 'Conrad', lat: 48.17, lon: -111.95, km: 13 },
+  { id: 'choteau', name: 'Choteau', lat: 47.81, lon: -112.18, km: 13 },
+  { id: 'chester', name: 'Chester', lat: 48.51, lon: -110.97, km: 13 },
+  { id: 'havre', name: 'Havre', lat: 48.55, lon: -109.68, km: 14 },
+  { id: 'fort-benton', name: 'Fort Benton', lat: 47.82, lon: -110.67, km: 13 },
+  { id: 'eureka', name: 'Eureka', lat: 48.88, lon: -115.05, km: 12 },
+  { id: 'libby', name: 'Libby', lat: 48.39, lon: -115.55, km: 12 },
+  { id: 'polson', name: 'Polson', lat: 47.69, lon: -114.16, km: 13 },
+  { id: 'thompson-falls', name: 'Thompson Falls', lat: 47.6, lon: -115.35, km: 12 },
+  { id: 'bonners-ferry', name: 'Bonners Ferry', lat: 48.69, lon: -116.32, km: 12 },
+  { id: 'sandpoint', name: 'Sandpoint', lat: 48.28, lon: -116.55, km: 12 },
+];
+
 export const gameConfig = {
-  version: '2026-12-14.1',
+  version: '2026-12-14.2',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -196,7 +247,9 @@ export const gameConfig = {
    */
   regions: {
     /**
-     * Separate named areas within 300 NM of Springbank (CYBW), each a disc of
+     * Separate named areas across Alberta (generated at the Calgary density
+     * by scripts/make-regions.ts) and within 300 NM of Springbank (CYBW) in
+     * the neighbouring provinces and states, each a disc of
      * hexes around its centre. They don't tile the map: the space between them
      * belongs to nobody, so busy routes and the airspace around the big
      * airports never become a reason to crowd in. Where two discs would touch,
@@ -204,103 +257,7 @@ export const gameConfig = {
      * charts (a town or landmark, never two names joined); ids kept from
      * earlier versions.
      */
-    areas: [
-      // Around Calgary.
-      { id: 'carstairs', name: 'Crossfield', lat: 51.42, lon: -114.06, km: 13 },
-      { id: 'beiseker', name: 'Beiseker', lat: 51.38, lon: -113.55, km: 13 },
-      { id: 'strathmore', name: 'Strathmore', lat: 51.05, lon: -113.4, km: 13 },
-      { id: 'blackie', name: 'Blackie', lat: 50.66, lon: -113.62, km: 10 },
-      { id: 'okotoks', name: 'Okotoks', lat: 50.68, lon: -113.98, km: 10 },
-      { id: 'longview', name: 'Longview', lat: 50.6, lon: -114.32, km: 10 },
-      { id: 'bragg-creek', name: 'Elbow Springs', lat: 50.94, lon: -114.6, km: 12 },
-      { id: 'nw-practice', name: 'Cochrane', lat: 51.27, lon: -114.56, km: 12 },
-      // Central Alberta.
-      { id: 'olds', name: 'Olds', lat: 51.79, lon: -114.11, km: 14 },
-      { id: 'sundre', name: 'Sundre', lat: 51.8, lon: -114.64, km: 13 },
-      { id: 'three-hills', name: 'Three Hills', lat: 51.7, lon: -113.21, km: 14 },
-      { id: 'drumheller', name: 'Drumheller', lat: 51.46, lon: -112.71, km: 14 },
-      { id: 'caroline', name: 'Caroline', lat: 52.09, lon: -114.74, km: 13 },
-      { id: 'rocky-mountain-house', name: 'Rocky Mountain House', lat: 52.38, lon: -114.92, km: 14 },
-      { id: 'rimbey', name: 'Rimbey', lat: 52.64, lon: -114.24, km: 13 },
-      { id: 'ponoka', name: 'Ponoka', lat: 52.68, lon: -113.58, km: 13 },
-      { id: 'bashaw', name: 'Bashaw', lat: 52.58, lon: -112.97, km: 13 },
-      { id: 'stettler', name: 'Stettler', lat: 52.32, lon: -112.72, km: 14 },
-      { id: 'hanna', name: 'Hanna', lat: 51.64, lon: -111.93, km: 14 },
-      { id: 'coronation', name: 'Coronation', lat: 52.09, lon: -111.45, km: 14 },
-      { id: 'consort', name: 'Consort', lat: 52.01, lon: -110.77, km: 14 },
-      { id: 'provost', name: 'Provost', lat: 52.35, lon: -110.27, km: 14 },
-      { id: 'oyen', name: 'Oyen', lat: 51.35, lon: -110.47, km: 15 },
-      { id: 'empress', name: 'Empress', lat: 50.95, lon: -110.01, km: 14 },
-      // Southern Alberta.
-      { id: 'bassano', name: 'Bassano', lat: 50.79, lon: -112.47, km: 14 },
-      { id: 'brooks', name: 'Brooks', lat: 50.56, lon: -111.9, km: 14 },
-      { id: 'vulcan', name: 'Vulcan', lat: 50.4, lon: -113.25, km: 14 },
-      { id: 'claresholm', name: 'Claresholm', lat: 50.03, lon: -113.58, km: 14 },
-      { id: 'fort-macleod', name: 'Fort Macleod', lat: 49.72, lon: -113.41, km: 14 },
-      { id: 'pincher-creek', name: 'Pincher Creek', lat: 49.49, lon: -113.95, km: 14 },
-      { id: 'cardston', name: 'Cardston', lat: 49.2, lon: -113.3, km: 14 },
-      { id: 'milk-river', name: 'Milk River', lat: 49.15, lon: -112.08, km: 14 },
-      { id: 'taber', name: 'Taber', lat: 49.79, lon: -112.15, km: 14 },
-      { id: 'foremost', name: 'Foremost', lat: 49.48, lon: -111.49, km: 13 },
-      { id: 'bow-island', name: 'Bow Island', lat: 49.87, lon: -111.37, km: 14 },
-      // Northern Alberta.
-      { id: 'drayton-valley', name: 'Drayton Valley', lat: 53.22, lon: -114.98, km: 14 },
-      { id: 'warburg', name: 'Warburg', lat: 53.18, lon: -114.32, km: 13 },
-      { id: 'wetaskiwin', name: 'Wetaskiwin', lat: 52.97, lon: -113.38, km: 13 },
-      { id: 'camrose', name: 'Camrose', lat: 53.02, lon: -112.83, km: 14 },
-      { id: 'hardisty', name: 'Hardisty', lat: 52.67, lon: -111.31, km: 13 },
-      { id: 'viking', name: 'Viking', lat: 53.1, lon: -111.78, km: 14 },
-      { id: 'tofield', name: 'Tofield', lat: 53.37, lon: -112.67, km: 13 },
-      { id: 'vegreville', name: 'Vegreville', lat: 53.5, lon: -112.05, km: 14 },
-      { id: 'vermilion', name: 'Vermilion', lat: 53.36, lon: -110.85, km: 14 },
-      { id: 'st-paul', name: 'St. Paul', lat: 53.99, lon: -111.29, km: 14 },
-      { id: 'lac-la-biche', name: 'Lac La Biche', lat: 54.77, lon: -111.98, km: 15 },
-      { id: 'athabasca', name: 'Athabasca', lat: 54.72, lon: -113.29, km: 15 },
-      { id: 'westlock', name: 'Westlock', lat: 54.15, lon: -113.86, km: 14 },
-      { id: 'barrhead', name: 'Barrhead', lat: 54.12, lon: -114.4, km: 13 },
-      { id: 'mayerthorpe', name: 'Mayerthorpe', lat: 53.95, lon: -115.13, km: 14 },
-      { id: 'whitecourt', name: 'Whitecourt', lat: 54.14, lon: -115.68, km: 14 },
-      { id: 'swan-hills', name: 'Swan Hills', lat: 54.71, lon: -115.4, km: 14 },
-      { id: 'slave-lake', name: 'Slave Lake', lat: 55.28, lon: -114.77, km: 15 },
-      { id: 'high-prairie', name: 'High Prairie', lat: 55.43, lon: -116.49, km: 15 },
-      { id: 'valleyview', name: 'Valleyview', lat: 55.07, lon: -117.28, km: 15 },
-      { id: 'fox-creek', name: 'Fox Creek', lat: 54.4, lon: -116.8, km: 14 },
-      { id: 'edson', name: 'Edson', lat: 53.58, lon: -116.44, km: 14 },
-      { id: 'hinton', name: 'Hinton', lat: 53.4, lon: -117.57, km: 13 },
-      // British Columbia.
-      { id: 'golden', name: 'Golden', lat: 51.3, lon: -116.97, km: 13 },
-      { id: 'invermere', name: 'Invermere', lat: 50.51, lon: -116.03, km: 13 },
-      { id: 'sparwood', name: 'Sparwood', lat: 49.73, lon: -114.88, km: 12 },
-      { id: 'creston', name: 'Creston', lat: 49.1, lon: -116.51, km: 12 },
-      { id: 'nelson', name: 'Nelson', lat: 49.49, lon: -117.29, km: 12 },
-      { id: 'nakusp', name: 'Nakusp', lat: 50.24, lon: -117.8, km: 12 },
-      { id: 'revelstoke', name: 'Revelstoke', lat: 50.99, lon: -118.2, km: 12 },
-      { id: 'salmon-arm', name: 'Salmon Arm', lat: 50.7, lon: -119.28, km: 13 },
-      { id: 'vernon', name: 'Vernon', lat: 50.27, lon: -119.27, km: 12 },
-      { id: 'grand-forks', name: 'Grand Forks', lat: 49.03, lon: -118.44, km: 12 },
-      // Saskatchewan.
-      { id: 'kindersley', name: 'Kindersley', lat: 51.47, lon: -109.17, km: 15 },
-      { id: 'leader', name: 'Leader', lat: 50.89, lon: -109.54, km: 14 },
-      { id: 'maple-creek', name: 'Maple Creek', lat: 49.91, lon: -109.48, km: 14 },
-      { id: 'swift-current', name: 'Swift Current', lat: 50.29, lon: -107.8, km: 14 },
-      { id: 'rosetown', name: 'Rosetown', lat: 51.55, lon: -107.99, km: 14 },
-      { id: 'biggar', name: 'Biggar', lat: 52.06, lon: -107.98, km: 14 },
-      { id: 'unity', name: 'Unity', lat: 52.44, lon: -109.16, km: 14 },
-      // Montana and Idaho.
-      { id: 'cut-bank', name: 'Cut Bank', lat: 48.63, lon: -112.33, km: 14 },
-      { id: 'shelby', name: 'Shelby', lat: 48.51, lon: -111.86, km: 13 },
-      { id: 'conrad', name: 'Conrad', lat: 48.17, lon: -111.95, km: 13 },
-      { id: 'choteau', name: 'Choteau', lat: 47.81, lon: -112.18, km: 13 },
-      { id: 'chester', name: 'Chester', lat: 48.51, lon: -110.97, km: 13 },
-      { id: 'havre', name: 'Havre', lat: 48.55, lon: -109.68, km: 14 },
-      { id: 'fort-benton', name: 'Fort Benton', lat: 47.82, lon: -110.67, km: 13 },
-      { id: 'eureka', name: 'Eureka', lat: 48.88, lon: -115.05, km: 12 },
-      { id: 'libby', name: 'Libby', lat: 48.39, lon: -115.55, km: 12 },
-      { id: 'polson', name: 'Polson', lat: 47.69, lon: -114.16, km: 13 },
-      { id: 'thompson-falls', name: 'Thompson Falls', lat: 47.6, lon: -115.35, km: 12 },
-      { id: 'bonners-ferry', name: 'Bonners Ferry', lat: 48.69, lon: -116.32, km: 12 },
-      { id: 'sandpoint', name: 'Sandpoint', lat: 48.28, lon: -116.55, km: 12 },
-    ] as readonly { id: string; name: string; lat: number; lon: number; km: number }[],
+    areas: [...CALGARY_AREAS, ...ALBERTA_AREAS, ...NEIGHBOUR_AREAS] as readonly Area[],
     /** Regions stay within this distance of the home airport (NM). */
     reach: { lat: 51.103982, lon: -114.369378, nm: 300 },
     /**
@@ -315,6 +272,8 @@ export const gameConfig = {
       { name: 'Red Deer (CYQF) and the city', lat: 52.23, lon: -113.85, km: 15 },
       { name: 'Edmonton International (CYEG)', lat: 53.3097, lon: -113.58, km: 15 },
       { name: 'Edmonton and its suburbs', lat: 53.54, lon: -113.49, km: 25 },
+      { name: 'Villeneuve (CZVL), Spruce Grove and Stony Plain', lat: 53.6, lon: -113.88, km: 12 },
+      { name: 'Fort McMurray (CYMM) and the city', lat: 56.69, lon: -111.3, km: 15 },
       { name: 'Lethbridge (CYQL) and the city', lat: 49.66, lon: -112.82, km: 14 },
       { name: 'Medicine Hat (CYXH) and the city', lat: 50.02, lon: -110.7, km: 13 },
       { name: 'Lloydminster (CYLL) and the city', lat: 53.29, lon: -110.02, km: 12 },

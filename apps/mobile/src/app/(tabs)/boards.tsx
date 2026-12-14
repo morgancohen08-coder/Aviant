@@ -56,6 +56,7 @@ export default function Leaderboards() {
   const [optIn, setOptIn] = useState(true);
   // Rows remember which board they belong to, so a stale list never shows under a new heading.
   const [result, setResult] = useState<{ key: string; rows: Row[] }>({ key: '', rows: [] });
+  const [showUnclaimed, setShowUnclaimed] = useState(false);
   const [regions, setRegions] = useState<{ id: string; name: string; week: Standing[] }[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -76,19 +77,12 @@ export default function Leaderboards() {
     setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in);
     if (!prof?.home_airport && scope === 'home' && !scopePicked.current && kind === 'pilots') { scopePicked.current = true; setScopeState('all'); return; }
     if (kind === 'regions') {
-      // Many regions now: ask a few at a time, then claimed ones first, alphabetically.
-      const out: { id: string; name: string; week: Standing[] }[] = [];
-      const areas = [...gameConfig.regions.areas];
-      for (let i = 0; i < areas.length; i += 8) {
-        const got = await Promise.all(areas.slice(i, i + 8).map(async (r) => {
-          const { data, error: e } = await supabase.rpc('region_standings', { p_kind: 'area', p_id: r.id, p_period: 'week', p_date: today() });
-          return { r, data, e };
-        }));
-        const failed = got.find((g) => g.e);
-        if (failed) { setError(failed.e!.message); break; }
-        for (const { r, data } of got) out.push({ id: r.id, name: r.name, week: (data as Standing[]).slice(0, 3) });
-        if (req !== latest.current) return;
-      }
+      // Every region's top three in one call, then claimed ones first, alphabetically.
+      const { data, error: e } = await supabase.rpc('region_leaders', { p_period: 'week', p_date: today() });
+      if (req !== latest.current) return;
+      if (e) setError(e.message);
+      const rows = (data ?? []) as (Standing & { region_id: string })[];
+      const out = gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, week: rows.filter((x) => x.region_id === r.id) }));
       out.sort((a, b) => Number(b.week.length > 0) - Number(a.week.length > 0) || a.name.localeCompare(b.name));
       if (req === latest.current) { setRegions(out); setLoading(false); }
       return;
@@ -177,8 +171,10 @@ export default function Leaderboards() {
             ))}
             {regions.some((r) => r.week.length === 0) ? (
               <Card testID="unclaimed-regions">
-                <H>Unclaimed this week</H>
-                <P muted>{regions.filter((r) => r.week.length === 0).map((r) => r.name).join(', ')}</P>
+                <H>{`Unclaimed this week · ${regions.filter((r) => r.week.length === 0).length}`}</H>
+                {showUnclaimed
+                  ? <P muted>{regions.filter((r) => r.week.length === 0).map((r) => r.name).join(', ')}</P>
+                  : <Button title="Show names" kind="plain" icon="list" onPress={() => setShowUnclaimed(true)} />}
               </Card>
             ) : null}
             </>

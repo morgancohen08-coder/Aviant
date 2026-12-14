@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import pg from 'pg';
-import { parseOurAirports, SHOP_ITEMS } from '@airspace/core';
+import { gameConfig, parseOurAirports, SHOP_ITEMS } from '@airspace/core';
 import { importAirports, runUntilEmpty, supabaseStorage, syncRegions } from '@airspace/server';
 import { localSupabase, makeEnv } from '../../../packages/server/test/helpers.ts';
 import { serveDist } from '../../../scripts/lib/serve-dist.ts';
@@ -127,6 +127,10 @@ try {
   await (await chooser).setFiles(join(ROOT, 'samples/cybw-cyqf.gpx'));
   await page.getByText('Uploaded.').waitFor({ timeout: 20000 });
   step('uploaded a track');
+  // The take-off screen: blurred app behind, the pilot's aircraft rolling down the runway.
+  await page.getByTestId('takeoff-aircraft').waitFor({ timeout: 8000 });
+  await page.waitForTimeout(1500);
+  await shot('2-upload-takeoff');
   await runUntilEmpty(deps);
   // The flight opens by itself once it's scored: the post-flight reveal.
   await page.getByTestId('reveal-skip').waitFor({ timeout: 20000 });
@@ -210,7 +214,8 @@ try {
   if (process.env.DEBUG_MAP) console.log(await page.evaluate(() => { const d = document.querySelector('[data-hex-count]') as HTMLElement; const c = d?.querySelector('canvas'); return JSON.stringify({ count: d?.dataset.hexCount, w: d?.clientWidth, h: d?.clientHeight, cw: c?.width, ch: c?.height }); }));
   await shot('3-map');
   step('personal map shows 72 hexes');
-  if ((await page.getByTestId('region-label').count()) !== 8) throw new Error(`expected 8 region labels: ${await page.getByTestId('region-label').count()}`);
+  const labels = await page.getByTestId('region-label').count();
+  if (labels !== gameConfig.regions.areas.length) throw new Error(`expected ${gameConfig.regions.areas.length} region labels: ${labels}`);
   await page.getByRole('button', { name: 'Crossfield region', exact: true }).click();
   await page.getByTestId('region-name').filter({ hasText: 'Crossfield' }).waitFor();
   const mineText = (await page.getByTestId('region-mine').textContent()) ?? '';
@@ -220,7 +225,7 @@ try {
   await shot('3b-region');
   await page.getByRole('button', { name: 'Close region', exact: true }).click();
   await page.getByTestId('hex-total').waitFor();
-  step(`regions: 8 separate Calgary areas with borders; tapped Crossfield: flown ${m[1]} of its ${m[2]} hexes`);
+  step(`regions: ${labels} separate areas with borders; tapped Crossfield: flown ${m[1]} of its ${m[2]} hexes`);
 
   await tab('Profile');
   await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, HEX_OPACITY, hexFill, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import RegionLabel from './RegionLabel';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
@@ -31,6 +31,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const fitted = useRef(false);
   const lastFit = useRef<{ b: LngLatBoundsLike; padding: number | { top: number; bottom: number; left: number; right: number }; maxZoom: number } | null>(null);
   const latest = useRef<() => void>(() => {});
+  const drawnRegions = useRef<MapRegion[] | undefined>(undefined);
   const marker = useRef<Marker | null>(null);
   const [markerEl] = useState(() => (typeof document === 'undefined' ? null : document.createElement('div')));
 
@@ -61,20 +62,23 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
     const apply = () => {
       const over = overlayGeoJSON(overlay ?? {}) as GeoJSON.FeatureCollection;
       const src = m.getSource('hexes') as GeoJSONSource | undefined;
-      const regs = regionsGeoJSON(regions ?? []) as GeoJSON.FeatureCollection;
+      // Region borders change rarely; the reveal changes hexes every frame.
+      const regionsChanged = drawnRegions.current !== regions;
+      drawnRegions.current = regions;
+      const regs = () => regionsGeoJSON(regions ?? []) as GeoJSON.FeatureCollection;
       if (src) {
-        src.setData(hexes as GeoJSON.FeatureCollection);
+        src.setData(markRegions(hexes) as GeoJSON.FeatureCollection);
         (m.getSource('overlay') as GeoJSONSource).setData(over);
-        (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs);
+        if (regionsChanged) (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs());
       } else {
         // Region borders sit under the hexes: thin dashed separation lines.
-        m.addSource('regions', { type: 'geojson', data: regs });
+        m.addSource('regions', { type: 'geojson', data: regs() });
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
         m.addLayer({ id: 'region-line', type: 'line', source: 'regions', paint: { 'line-color': colors.accent, 'line-opacity': 0.55, 'line-width': 1.6, 'line-dasharray': [3, 2] } });
-        m.addSource('hexes', { type: 'geojson', data: hexes as GeoJSON.FeatureCollection });
+        m.addSource('hexes', { type: 'geojson', data: markRegions(hexes) as GeoJSON.FeatureCollection });
         m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': expr(hexFill()), 'fill-opacity': expr(HEX_OPACITY) } });
-        m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexFill()), 'line-width': 2 } });
-        m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexFill()), 'line-width': 2, 'line-dasharray': [2, 1.5] } });
+        m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH) } });
+        m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-dasharray': [2, 1.5] } });
         m.addSource('overlay', { type: 'geojson', data: over });
         m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': colors.text, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
         m.addLayer({ id: 'airports', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'airport'], paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'isNew'], colors.fresh, colors.card], 'circle-stroke-color': colors.text, 'circle-stroke-width': 2.5 } });
@@ -168,7 +172,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
       <div ref={el} style={{ position: 'absolute', inset: 0 }} data-hex-count={hexes.features.length} />
       {labelsReady >= 0 ? (regions ?? []).map((r) => {
         const x = labelEls.current.get(r.id);
-        return x ? createPortal(<RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={() => onRegionPress?.(r.id)} />, x.el, r.id) : null;
+        return x ? createPortal(<RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />, x.el, r.id) : null;
       }) : null}
       {markerEl && headMarker ? createPortal(<div data-testid="head-marker" style={{ pointerEvents: 'none' }}>{headMarker}</div>, markerEl) : null}
     </View>
