@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import pg from 'pg';
-import { gameConfig, parseOurAirports, SHOP_ITEMS } from '@airspace/core';
+import { EMBLEM_GLYPHS, gameConfig, parseOurAirports, SHOP_ITEMS } from '@airspace/core';
 import { importAirports, runUntilEmpty, supabaseStorage, syncRegions } from '@airspace/server';
 import { localSupabase, makeEnv } from '../../../packages/server/test/helpers.ts';
 import { serveDist } from '../../../scripts/lib/serve-dist.ts';
@@ -103,7 +103,15 @@ try {
   await shot('1-sign-in');
   await page.getByTestId('sign-up').click();
   await page.getByText('is not for navigation or flight planning, and it is not an official logbook').waitFor({ timeout: 20000 });
-  await page.getByText('You can change all of these later in Settings.').waitFor();
+  await page.getByText('You can change all of these later: your name on Profile, the rest in Settings.').waitFor();
+  const NAME_RE = /^[A-Z][a-z]+[A-Z][a-z]+\d{4}$/;
+  const firstName = await page.getByTestId('welcome-name').inputValue();
+  if (!NAME_RE.test(firstName)) throw new Error(`welcome should suggest a name: ${firstName}`);
+  await page.getByTestId('welcome-random-name').click();
+  if ((await page.getByTestId('welcome-name').inputValue()) === firstName) await page.getByTestId('welcome-random-name').click();
+  const pickedName = await page.getByTestId('welcome-name').inputValue();
+  if (!NAME_RE.test(pickedName) || pickedName === firstName) throw new Error(`the dice should make a new name: ${pickedName}`);
+  if (!(await page.getByTestId('welcome-accept').isDisabled())) throw new Error('home airport is required');
   await shot('1b-welcome');
   // Setup on the welcome screen: an unknown home airport is refused, then a
   // real one is saved; both public switches stay off (private by default).
@@ -115,9 +123,9 @@ try {
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
   {
     const { rows: [p] } = await db.query("select p.home_airport, p.competitive_opt_in, p.discoverable, p.display_name from public.profiles p join auth.users u on u.id = p.id where u.email = $1", [email]);
-    if (p?.home_airport !== 'CYBW' || p.competitive_opt_in || p.discoverable || !/^Pilot-/.test(p.display_name)) throw new Error(`welcome setup saved ${JSON.stringify(p)}`);
+    if (p?.home_airport !== 'CYBW' || p.competitive_opt_in || p.discoverable || p.display_name !== pickedName) throw new Error(`welcome setup saved ${JSON.stringify(p)}`);
   }
-  step('signed up, set the home airport on the welcome screen (unknown code refused, still private), landed on an empty personal map');
+  step(`signed up: random name ${pickedName}, home airport required (unknown code refused), still private; landed on an empty personal map`);
 
   // Before opting in, the ranked map says why it's empty and offers the switch.
   await page.getByTestId('map-mode').getByRole('button', { name: 'Ranked', exact: true }).click();
@@ -256,6 +264,15 @@ try {
   await page.getByTestId('bio-input').fill('Weekend flyer out of Springbank.');
   await page.getByTestId('bio-save').click();
   await page.getByTestId('bio').filter({ hasText: 'Weekend flyer out of Springbank.' }).waitFor();
+  // The name is edited right here too, without going to Settings.
+  await page.getByTestId('profile-name').click();
+  await page.getByTestId('name-input').fill('E2E Captain');
+  await page.getByTestId('name-save').click();
+  await page.getByTestId('profile-name').filter({ hasText: 'E2E Captain' }).waitFor();
+  await page.getByTestId('profile-name').click();
+  await page.getByTestId('name-input').fill('E2E Pilot');
+  await page.getByTestId('name-save').click();
+  await page.getByTestId('profile-name').filter({ hasText: 'E2E Pilot' }).waitFor();
   await page.getByTestId('lifetime-stats').getByText('day flown').waitFor();
   await page.getByTestId('milestones-count').waitFor();
   await page.getByTestId('title-captain').waitFor();
@@ -321,11 +338,39 @@ try {
   step('challenges: collected two (20 + 30 coins), first swap free, the next costs 40');
 
   await db.query(`insert into public.coin_ledger (pilot, amount, reason, ref) values ($1, 1000, 'gift', 'e2e-topup')`, [meId]);
+  // While we test (the default for now), coins are off: a one-time notice,
+  // then every item free, and the emblem editor has nothing locked.
+  const shopTesting = (on: boolean) => db.query(`insert into public.game_settings (key, value) values ('shop_open_for_testing', $1::jsonb) on conflict (key) do update set value = excluded.value`, [JSON.stringify(on)]);
+  await shopTesting(true);
+  await tab('Shop');
+  await page.getByTestId('shop-testing-notice').waitFor({ timeout: 10000 });
+  await shot('15a-shop-testing-notice');
+  await page.getByTestId('shop-testing-ok').click();
+  await page.getByTestId('shop-testing-notice').waitFor({ state: 'detached' });
+  await page.getByTestId('shop-free').nth(SHOP_ITEMS.length - 1).waitFor();
+  if (await page.getByTestId('coin-packs').count()) throw new Error('no coin packs while coins are off');
+  await shot('15b-shop-testing');
+  await page.getByTestId('shop-wear').click();
+  await page.getByTestId('emblem-save').waitFor();
+  // Every aircraft, shop ones included, is a choice (and none is locked).
+  await page.waitForFunction(`document.querySelectorAll('[aria-label$=" symbol"]').length >= ${EMBLEM_GLYPHS.length + SHOP_ITEMS.filter((i) => i.kind === 'glyph').length}`, undefined, { timeout: 10000 });
+  if (await page.locator('[data-testid^="locked-"]').count()) throw new Error('nothing should be locked while we test');
+  await page.getByTestId('emblem-save').click();
+  await page.getByTestId('emblem-save').waitFor({ state: 'detached' });
+  await tab('Challenges');
+  await tab('Shop');
+  await page.getByTestId('shop-free').first().waitFor();
+  if (await page.getByTestId('shop-testing-notice').count()) throw new Error('the testing notice shows once');
+  step('shop while testing: notice once with OK, every item free, nothing locked in the emblem editor');
+
+  // With the switch off, the coin shop is back.
+  await shopTesting(false);
+  await tab('Challenges');
   await tab('Shop');
   await page.getByTestId('shop-item').nth(5).waitFor();
   await page.getByTestId('coin-packs').waitFor();
   if ((await page.getByTestId('coin-pack').count()) !== 3) throw new Error('shop should offer coin packs');
-  await page.getByTestId('coin-amount').filter({ hasText: /^1,?055$/ }).waitFor();
+  await page.getByTestId('coin-amount').filter({ hasText: /^1,?055$/, visible: true }).first().waitFor();
   const buyId = (await page.locator('[data-testid^="buy-glyph-"]').first().getAttribute('data-testid'))!.slice(4);
   const bought = SHOP_ITEMS.find((i) => i.id === buyId)!;
   await page.waitForTimeout(400);
@@ -570,6 +615,7 @@ try {
   console.log('Web end-to-end check passed');
 } finally {
   await db.query(`delete from public.game_settings where key = 'challenges_any_week'`).catch(() => {});
+  await db.query(`update public.game_settings set value = 'true' where key = 'shop_open_for_testing'`).catch(() => {});
   await browser.close();
   server.close();
   await db.end();
