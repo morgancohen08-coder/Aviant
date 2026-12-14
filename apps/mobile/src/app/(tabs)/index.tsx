@@ -1,4 +1,4 @@
-import { crownTitle, explorerLevel, gameConfig, regionBounds, regionCells, type TitleStyle } from '@airspace/core';
+import { crownTitle, gameConfig, regionBounds, regionCells, type TitleStyle } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -121,7 +121,6 @@ export default function MyMap() {
     for (const wait of [1500, 4000, 8000]) setTimeout(() => load(mode, season), wait);
   };
 
-  const lvl = explorerLevel(mode === 'personal' ? hexes.features.length : 0);
   const legend = (solid: boolean, color: string, label: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View style={{ width: 18, height: 14, borderRadius: 3, backgroundColor: color + '55', borderWidth: 2, borderColor: color, borderStyle: solid ? 'solid' : 'dashed' }} />
@@ -132,7 +131,7 @@ export default function MyMap() {
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} padding={{ top: 120, bottom: 294 + barRoom, left: 40, right: 40 }}
+        <HexMap hexes={hexes} padding={{ top: 120, bottom: (mode === 'personal' && !sel ? 110 : 294) + barRoom, left: 40, right: 40 }}
           regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
@@ -170,23 +169,9 @@ export default function MyMap() {
                   ))}
               </Card>
             ) : null}
-            {sel ? null : <Card style={{ marginBottom: 12 }}>
-              {mode === 'personal' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-                  <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: colors.accentText, fontSize: 22, fontWeight: '900' }}>{lvl.level}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text testID="hex-total" style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{summary}</Text>
-                    <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>Explorer level {lvl.level} · {lvl.next - hexes.features.length} new hexes to level {lvl.level + 1}</Text>
-                    <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.line, marginTop: 6 }}>
-                      <View style={{ height: 6, borderRadius: 3, width: `${Math.round(lvl.progress * 100)}%`, backgroundColor: colors.accent }} />
-                    </View>
-                  </View>
-                </View>
-              ) : (
-                <Text testID="hex-total" style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{summary}</Text>
-              )}
+            {/* Personal map: just the map (Morgan). The explorer level lives on Profile; a card only while the map is empty. */}
+            {sel || (mode === 'personal' && hexes.features.length > 0 && !error) ? null : <Card style={{ marginBottom: 12 }}>
+              <Text testID="hex-total" style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{summary}</Text>
               {mode === 'personal' && hexes.features.length === 0 ? (
                 <Button testID="get-flights-in" title="How to get your flights in" icon="cloud-upload" onPress={() => router.push('/get-flights-in')} />
               ) : null}

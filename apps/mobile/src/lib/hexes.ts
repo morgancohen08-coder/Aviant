@@ -1,4 +1,4 @@
-import { cellsInBox, cellsToGeoJSON, gameConfig, regionCells, regionOutline } from '@airspace/core';
+import { cellsToGeoJSON, gridEdges, gameConfig, regionCells, regionOutline } from '@airspace/core';
 
 /** Postgres stores H3 cells as bigint; we always select them as text (bigint overflows JS numbers). */
 export const textToH3 = (t: string) => BigInt(t).toString(16);
@@ -67,16 +67,47 @@ export const hexLine = () => hexFill();
 export const HEX_LINE_WIDTH = ['case', OUTSIDE, 1.5, 2] as const;
 export const HEX_LINE_OPACITY = ['case', OUTSIDE, 0.5, 1] as const;
 
-/** Above this many hexes on screen the background grid is left out (zoomed far out it would be a grey wash). */
-const GRID_MAX = 9000;
-/** The whole hex grid over a box [west, south, east, north], as faint outlines under everything else. */
-export function gridGeoJSON(b: [number, number, number, number] | null): HexFeatures {
-  if (!b) return cellsToGeoJSON([]);
-  const [w, s, e, n] = b;
-  // Rough count first: a resolution-7 hex covers about 5.2 km².
-  const km2 = (n - s) * 111.32 * (e - w) * 111.32 * Math.cos((((n + s) / 2) * Math.PI) / 180);
-  if (km2 / 5.16 > GRID_MAX) return cellsToGeoJSON([]);
-  return cellsToGeoJSON(cellsInBox(b));
+/**
+ * The background grid: every hex very light, only once zoomed in far enough
+ * that hexes are a comfortable size (further out it is clutter, and slow).
+ * It fades in over a zoom level and a half.
+ */
+export const GRID_MIN_ZOOM = 9.5;
+export const GRID_OPACITY = ['interpolate', ['linear'], ['zoom'], GRID_MIN_ZOOM, 0, 11, 0.3] as const;
+export const GRID_WIDTH = 0.6;
+/** Never draw more than this many hexes of grid at once. */
+const GRID_MAX = 4000;
+type Box = [number, number, number, number];
+const EMPTY_GRID = { type: 'FeatureCollection' as const, features: [] as unknown[] };
+
+/**
+ * Keeps the grid for a box a bit bigger than the screen, so panning around
+ * doesn't rebuild it; returns new data only when the view has left that box
+ * (or zoomed out past the grid), otherwise null (nothing to redraw).
+ */
+export function gridKeeper() {
+  let box: Box | null = null;
+  let empty = true;
+  return (view: Box | null, zoom: number) => {
+    if (!view || zoom < GRID_MIN_ZOOM - 0.25) {
+      if (empty) return null;
+      empty = true; box = null;
+      return EMPTY_GRID;
+    }
+    const [w, s, e, n] = view;
+    if (box && w >= box[0] && s >= box[1] && e <= box[2] && n <= box[3]) return null;
+    const dx = (e - w) / 4, dy = (n - s) / 4;
+    const want: Box = [w - dx, s - dy, e + dx, n + dy];
+    // Rough count first: a resolution-7 hex covers about 5.2 km².
+    const km2 = (want[3] - want[1]) * 111.32 * (want[2] - want[0]) * 111.32 * Math.cos((((want[3] + want[1]) / 2) * Math.PI) / 180);
+    if (km2 / 5.16 > GRID_MAX) {
+      if (empty) return null;
+      empty = true; box = null;
+      return EMPTY_GRID;
+    }
+    box = want; empty = false;
+    return { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: gridEdges(want) } }] };
+  };
 }
 /** Kept for older imports (light colours). */
 export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#FFB400', 'taken', '#E8452C', 'known', '#8A96A8', 'mine', '#1C5CFF', 'rival', '#E8452C', '#1C5CFF'] as const;

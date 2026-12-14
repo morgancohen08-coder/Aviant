@@ -1,6 +1,6 @@
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import { describe, expect, it } from 'vitest';
-import { cellsInBox, crownTitle, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
+import { cellsInBox, crownTitle, gridEdges, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
 import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
 
 describe('regions', () => {
@@ -88,6 +88,21 @@ describe('background grid', () => {
     expect(cells.length).toBeLessThan(km2 / 5.16 * 1.15);
     expect(cells.every((c) => getResolution(c) === gameConfig.hex.resolution)).toBe(true);
     expect(cells).toContain(latLngToCell(51.1, -114.4, gameConfig.hex.resolution));
+  });
+
+  it('draws each shared edge once, not twice', () => {
+    const b: [number, number, number, number] = [-114.6, 51.0, -114.2, 51.2];
+    const n = cellsInBox(b).length;
+    const edges = gridEdges(b);
+    expect(edges.length).toBeGreaterThan(n * 3);
+    expect(edges.length).toBeLessThan(n * 5); // outlining every hex would be 6 per hex
+    expect(edges.every((e) => e.length === 2)).toBe(true);
+  });
+
+  it('builds a full-screen grid quickly', () => {
+    const t = performance.now();
+    gridEdges([-116.0, 50.5, -112.8, 51.7]); // about 6,000 hexes, more than the map ever draws
+    expect(performance.now() - t).toBeLessThan(1500);
   });
 });
 

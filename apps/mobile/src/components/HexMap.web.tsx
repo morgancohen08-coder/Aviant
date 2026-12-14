@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, gridGeoJSON, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
@@ -44,6 +45,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
       // The dark style is optional: if it can't load, use the light one.
       if (!ready.current && !fellBack && mapStyle() !== MAP_STYLE_LIGHT && /style/i.test(String(e?.error?.message ?? ''))) { fellBack = true; m.setStyle(MAP_STYLE_LIGHT); }
     });
+    // Roads, towns and names bolder against the hexes (dark ink, or bright in dark mode).
+    m.on('style.load', () => tuneLiveMap(m as never));
     // Remember when the style is ready: isStyleLoaded() is false again while
     // tiles load after every move, and 'load' fires only once.
     m.on('load', () => { ready.current = true; latest.current(); });
@@ -71,11 +74,13 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         (m.getSource('overlay') as GeoJSONSource).setData(over);
         if (regionsChanged) (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs());
       } else {
-        // The whole hex grid, very light, under everything: redrawn for what's on screen after each move.
+        // The whole hex grid, very light, under everything once zoomed in: one line
+        // layer, rebuilt only when the view leaves the area already drawn.
         const view = (): [number, number, number, number] => { const v = m.getBounds(); return [v.getWest(), v.getSouth(), v.getEast(), v.getNorth()]; };
-        m.addSource('grid', { type: 'geojson', data: gridGeoJSON(view()) as GeoJSON.FeatureCollection });
-        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': colors.faint, 'line-opacity': 0.35, 'line-width': 0.7 } });
-        m.on('moveend', () => (m.getSource('grid') as GeoJSONSource | undefined)?.setData(gridGeoJSON(view()) as GeoJSON.FeatureCollection));
+        const grid = gridKeeper();
+        m.addSource('grid', { type: 'geojson', data: (grid(view(), m.getZoom()) ?? { type: 'FeatureCollection', features: [] }) as GeoJSON.FeatureCollection, tolerance: 0, buffer: 0 });
+        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', minzoom: GRID_MIN_ZOOM, paint: { 'line-color': colors.faint, 'line-opacity': expr(GRID_OPACITY), 'line-width': GRID_WIDTH } });
+        m.on('moveend', () => { const d = grid(view(), m.getZoom()); if (d) (m.getSource('grid') as GeoJSONSource | undefined)?.setData(d as GeoJSON.FeatureCollection); });
         // Region borders sit under the hexes: thin dashed separation lines.
         m.addSource('regions', { type: 'geojson', data: regs() });
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
