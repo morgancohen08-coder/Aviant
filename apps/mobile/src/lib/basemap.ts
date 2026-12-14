@@ -25,6 +25,18 @@ function wider(w: unknown, by: number): unknown {
   return w;
 }
 
+/** The hex grid is drawn in the basemap's own road ink, so it reads as part of the map. */
+export const gridInk = () => (scheme === 'dark' ? INK.dark.road : INK.light.road);
+
+/**
+ * Where the hex grid goes in the basemap: just under its first road, border
+ * or label layer, so roads, towns and names draw over it, like the grid was
+ * printed on the map. Undefined (on top of the basemap) if the style has none.
+ */
+export function gridBeforeId(layers: readonly Layer[] | undefined): string | undefined {
+  return (layers ?? []).find((l) => l.type === 'symbol' || l['source-layer'] === 'transportation' || l['source-layer'] === 'boundary')?.id;
+}
+
 /** Paint changes for one layer (only what we change). */
 export function tunePaint(layer: Layer, dark: boolean): Record<string, unknown> {
   const ink = dark ? INK.dark : INK.light;
