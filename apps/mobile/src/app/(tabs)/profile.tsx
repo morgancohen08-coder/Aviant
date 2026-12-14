@@ -3,6 +3,9 @@
  * milestones (like achievements: all of them, earned and locked, with what
  * each unlocks), your passport of airport stamps, and your club.
  */
+import FollowCounts from '../../components/FollowCounts';
+import { followCounts } from '../../lib/social';
+import { refreshBell } from '../../lib/notifications';
 import { COLOURS, explorerLevel, FRAMES, milestones, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -27,6 +30,7 @@ const BIO_MAX = 160;
 
 export default function Profile() {
   const [bio, setBio] = useState('');
+  const [follows, setFollows] = useState<{ followers: number; following: number } | null>(null);
   const [draftBio, setDraftBio] = useState('');
   const [editingBio, setEditingBio] = useState(false);
   const [bioError, setBioError] = useState('');
@@ -84,6 +88,8 @@ export default function Profile() {
       if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); setColour(data.colour_id ?? null); setBio(data.bio ?? ''); }
     });
     loadClub();
+    followCounts().then(setFollows).catch(() => {});
+    refreshBell();
     supabase.rpc('my_progress').then(({ data }) => { if (data) setStats(data as ProgressStats); });
     supabase.from('personal_airports').select('airport_ident, first_time, airports(name)').order('first_time', { ascending: false }).limit(4)
       .then(({ data }) => { if (data) setStamps(data as unknown as StampRow[]); });
@@ -153,6 +159,7 @@ export default function Profile() {
           )}
           {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
           {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
+          {follows ? <FollowCounts followers={follows.followers} following={follows.following} onPress={() => router.push('/followers')} /> : null}
         </View>
 
         {/* Bio: a line or two about you, shown on your public profile if you turn that on. */}

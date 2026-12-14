@@ -3,13 +3,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { unreadMessages } from '../lib/social';
+import { markDelivered, unreadMessages } from '../lib/chat';
 import { colors } from '../theme';
 
 export default function MessagesButton() {
   const [unread, setUnread] = useState(0);
   useFocusEffect(useCallback(() => {
-    const check = () => unreadMessages().then(setUnread).catch(() => {});
+    // Checking also tells senders their messages reached this phone ("Delivered").
+    const check = () => { markDelivered(); unreadMessages().then(setUnread).catch(() => {}); };
     check();
     const t = setInterval(check, 60_000);
     return () => clearInterval(t);
