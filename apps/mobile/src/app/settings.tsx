@@ -5,19 +5,23 @@
  */
 import { crownTitle, emblemOrDefault, type TitleStyle } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { APP_NAME, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../brand';
 import Emblem from '../components/Emblem';
 import { Button, Card, Column, ErrorText, Field, H, P, Screen, Segmented, Section, TopBar } from '../components/ui';
 import { setBlocked, useBlocks } from '../lib/blocks';
-import { setReturnTab } from '../lib/returnTab';
+import { setReturnTab, takeReturnTab } from '../lib/returnTab';
 import { updateSettings, useSettings, type Appearance } from '../lib/settings';
 import { supabase } from '../lib/supabase';
 import { colors, space, type } from '../theme';
 import { APP_ICONS, canChangeIcon, currentIcon, setIcon } from '../lib/appIcon';
 import { ICON_PREVIEWS } from '../lib/appIconPreviews';
 import { syncHomeSpot, useHomeSpot } from '../lib/daylight';
+
+// A new home airport can switch Auto between light and dark, which re-renders
+// the app from the root and remounts this screen: "Saved." survives that here.
+let justSaved = false;
 
 export default function Settings() {
   const settings = useSettings();
@@ -27,7 +31,9 @@ export default function Settings() {
   const [findable, setFindable] = useState(false);
   const [style, setStyle] = useState<TitleStyle>('neutral');
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(() => justSaved);
+  const alive = useRef(true);
+  useEffect(() => { justSaved = false; return () => { alive.current = false; }; }, []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviewer, setReviewer] = useState(false);
   // Save stays off until your profile has loaded, so a slow or failed load can never blank your name.
@@ -57,7 +63,12 @@ export default function Settings() {
     const { error: e } = await supabase.from('profiles')
       .update({ display_name: name.trim(), home_airport: home.trim().toUpperCase() || null, competitive_opt_in: optIn, title_style: style, discoverable: findable })
       .eq('id', u.user!.id);
-    if (e) setError(e.message); else { setSaved(true); syncHomeSpot(); }
+    if (e) { setError(e.message); return; }
+    setSaved(true);
+    justSaved = true; setReturnTab('settings');
+    await syncHomeSpot().catch(() => {});
+    // Still here after React has committed: no remount happened, so forget both.
+    setTimeout(() => { if (alive.current) { justSaved = false; takeReturnTab(); } }, 0);
   };
   const deleteAccount = async () => {
     const { error: e } = await supabase.rpc('delete_my_account');
