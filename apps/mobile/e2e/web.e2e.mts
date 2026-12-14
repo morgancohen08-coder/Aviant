@@ -289,7 +289,8 @@ try {
   await shot('3-map');
   step('personal map shows 72 hexes');
   const labels = await page.getByTestId('region-label').count();
-  if (labels !== gameConfig.regions.areas.length) throw new Error(`expected ${gameConfig.regions.areas.length} region labels: ${labels}`);
+  // Only regions in or near the view get a name, so hundreds of regions stay quick.
+  if (labels < 1 || labels > 151 || labels >= gameConfig.regions.areas.length) throw new Error(`expected some region labels near the view, not all ${gameConfig.regions.areas.length}: ${labels}`);
   await page.getByRole('button', { name: 'Crossfield region', exact: true }).click();
   await page.getByTestId('region-name').filter({ hasText: 'Crossfield' }).waitFor();
   const mineText = (await page.getByTestId('region-mine').textContent()) ?? '';

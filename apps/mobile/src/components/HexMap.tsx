@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@mapl
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { useTunedStyle } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import RunwayLayer from './RunwayLayer';
@@ -23,6 +23,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const style = useTunedStyle();
   // The whole hex grid, very light, once zoomed in; rebuilt only when the view leaves the area already drawn.
   const keeper = useRef(gridKeeper()).current;
+  const [view, setView] = useState<[number, number, number, number] | null>(null);
+  const shown = new Set(labelsInView(regions, view, selectedRegion));
   const [grid, setGrid] = useState<object>({ type: 'FeatureCollection', features: [] });
   // Fly to a region when asked.
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   return (
     <View style={{ flex: 1 }} testID="hex-map">
       {style === null ? null : <Map style={{ flex: 1 }} mapStyle={style as never}
-        onRegionDidChange={(e) => { const d = keeper(e.nativeEvent.bounds, e.nativeEvent.zoom); if (d) setGrid(d); }}>
+        onRegionDidChange={(e) => { const d = keeper(e.nativeEvent.bounds, e.nativeEvent.zoom); if (d) setGrid(d); setView(e.nativeEvent.bounds as never); }}>
         <GeoJSONSource id="grid" data={grid as GeoJSON.FeatureCollection}>
           <Layer type="line" id="grid-line" minzoom={GRID_MIN_ZOOM} paint={{ 'line-color': colors.faint, 'line-opacity': GRID_OPACITY as never, 'line-width': GRID_WIDTH }} />
         </GeoJSONSource>
@@ -55,7 +57,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
             <Layer type="circle" id="head" layout={{ visibility: headMarker ? 'none' : 'visible' }} filter={['==', ['get', 'role'], 'head'] as never} paint={{ 'circle-radius': 7, 'circle-color': colors.accent, 'circle-stroke-color': colors.card, 'circle-stroke-width': 2.5 }} />
           </GeoJSONSource>
         ) : null}
-        {(regions ?? []).map((r) => (
+        {(regions ?? []).filter((r) => shown.has(r.id)).map((r) => (
           <Marker key={r.id} id={`region-${r.id}`} lngLat={[r.lon, r.lat]}>
             <RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />
           </Marker>

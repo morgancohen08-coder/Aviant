@@ -109,6 +109,19 @@ export function gridKeeper() {
     return { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: gridEdges(want) } }] };
   };
 }
+/** Most region names drawn at once; the nearest to the centre of the view win. */
+export const LABEL_MAX = 150;
+/** Regions whose names are worth drawing: in the view or a quarter of it beyond, nearest the centre first, plus the selected one. */
+export function labelsInView(regions: readonly MapRegion[] | undefined, view: Box | null, selected?: string | null): string[] {
+  if (!regions?.length || !view) return selected ? [selected] : [];
+  const [w, s, e, n] = view;
+  const dx = (e - w) / 4, dy = (n - s) / 4, cx = (w + e) / 2, cy = (s + n) / 2;
+  const near = regions.filter((r) => r.lon > w - dx && r.lon < e + dx && r.lat > s - dy && r.lat < n + dy);
+  near.sort((a, z) => ((a.lon - cx) ** 2 + (a.lat - cy) ** 2) - ((z.lon - cx) ** 2 + (z.lat - cy) ** 2));
+  const ids = near.slice(0, LABEL_MAX).map((r) => r.id);
+  if (selected && !ids.includes(selected) && regions.some((r) => r.id === selected)) ids.push(selected);
+  return ids;
+}
 /** Kept for older imports (light colours). */
 export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#FFB400', 'taken', '#E8452C', 'known', '#8A96A8', 'mine', '#1C5CFF', 'rival', '#E8452C', '#1C5CFF'] as const;
 /** Solid outlines for everything except rivals' hexes. */

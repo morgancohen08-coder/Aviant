@@ -12,6 +12,7 @@
     "samples": "tsx scripts/generate-samples.ts",
     "test-flights": "tsx scripts/make-test-flights.ts",
     "regions": "tsx scripts/make-regions.ts",
+    "regions:west": "tsx scripts/make-regions-west.ts",
     "process": "tsx scripts/process-track.ts",
     "debug-map": "tsx scripts/debug-map.ts",
     "db:start": "supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,mailpit,edge-runtime",

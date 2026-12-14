@@ -2,6 +2,8 @@ import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import { describe, expect, it } from 'vitest';
 import { cellsInBox, gridEdges, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
 import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
+import { WEST_AREAS } from '../src/regions-west.ts';
+import { WEST_NO_REGIONS, WEST_OF_LON } from '../src/west.ts';
 
 describe('regions', () => {
   const areas = gameConfig.regions.areas;
@@ -11,18 +13,24 @@ describe('regions', () => {
     expect(new Set(areas.map((a) => a.id)).size).toBe(areas.length);
     expect(new Set(areas.map((a) => a.name)).size).toBe(areas.length);
     for (const a of areas) {
-      // One place: capitalised words ("Fort Macleod", "Lac La Biche", "St. Paul"), never two names joined.
-      expect(a.name).toMatch(/^[A-Z][a-z]*\.?( [A-Z][a-z]+)*$/);
+      // One place: capitalised words ("Fort Macleod", "Lac La Biche", "St. Paul", "Fort McPherson"), never two names joined.
+      expect(a.name).toMatch(/^(Mc)?[A-Z][a-z]*\.?( (Mc)?[A-Z][a-z]+\.?)*$/);
       expect(a.name).not.toMatch(/[-/&,]| and /);
     }
   });
 
-  it('covers Alberta at the Calgary density, plus 300 NM around Springbank next door', () => {
+  it('covers Alberta at the Calgary density, 300 NM around Springbank next door, and Canada west of Winnipeg', () => {
     const { reach } = gameConfig.regions;
     expect(reach.nm).toBe(300);
-    expect(areas.length).toBeGreaterThan(150);
+    expect(areas.length).toBeGreaterThan(500);
+    const west = new Set<string>(WEST_AREAS.map((a) => a.id));
     for (const a of areas) {
-      if (!insidePolygon(a, ALBERTA)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
+      if (west.has(a.id)) {
+        // West of Winnipeg, in Canada: clear of the 49th parallel except off Vancouver Island.
+        expect(a.lon, a.name).toBeLessThan(WEST_OF_LON);
+        expect(a.lon < -123.25 || a.lat - a.km / 111 >= 49, a.name).toBe(true);
+        for (const z of WEST_NO_REGIONS) expect(distanceKm(a, z), `${a.name} in ${z.name}`).toBeGreaterThan(z.km);
+      } else if (!insidePolygon(a, ALBERTA)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
       for (const o of areas) if (o !== a) expect(distanceKm(a, o) - a.km - o.km, `${a.name} / ${o.name}`).toBeGreaterThan(3);
       for (const z of NO_REGIONS) expect(insidePolygon(a, z.polygon), `${a.name} in ${z.name}`).toBe(false);
     }
@@ -30,6 +38,12 @@ describe('regions', () => {
     for (let lat = 49; lat < 59; lat++) {
       expect(areas.some((a) => insidePolygon(a, ALBERTA) && a.lat >= lat && a.lat < lat + 1), `${lat}°N`).toBe(true);
     }
+    // Every province and territory west of Winnipeg has regions, from the border to the Arctic coast.
+    for (const [name, lon0, lon1] of [['BC', -139, -114], ['Saskatchewan', -110, -102], ['Manitoba west of Winnipeg', -102, -97.3]] as const) {
+      for (let lat = 49; lat < 55; lat++) expect(WEST_AREAS.some((a) => a.lon >= lon0 && a.lon < lon1 && a.lat >= lat && a.lat < lat + 1), `${name} ${lat}°N`).toBe(true);
+    }
+    expect(WEST_AREAS.some((a) => a.lat > 60 && a.lon < -124)).toBe(true); // Yukon
+    expect(WEST_AREAS.some((a) => a.lat > 68)).toBe(true); // Arctic coast
   });
 
   it('keeps each region a disc around its centre at the game resolution, never overlapping another', () => {
@@ -60,7 +74,7 @@ describe('regions', () => {
     expect(at(52.43, -114.9)).toBe('rocky-mountain-house');
     expect(at(51.27, -114.56)).toBe('nw-practice');
     for (const k of gameConfig.regions.keepOut) {
-      for (const r of areas) for (const c of regionCells(r)) {
+      for (const r of areas.filter((a) => distanceKm(a, k) < a.km + k.km)) for (const c of regionCells(r)) {
         const [lat, lon] = cellToLatLng(c);
         expect(distanceKm(k, { lat, lon })).toBeGreaterThan(k.km);
       }
