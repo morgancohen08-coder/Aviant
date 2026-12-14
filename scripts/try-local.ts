@@ -9,7 +9,15 @@
  * until `npm run try:reset`.
  *
  * `npm run try:phone` does the same but also lets a phone on the same Wi-Fi
- * open the app in its browser (Safari on iPhone), with nothing to install.
+ * open the app in its browser (Safari on iPhone), with nothing to install: it
+ * prints the computer's Wi-Fi address and a QR code for the phone's camera.
+ *
+ * `npm run try:tunnel` gives a public https link (Cloudflare Quick Tunnel, no
+ * account) for when the phone can't reach the computer: a guest or office
+ * Wi-Fi that keeps devices apart, a firewall, or a phone on mobile data.
+ *
+ * The app talks to the database through the same address (`/sb`, passed on by
+ * serve-dist), so the phone needs only one link.
  *
  * Testing only: every month's boards stay open, so older flights still score
  * (in the real game a month closes three days after it ends).
@@ -22,6 +30,9 @@ import { parseOurAirports } from '../packages/core/src/index.ts';
 import { importAirports, runOnce, supabaseStorage, syncRegions, type ProcessDeps } from '../packages/server/src/index.ts';
 import { serveDist } from './lib/serve-dist.ts';
 import { lanAddress } from './lib/lan.ts';
+import { terminalQr } from './lib/qr.ts';
+import { openTunnel } from './lib/tunnel.ts';
+import { API_PREFIX } from './lib/serve-dist.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const APP = join(ROOT, 'apps', 'mobile');
@@ -62,11 +73,12 @@ const env = Object.fromEntries(
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY, DB_URL } = env as Record<string, string>;
 if (!API_URL || !ANON_KEY || !SERVICE_ROLE_KEY || !DB_URL) stop('Couldn\'t read the local database settings. Try `npm run try:reset`.');
 const db = new pg.Pool({ connectionString: DB_URL });
-const phone = process.argv.includes('--phone');
+const tunnel = process.argv.includes('--tunnel');
+const phone = process.argv.includes('--phone') && !tunnel;
 const lan = phone ? lanAddress() : null;
-if (phone && !lan) stop('Couldn\'t find this computer\'s Wi-Fi address. Connect to Wi-Fi and try again.');
-// What the app (in a browser) uses to reach the database: this computer, or its Wi-Fi address for a phone.
-const APP_API = phone ? API_URL.replace(/127\.0\.0\.1|localhost/, lan!) : API_URL;
+if (phone && !lan) stop('Couldn\'t find this computer\'s Wi-Fi address. Connect to Wi-Fi and try again, or run `npm run try:tunnel`, which works on any network.');
+// The app finds the database on whichever address served it (see serve-dist).
+const APP_API = API_PREFIX;
 
 // 3. Airports, once.
 const n = (await db.query<{ n: number }>('select count(*)::int as n from public.airports')).rows[0]?.n ?? 0;
@@ -89,7 +101,7 @@ await db.query("notify pgrst, 'reload schema'");
 // 4. The web app, rebuilt when the code or settings change.
 const head = (() => { try { return execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(); } catch { return 'unknown'; } })();
 const stampFile = join(DIST, '.try-stamp');
-const stamp = JSON.stringify({ head, APP_API, ANON_KEY, testing: 1 });
+const stamp = JSON.stringify({ head, APP_API, ANON_KEY, testing: 2 });
 if (process.argv.includes('--rebuild') || !existsSync(join(DIST, 'index.html')) || !existsSync(stampFile) || readFileSync(stampFile, 'utf8') !== stamp) {
   say('Building the app (about a minute)…');
   const built = spawnSync(npm, ['run', 'export:web'], {
@@ -101,36 +113,73 @@ if (process.argv.includes('--rebuild') || !existsSync(join(DIST, 'index.html')) 
 }
 
 // 5. Serve it and open the browser.
-const server = await serveDist(DIST, PORT, phone ? '0.0.0.0' : '127.0.0.1').catch(() => stop(`Port ${PORT} is busy. Close the other window running this, or run: PORT=8100 npm run try`));
+const server = await serveDist(DIST, PORT, phone ? '0.0.0.0' : '127.0.0.1', API_URL).catch(() => stop(`Port ${PORT} is busy. Close the other window running this, or run: PORT=8100 npm run try`));
 const url = `http://127.0.0.1:${PORT}/`;
 const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
-if (!process.argv.includes('--no-open')) {
+if (!process.argv.includes('--no-open') && !phone && !tunnel) {
   // If the browser can't be opened, the link printed below still works.
   try { const p = spawn(opener, [url], { stdio: 'ignore', detached: true }); p.on('error', () => {}); p.unref(); } catch { /* ignore */ }
 }
 
 // 6. The scoring worker.
 const deps: ProcessDeps = { db, storage: supabaseStorage(API_URL, SERVICE_ROLE_KEY), allSeasonsOpen: true };
-console.log(`
-────────────────────────────────────────────────────────
+let phoneUrl: string | null = phone ? `http://${lan}:${PORT}/` : null;
+let tunnelChild: { kill: () => void } | null = null;
+if (tunnel) {
+  say('Opening a public link through Cloudflare (no account needed)…');
+  try {
+    const t = await openTunnel(`http://127.0.0.1:${PORT}`);
+    phoneUrl = `${t.url}/`; tunnelChild = t.child;
+  } catch (e) {
+    stop(`Couldn't open the Cloudflare link (${e instanceof Error ? e.message : e}). Check this computer is online, or use \`npm run try:phone\` on the same Wi-Fi.`);
+  }
+}
+if (phoneUrl) {
+  // Check the phone link answers from this computer before showing it.
+  const ok = await fetch(phoneUrl).then((r) => r.ok).catch(() => false);
+  if (!ok) console.log(`\n  Warning: ${phoneUrl} didn't answer from this computer.`);
+}
+const line = '────────────────────────────────────────────────────────';
+console.log(phoneUrl ? `
+${line}
+  ON YOUR PHONE: point the Camera at this code and tap the link,
+  or type the address into Safari exactly as shown.
+
+${terminalQr(phoneUrl)}
+      ${phoneUrl}
+
+${tunnel ? `  This link works on any network (Wi-Fi or mobile data) while this
+  window is open. Anyone with the link can open the app, so only
+  share it with your testers. It changes every time you start.` : `  Your phone must be on the same Wi-Fi as this computer.
+  If this computer asks to accept incoming connections, choose Allow.
+  Not loading? Guest and office Wi-Fi often keep devices apart:
+  press Ctrl+C and run  npm run try:tunnel  instead (works anywhere).`}
+  Don't use 127.0.0.1 on the phone: that means "this phone".
+  Tip: Share > Add to Home Screen gives you an app icon.
+
+  On this computer:  ${url}
+  • Sign up with any email and password. Make one account per pilot.
+  • Upload a GPX or KML file on the Flights tab.
+  • Testing mode: every month's boards stay open.
+
+  Leave this window open while you play. Ctrl+C stops it; data is kept.
+${line}
+` : `
+${line}
   The app is running at  ${url}
   (it should have opened in your browser)
-${phone ? `
-  ON YOUR PHONE (same Wi-Fi as this computer), open Safari and go to:
-      http://${lan}:${PORT}/
-  Then Share > Add to Home Screen to get an app icon.
-  If this computer asks to accept incoming connections, choose Allow.
-` : ''}
+
   • Sign up with any email and password. Nothing is sent;
     it all stays on this computer. Make one account per
     pilot so each friend gets their own map.
   • Upload a GPX or KML file on the Flights tab.
   • Testing mode: every month's boards stay open, so
     older flights still score.
+  • On your phone instead: Ctrl+C, then  npm run try:phone
 
   Leave this window open while you play.
   Press Ctrl+C here to stop. Your data is kept.
-────────────────────────────────────────────────────────
+${line}
 `);
 const labels: Record<string, string> = { process_flight: 'Flight', verify_adsb: 'ADS-B check', rescore_days: 'Re-score', delete_file: 'File delete', delete_account: 'Account delete' };
 let running = true;
@@ -139,6 +188,7 @@ const shutdown = async () => {
   running = false;
   console.log('\nStopping. Your test data is kept; run `npm run try` to carry on, or `npm run try:reset` to start fresh.');
   server.close();
+  tunnelChild?.kill();
   await db.end().catch(() => {});
   process.exit(0);
 };
