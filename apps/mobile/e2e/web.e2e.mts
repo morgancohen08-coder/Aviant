@@ -68,8 +68,16 @@ const step = (s: string) => console.log(`✓ ${s}`);
 const MENU: Record<string, string> = { Challenges: 'menu-challenges', Shop: 'menu-shop' };
 const tab = async (name: string): Promise<void> => {
   if (MENU[name]) {
+    // The map can still be settling after the tab switch (CI has missed the
+    // first tap on the menu): open it again until its items are up.
     await tab('My map');
-    await page.getByTestId('map-menu').click();
+    for (let i = 0; ; i++) {
+      await page.getByTestId('map-menu').filter({ visible: true }).first().click();
+      if (await page.getByTestId(MENU[name]).waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+      if (i === 2) throw new Error(`the map menu did not open for ${name}`);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(500);
+    }
     await page.getByTestId(MENU[name]).click();
     return;
   }
