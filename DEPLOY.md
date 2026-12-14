@@ -129,7 +129,7 @@ Set-up, once:
 
 1. **Cloudflare account** (free): [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up).
 2. **Cloudflare token**: [API Tokens](https://dash.cloudflare.com/profile/api-tokens) › **Create Token** › **Create Custom Token** › name it `GitHub deploy`, Permissions: **Account**, **Cloudflare Pages**, **Edit** › **Continue to summary** › **Create Token** › copy it.
-3. **Four secrets in GitHub**: [repository secrets](https://github.com/morgancohen08-coder/airspace/settings/secrets/actions/new). Add each with **New repository secret**: the name exactly as below, the value pasted, **Add secret**.
+3. **Five secrets in GitHub**: [repository secrets](https://github.com/morgancohen08-coder/airspace/settings/secrets/actions/new). Add each with **New repository secret**: the name exactly as below, the value pasted, **Add secret**.
 
    | Name | Value |
    | --- | --- |
@@ -137,8 +137,9 @@ Set-up, once:
    | `SUPABASE_PUBLISHABLE_KEY` | Project Settings › API Keys › **Publishable key** (`sb_publishable_…`), never the Secret key |
    | `FLY_API_TOKEN` | in Terminal: `fly tokens create deploy -a aviant-worker-y5u6 \| pbcopy` copies it without showing it; then paste |
    | `CLOUDFLARE_API_TOKEN` | the token from step 2 |
+   | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard › **Account home** › **⋯** next to your account › **Copy account ID** (not secret, but kept with the others) |
 
-   The project's address is worked out from `SUPABASE_DB_URL`, and the Cloudflare account from the token. A step whose secret is missing is skipped with a note, never a failure.
+   The project's address is worked out from `SUPABASE_DB_URL`. A step whose secret is missing is skipped with a note, never a failure.
 4. **Run it**: [Actions › Deploy](https://github.com/morgancohen08-coder/airspace/actions/workflows/deploy.yml) › **Run workflow**.
 5. **Supabase sign-in links**: Authentication › URL Configuration: **Site URL** `https://aviant.pages.dev`, and add `https://aviant.pages.dev/**` under Redirect URLs.
 

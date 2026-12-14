@@ -52,6 +52,7 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Check the secrets
         id: ready
@@ -83,9 +84,14 @@ jobs:
       - name: Publish to Cloudflare Pages
         if: steps.ready.outputs.go == 'yes'
         run: |
-          # The token sees one account; use it, so no account id secret is needed.
-          export CLOUDFLARE_ACCOUNT_ID=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).result||[];if(!a.length)process.exit(1);console.log(a[0].id)})') \
-            || { echo "::error::CLOUDFLARE_API_TOKEN can't see an account. Make the token again with Account > Cloudflare Pages > Edit."; exit 1; }
+          # The account: CLOUDFLARE_ACCOUNT_ID if set, else the one account the token can list
+          # (listing needs Account Settings: Read on the token).
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            CLOUDFLARE_ACCOUNT_ID=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).result||[];if(!a.length)process.exit(1);console.log(a[0].id)})') \
+              || { echo "::error::Add the repository secret CLOUDFLARE_ACCOUNT_ID (Cloudflare dashboard > Account home > ... next to your account > Copy account ID)."; exit 1; }
+          fi
+          export CLOUDFLARE_ACCOUNT_ID
           npx --yes wrangler@4 pages project list | grep -qw "$PAGES_PROJECT" \
             || npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch main
           npx --yes wrangler@4 pages deploy apps/mobile/dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
