@@ -31,6 +31,9 @@ export default function Profile() {
   const [editingBio, setEditingBio] = useState(false);
   const [bioError, setBioError] = useState('');
   const [name, setName] = useState('');
+  const [draftName, setDraftName] = useState('');
+  const [editingName, setEditingName] = useState(false);
+  const [nameError, setNameError] = useState('');
   const [wear, setWear] = useState<{ title: string | null; frame: string | null }>({ title: null, frame: null });
   const [colour, setColour] = useState<string | null>(null);
   const [club, setClub] = useState<ClubRow[]>([]);
@@ -94,6 +97,15 @@ export default function Profile() {
     if (e) { setBioError(e.message); return; }
     setBio(next); setEditingBio(false);
   };
+  const saveName = async () => {
+    setNameError('');
+    const next = draftName.trim();
+    if (next.length < 2) { setNameError('Display names need at least 2 characters.'); return; }
+    const { data: u } = await supabase.auth.getUser();
+    const { error: e } = await supabase.from('profiles').update({ display_name: next }).eq('id', u.user!.id);
+    if (e) { setNameError(e.message); return; }
+    setName(next); setEditingName(false);
+  };
   const title = titleLabel(wear.title);
   return (
     <Screen>
@@ -104,7 +116,7 @@ export default function Profile() {
           <Banner testID="profile-banner" frame={wear.frame} colour={colour}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
             <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
-              {pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={104} ring={colors.card} /> : <View style={{ width: 104, height: 104 }} />}
+              {pilot ? <Emblem emblem={pilot.emblem} name={name || pilot.name} size={104} ring={colors.card} /> : <View style={{ width: 104, height: 104 }} />}
               <View style={{ position: 'absolute', right: -4, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card }}>
                 <Icon name="brush" size={15} color={colors.accentText} />
               </View>
@@ -119,7 +131,26 @@ export default function Profile() {
           </Banner>
         </View>
         <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
-          <Text style={[type.title, { color: colors.text }]}>{name}</Text>
+          {editingName ? (
+            <View style={{ alignSelf: 'stretch' }}>
+              <Card>
+                <TextInput testID="name-input" accessibilityLabel="Display name" value={draftName} onChangeText={(t) => setDraftName(t.slice(0, 40))} autoFocus autoCorrect={false}
+                  onSubmitEditing={saveName} returnKeyType="done"
+                  style={{ fontSize: 18, fontWeight: '700', color: colors.text, paddingVertical: space.sm }} />
+                <ErrorText>{nameError}</ErrorText>
+                <View style={{ flexDirection: 'row', gap: space.md }}>
+                  <View style={{ flex: 1 }}><Button title="Cancel" kind="plain" onPress={() => { setEditingName(false); setNameError(''); }} /></View>
+                  <View style={{ flex: 1 }}><Button testID="name-save" title="Save" icon="checkmark" onPress={saveName} /></View>
+                </View>
+              </Card>
+            </View>
+          ) : (
+            <Pressable testID="profile-name" accessibilityRole="button" accessibilityLabel={`Display name: ${name}. Edit`} onPress={() => { setDraftName(name); setEditingName(true); }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm }}>
+              <Text style={[type.title, { color: colors.text, flexShrink: 1, textAlign: 'center' }]}>{name}</Text>
+              <Icon name="pencil" size={16} color={colors.muted} />
+            </Pressable>
+          )}
           {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
           {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
         </View>
