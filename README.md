@@ -151,3 +151,7 @@ samples/           synthetic test tracks; samples/real/ for pilot-supplied files
 
 The core package has no Node-only dependencies so the same code can run on the
 server and on the phone.
+
+## License
+
+Copyright (c) 2026 Morgan Cohen. All rights reserved. This code is not open source; see [LICENSE](LICENSE).

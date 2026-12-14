@@ -50,5 +50,6 @@
     "e2e:web": "tsx e2e/web.e2e.mts",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "license": "UNLICENSED"
 }
