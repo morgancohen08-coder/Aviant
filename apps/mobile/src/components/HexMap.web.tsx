@@ -93,7 +93,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY), 'line-dasharray': [2, 1.5] } });
         // Cartoon airport diagrams: runways above the hexes, under the reveal's route.
         m.addSource('runways', { type: 'geojson', data: RUNWAY_DATA, maxzoom: 14 });
-        for (const l of runwayLayers()) m.addLayer({ ...l, source: 'runways' } as LayerSpecification);
+        // Runway numbers need the basemap's fonts; a style without any (tests) gets the strips only.
+        for (const l of runwayLayers()) if (l.type !== 'symbol' || m.getStyle().glyphs) m.addLayer({ ...l, source: 'runways' } as LayerSpecification);
         m.addSource('overlay', { type: 'geojson', data: over });
         m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': colors.text, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
         m.addLayer({ id: 'airports', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'airport'], paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'isNew'], colors.fresh, colors.card], 'circle-stroke-color': colors.text, 'circle-stroke-width': 2.5 } });
