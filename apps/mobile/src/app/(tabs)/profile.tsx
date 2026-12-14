@@ -181,6 +181,7 @@ export default function Profile() {
         {stats ? (
           <Section title="Your totals">
             <Card testID="lifetime-stats">
+              <ExplorerLevel hexes={stats.hexes} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                 <Total icon="airplane" value={nf(stats.flights)} label={stats.flights === 1 ? 'flight' : 'flights'} />
                 <Total icon="grid" value={nf(stats.hexes)} label="hexes" />
@@ -334,5 +335,24 @@ function Pick({ label, on, locked, onPress, testID, swatch, hint }: { label: str
       {locked ? <Icon name="lock-closed" size={12} color={colors.muted} /> : null}
       <Text style={{ fontWeight: '700', color: on ? colors.accent : colors.text }}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Progress to the next explorer level: a small badge and bar (it used to sit on the map; Morgan moved it here). */
+function ExplorerLevel({ hexes }: { hexes: number }) {
+  const lvl = explorerLevel(hexes);
+  return (
+    <View testID="explorer-level" accessible accessibilityLabel={`Explorer level ${lvl.level}, ${lvl.next - hexes} new hexes to level ${lvl.level + 1}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.md }}>
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.accentText, fontSize: 14, fontWeight: '900' }}>{lvl.level}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{lvl.next - hexes} new hexes to level {lvl.level + 1}</Text>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 5 }}>
+          <View style={{ height: 4, borderRadius: 2, width: `${Math.round(lvl.progress * 100)}%`, backgroundColor: colors.accent }} />
+        </View>
+      </View>
+    </View>
   );
 }

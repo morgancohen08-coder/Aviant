@@ -8,12 +8,13 @@ import { GIFT_TIERS } from '@airspace/core';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, View } from 'react-native';
-import { Coins } from '../../components/Coin';
-import { Button, Card, Column, ErrorText, Icon, Screen, Section, Segmented } from '../../components/ui';
-import { SPRING, useStill } from '../../lib/motion';
-import { refreshGift } from '../../lib/gift';
-import { supabase } from '../../lib/supabase';
-import { colors, radius, space, type } from '../../theme';
+import { Coins } from '../components/Coin';
+import { Button, Card, Column, ErrorText, Icon, Section, Segmented } from '../components/ui';
+import Sheet from '../components/Sheet';
+import { SPRING, useStill } from '../lib/motion';
+import { refreshGift } from '../lib/gift';
+import { supabase } from '../lib/supabase';
+import { colors, radius, space, type } from '../theme';
 
 type View_ = 'challenges' | 'gift';
 interface Challenge { slot: number; template: string; title: string; metric: string; target: number; coins: number; progress: number; claimed: boolean; week: string; rerolls_used: number; reroll_cost: number; balance: number }
@@ -25,7 +26,7 @@ export default function Challenges() {
   const [balance, setBalance] = useState<number | null>(null);
   useEffect(() => { if (params.view) setView(params.view); }, [params.view]);
   return (
-    <Screen>
+    <Sheet title="Challenges" testID="challenges-sheet">
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: space.lg, marginTop: space.lg }}>
@@ -42,7 +43,7 @@ export default function Challenges() {
           {view === 'challenges' ? <Weekly onBalance={setBalance} /> : <GiftBox onBalance={setBalance} />}
         </Column>
       </ScrollView>
-    </Screen>
+    </Sheet>
   );
 }
 
