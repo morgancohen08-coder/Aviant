@@ -20,17 +20,28 @@ export default function Feed() {
   const [requests, setRequests] = useState(0);
   const [scope, setScope] = useState<FeedScope>('all');
   const loadingMore = useRef(false);
+  // Which filter the list on screen belongs to: after a switch the old posts are
+  // not shown under the new filter, and an answer for a filter no longer chosen is dropped.
+  const [shown, setShown] = useState<FeedScope | null>(null);
+  const wanted = useRef(scope);
+  wanted.current = scope;
   const reload = useCallback(async () => {
-    try { const p = await loadPosts({ scope }); setPosts(p); setEnd(p.length < 20); setError(''); } catch (e) { setError((e as Error).message); setPosts((x) => x ?? []); }
+    try {
+      const p = await loadPosts({ scope });
+      if (wanted.current !== scope) return;
+      setPosts(p); setShown(scope); setEnd(p.length < 20); setError('');
+    } catch (e) { if (wanted.current === scope) { setError((e as Error).message); setPosts((x) => x ?? []); setShown(scope); } }
   }, [scope]);
   useFocusEffect(useCallback(() => { reload(); followRequests().then((r) => setRequests(r.length)).catch(() => {}); }, [reload]));
   const more = async () => {
-    if (end || loadingMore.current || !posts?.length) return;
+    if (end || loadingMore.current || !posts?.length || shown !== scope) return;
     loadingMore.current = true;
     try {
       const p = await loadPosts({ scope, before: posts[posts.length - 1]!.published_at });
-      setPosts((x) => [...(x ?? []), ...p.filter((n) => !x?.some((o) => o.id === n.id))]);
-      if (p.length < 20) setEnd(true);
+      if (wanted.current === scope) {
+        setPosts((x) => [...(x ?? []), ...p.filter((n) => !x?.some((o) => o.id === n.id))]);
+        if (p.length < 20) setEnd(true);
+      }
     } catch { /* tried again on the next scroll */ }
     loadingMore.current = false;
   };
@@ -38,7 +49,7 @@ export default function Feed() {
   return (
     <FlatList
       testID="feed"
-      data={posts}
+      data={shown === scope ? posts : []}
       keyExtractor={(p) => p.id}
       contentContainerStyle={{ paddingBottom: space.xl }}
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}
@@ -63,13 +74,13 @@ export default function Feed() {
           {error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : null}
         </Column>
       }
-      ListEmptyComponent={
+      ListEmptyComponent={shown !== scope ? <Loading /> : (
         <Column><Card testID="feed-empty">
           <P muted>{scope === 'near' ? 'No posts near your home airport yet.' : 'No posts yet.'}</P>
           <Button testID="feed-new-post" icon="images-outline" title="Post a flight" onPress={() => router.push('/post/new')} />
           <Button icon="people-outline" kind="plain" title="Find pilots" onPress={() => router.push('/pilots')} />
         </Card></Column>
-      }
+      )}
       renderItem={({ item }) => <Column><PostCard post={item} onChanged={reload} /></Column>}
     />
   );
