@@ -76,12 +76,20 @@ export default function Leaderboards() {
     setHome(prof?.home_airport ?? null); setOptIn(!!prof?.competitive_opt_in);
     if (!prof?.home_airport && scope === 'home' && !scopePicked.current && kind === 'pilots') { scopePicked.current = true; setScopeState('all'); return; }
     if (kind === 'regions') {
-      const out = [];
-      for (const r of gameConfig.regions.areas) {
-        const { data, error: e } = await supabase.rpc('region_standings', { p_kind: 'area', p_id: r.id, p_period: 'week', p_date: today() });
-        if (e) { setError(e.message); break; }
-        out.push({ id: r.id, name: r.name, week: (data as Standing[]).slice(0, 3) });
+      // Many regions now: ask a few at a time, then claimed ones first, alphabetically.
+      const out: { id: string; name: string; week: Standing[] }[] = [];
+      const areas = [...gameConfig.regions.areas];
+      for (let i = 0; i < areas.length; i += 8) {
+        const got = await Promise.all(areas.slice(i, i + 8).map(async (r) => {
+          const { data, error: e } = await supabase.rpc('region_standings', { p_kind: 'area', p_id: r.id, p_period: 'week', p_date: today() });
+          return { r, data, e };
+        }));
+        const failed = got.find((g) => g.e);
+        if (failed) { setError(failed.e!.message); break; }
+        for (const { r, data } of got) out.push({ id: r.id, name: r.name, week: (data as Standing[]).slice(0, 3) });
+        if (req !== latest.current) return;
       }
+      out.sort((a, b) => Number(b.week.length > 0) - Number(a.week.length > 0) || a.name.localeCompare(b.name));
       if (req === latest.current) { setRegions(out); setLoading(false); }
       return;
     }
@@ -150,10 +158,11 @@ export default function Leaderboards() {
           <ErrorText>{error}</ErrorText>
 
           {kind === 'regions' ? (
-            regions.map((r) => (
+            <>
+            {regions.filter((r) => r.week.length > 0).map((r) => (
               <Card key={r.id}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Icon name="ribbon" color={colors.fresh} /><H>{r.name} · this week</H></View>
-                {r.week.length === 0 ? <P muted>Unclaimed this week.</P> : r.week.filter((s) => !s.seed || !blocks.seeds.has(s.seed)).map((s) => (
+                {r.week.filter((s) => !s.seed || !blocks.seeds.has(s.seed)).map((s) => (
                   <Pressable accessibilityRole="button" key={s.place} disabled={s.is_me || !s.seed} accessibilityLabel={`${s.display_name}: report or block`}
                     onPress={() => s.seed && setTarget({ kind: 'pilot', seed: s.seed, name: s.display_name })}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
@@ -165,7 +174,14 @@ export default function Leaderboards() {
                   </Pressable>
                 ))}
               </Card>
-            ))
+            ))}
+            {regions.some((r) => r.week.length === 0) ? (
+              <Card testID="unclaimed-regions">
+                <H>Unclaimed this week</H>
+                <P muted>{regions.filter((r) => r.week.length === 0).map((r) => r.name).join(', ')}</P>
+              </Card>
+            ) : null}
+            </>
           ) : (
             <>
               <Card testID="board">
