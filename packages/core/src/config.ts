@@ -7,6 +7,7 @@
  * used only to reject tracks that cannot be a GA flight.
  */
 import { ALBERTA_AREAS } from './regions-alberta.ts';
+import { WEST_AREAS } from './regions-west.ts';
 
 type Area = { id: string; name: string; lat: number; lon: number; km: number };
 /** The first eight regions around Calgary (Morgan's), kept as they are. */
@@ -58,7 +59,7 @@ export const NEIGHBOUR_AREAS: readonly Area[] = [
 ];
 
 export const gameConfig = {
-  version: '2026-12-14.2',
+  version: '2026-12-14.3',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -257,7 +258,7 @@ export const gameConfig = {
      * charts (a town or landmark, never two names joined); ids kept from
      * earlier versions.
      */
-    areas: [...CALGARY_AREAS, ...ALBERTA_AREAS, ...NEIGHBOUR_AREAS] as readonly Area[],
+    areas: [...CALGARY_AREAS, ...ALBERTA_AREAS, ...NEIGHBOUR_AREAS, ...WEST_AREAS] as readonly Area[],
     /** Regions stay within this distance of the home airport (NM). */
     reach: { lat: 51.103982, lon: -114.369378, nm: 300 },
     /**
@@ -285,6 +286,51 @@ export const gameConfig = {
       { name: 'Penticton (CYYF)', lat: 49.4631, lon: -119.602, km: 10 },
       { name: 'Kamloops (CYKA) and the city', lat: 50.69, lon: -120.38, km: 14 },
       { name: 'Saskatoon (CYXE) and the city', lat: 52.15, lon: -106.67, km: 18 },
+      // West of Winnipeg (Morgan, 14 Dec): towered and airline airports, cities and military fields.
+      { name: 'Vancouver, the Lower Mainland and its airports (CYVR, CZBB, CYPK, CYNJ)', lat: 49.2, lon: -122.95, km: 40 },
+      { name: 'Abbotsford (CYXX) and the city', lat: 49.04, lon: -122.33, km: 12 },
+      { name: 'Chilliwack', lat: 49.16, lon: -121.95, km: 8 },
+      { name: 'Victoria (CYYJ), Esquimalt and the city', lat: 48.55, lon: -123.42, km: 22 },
+      { name: 'Nanaimo (CYCD) and the city', lat: 49.13, lon: -123.92, km: 12 },
+      { name: 'Comox (CYQQ) military field', lat: 49.71, lon: -124.89, km: 12 },
+      { name: 'Campbell River (CYBL)', lat: 49.97, lon: -125.25, km: 9 },
+      { name: 'Powell River (CYPW)', lat: 49.84, lon: -124.52, km: 8 },
+      { name: 'Port Hardy (CYZT)', lat: 50.68, lon: -127.37, km: 8 },
+      { name: 'Prince George (CYXS) and the city', lat: 53.9, lon: -122.74, km: 15 },
+      { name: 'Quesnel (CYQZ)', lat: 53.0, lon: -122.5, km: 9 },
+      { name: 'Williams Lake (CYWL)', lat: 52.15, lon: -122.09, km: 9 },
+      { name: 'Fort St. John (CYXJ)', lat: 56.24, lon: -120.79, km: 10 },
+      { name: 'Fort Nelson (CYYE)', lat: 58.83, lon: -122.6, km: 8 },
+      { name: 'Smithers (CYYD)', lat: 54.8, lon: -127.18, km: 8 },
+      { name: 'Terrace (CYXT) and Kitimat road', lat: 54.5, lon: -128.6, km: 10 },
+      { name: 'Prince Rupert (CYPR)', lat: 54.3, lon: -130.4, km: 10 },
+      { name: 'Sandspit (CYZP)', lat: 53.25, lon: -131.81, km: 7 },
+      { name: 'Masset (CZMT)', lat: 54.03, lon: -132.13, km: 7 },
+      { name: 'Regina (CYQR) and the city', lat: 50.45, lon: -104.62, km: 18 },
+      { name: 'Moose Jaw (CYMJ) military field and the city', lat: 50.36, lon: -105.56, km: 14 },
+      { name: 'Prince Albert (CYPA) and the city', lat: 53.2, lon: -105.73, km: 12 },
+      { name: 'North Battleford', lat: 52.77, lon: -108.28, km: 8 },
+      { name: 'Yorkton', lat: 51.23, lon: -102.46, km: 8 },
+      { name: 'Estevan', lat: 49.14, lon: -102.99, km: 7 },
+      { name: 'La Ronge (CYVC)', lat: 55.12, lon: -105.28, km: 8 },
+      { name: 'Winnipeg (CYWG) and the city', lat: 49.88, lon: -97.2, km: 30 },
+      { name: 'Portage la Prairie and Southport (CYPG)', lat: 49.93, lon: -98.29, km: 12 },
+      { name: 'Brandon (CYBR) and the city', lat: 49.86, lon: -99.95, km: 12 },
+      { name: 'Dauphin (CYDN)', lat: 51.11, lon: -100.05, km: 8 },
+      { name: 'The Pas (CYQD) and the town', lat: 53.88, lon: -101.15, km: 12 },
+      { name: 'Flin Flon', lat: 54.7, lon: -101.75, km: 8 },
+      { name: 'Thompson (CYTH) and the city', lat: 55.77, lon: -97.86, km: 10 },
+      { name: 'Whitehorse (CYXY) and the city', lat: 60.72, lon: -135.07, km: 14 },
+      { name: 'Dawson City (CYDA)', lat: 64.05, lon: -139.2, km: 8 },
+      { name: 'Watson Lake (CYQH)', lat: 60.11, lon: -128.8, km: 8 },
+      { name: 'Yellowknife (CYZF) and the city', lat: 62.46, lon: -114.4, km: 14 },
+      { name: 'Hay River (CYHY)', lat: 60.83, lon: -115.78, km: 10 },
+      { name: 'Fort Smith (CYSM)', lat: 60.01, lon: -111.93, km: 9 },
+      { name: 'Fort Simpson (CYFS)', lat: 61.8, lon: -121.25, km: 8 },
+      { name: 'Norman Wells (CYVQ)', lat: 65.28, lon: -126.8, km: 8 },
+      { name: 'Inuvik (CYEV)', lat: 68.33, lon: -133.6, km: 10 },
+      { name: 'Cambridge Bay (CYCB)', lat: 69.11, lon: -105.1, km: 8 },
+      { name: 'Kugluktuk (CYCO)', lat: 67.82, lon: -115.14, km: 8 },
       { name: 'Kalispell (KGPI)', lat: 48.3105, lon: -114.256, km: 10 },
       { name: 'Great Falls (KGTF), Malmstrom and the city', lat: 47.5, lon: -111.3, km: 20 },
       { name: 'Missoula (KMSO)', lat: 46.9158, lon: -114.091, km: 10 },

@@ -2,7 +2,8 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@mapl
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, gridGeoJSON, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { useTunedStyle } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import RunwayLayer from './RunwayLayer';
 
@@ -18,18 +19,23 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const b = overlay?.fitTo !== undefined ? overlay.fitTo : bounds(hexes);
   const pad = typeof padding === 'number' ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
   const camera = useRef<CameraRef>(null);
-  // The whole hex grid, very light, for what's on screen (redrawn when the map stops moving).
-  const [grid, setGrid] = useState(() => gridGeoJSON(b ?? [HOME_VIEW.lon - 0.6, HOME_VIEW.lat - 0.35, HOME_VIEW.lon + 0.6, HOME_VIEW.lat + 0.35]));
+  // The basemap with bolder roads, towns and names (see lib/basemap.ts).
+  const style = useTunedStyle();
+  // The whole hex grid, very light, once zoomed in; rebuilt only when the view leaves the area already drawn.
+  const keeper = useRef(gridKeeper()).current;
+  const [view, setView] = useState<[number, number, number, number] | null>(null);
+  const shown = new Set(labelsInView(regions, view, selectedRegion));
+  const [grid, setGrid] = useState<object>({ type: 'FeatureCollection', features: [] });
   // Fly to a region when asked.
   useEffect(() => {
     if (focus) camera.current?.fitBounds(focus, { padding: pad, duration: 700 } as never);
   }, [focus?.[0], focus?.[1], focus?.[2], focus?.[3]]);
   return (
     <View style={{ flex: 1 }} testID="hex-map">
-      <Map style={{ flex: 1 }} mapStyle={mapStyle()}
-        onRegionDidChange={(e) => setGrid(gridGeoJSON(e.nativeEvent.bounds))}>
+      {style === null ? null : <Map style={{ flex: 1 }} mapStyle={style as never}
+        onRegionDidChange={(e) => { const d = keeper(e.nativeEvent.bounds, e.nativeEvent.zoom); if (d) setGrid(d); setView(e.nativeEvent.bounds as never); }}>
         <GeoJSONSource id="grid" data={grid as GeoJSON.FeatureCollection}>
-          <Layer type="line" id="grid-line" paint={{ 'line-color': colors.faint, 'line-opacity': 0.35, 'line-width': 0.7 }} />
+          <Layer type="line" id="grid-line" minzoom={GRID_MIN_ZOOM} paint={{ 'line-color': colors.faint, 'line-opacity': GRID_OPACITY as never, 'line-width': GRID_WIDTH }} />
         </GeoJSONSource>
         <Camera ref={camera} initialViewState={b ? { bounds: b, padding: pad } : { center: [HOME_VIEW.lon, HOME_VIEW.lat], zoom: HOME_VIEW.zoom }} />
         {regions?.length ? (
@@ -51,13 +57,13 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
             <Layer type="circle" id="head" layout={{ visibility: headMarker ? 'none' : 'visible' }} filter={['==', ['get', 'role'], 'head'] as never} paint={{ 'circle-radius': 7, 'circle-color': colors.accent, 'circle-stroke-color': colors.card, 'circle-stroke-width': 2.5 }} />
           </GeoJSONSource>
         ) : null}
-        {(regions ?? []).map((r) => (
+        {(regions ?? []).filter((r) => shown.has(r.id)).map((r) => (
           <Marker key={r.id} id={`region-${r.id}`} lngLat={[r.lon, r.lat]}>
             <RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />
           </Marker>
         ))}
         {headMarker && overlay?.head ? <Marker id="head-marker" lngLat={overlay.head}>{headMarker as never}</Marker> : null}
-      </Map>
+      </Map>}
     </View>
   );
 }
