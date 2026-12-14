@@ -5,6 +5,7 @@ import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
 import { WEST_AREAS } from '../src/regions-west.ts';
 import { WEST_NO_REGIONS, WEST_OF_LON } from '../src/west.ts';
 import { CANADA_AREAS, CANADA_KEEP_OUT } from '../src/regions-canada.ts';
+import { US_AREAS, US_KEEP_OUT } from '../src/regions-us.ts';
 import { CANADA_EAST_NO_REGIONS, US_NO_REGIONS } from '../src/north-america.ts';
 import { regionOfCell, regionsInBox } from '../src/regions.ts';
 
@@ -29,7 +30,7 @@ describe('regions', () => {
     expect(areas.find((a) => a.id === 'bragg-creek')!.name).toBe('Elbow Springs');
     expect(new Set(areas.map((a) => a.id)).size).toBe(areas.length);
     expect(new Set(areas.map((a) => a.name)).size).toBe(areas.length);
-    const generated = new Set<string>(CANADA_AREAS.map((a) => a.id));
+    const generated = new Set<string>([...CANADA_AREAS, ...US_AREAS].map((a) => a.id));
     for (const a of areas) {
       if (generated.has(a.id)) {
         // French and Indigenous names keep their accents, hyphens and apostrophes ("Rivière-au-Tonnerre", "Lutselk'e").
@@ -55,7 +56,7 @@ describe('regions', () => {
         expect(a.lon, a.name).toBeLessThan(WEST_OF_LON);
         expect(a.lon < -123.25 || a.lat - a.km / 111 >= 49, a.name).toBe(true);
         for (const z of WEST_NO_REGIONS) expect(distanceKm(a, z), `${a.name} in ${z.name}`).toBeGreaterThan(z.km);
-      } else if (!insidePolygon(a, ALBERTA) && !CANADA_AREAS.includes(a)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
+      } else if (!insidePolygon(a, ALBERTA) && !CANADA_AREAS.includes(a) && !US_AREAS.includes(a)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
       for (const z of NO_REGIONS) expect(insidePolygon(a, z.polygon), `${a.name} in ${z.name}`).toBe(false);
     }
     for (const [a, o] of closePairs(areas, 60)) expect(distanceKm(a, o) - a.km - o.km, `${a.name} / ${o.name}`).toBeGreaterThan(3);
@@ -99,6 +100,26 @@ describe('regions', () => {
     }
   });
 
+  it('covers the United States the same way, Alaska and Hawaii included, clear of parks, ranges and Canada', () => {
+    expect(US_AREAS.length).toBeGreaterThan(2500);
+    const canada = new Set<string>([...WEST_AREAS, ...CANADA_AREAS].map((a) => a.id));
+    for (const a of US_AREAS) {
+      expect(canada.has(a.id)).toBe(false);
+      for (const z of [...CANADA_EAST_NO_REGIONS, ...US_NO_REGIONS]) expect(distanceKm(a, z), `${a.name} in ${z.name}`).toBeGreaterThan(z.km);
+    }
+    const has = (s: number, w: number, n: number, e: number) => US_AREAS.some((a) => a.lat >= s && a.lat < n && a.lon >= w && a.lon < e);
+    // Every state's corner of the map: a few boxes from coast to coast.
+    for (const [name, box] of Object.entries({ 'Pacific Northwest': [44, -124, 49, -117], California: [34, -122, 40, -115], 'Great Basin': [37, -117, 42, -110], Rockies: [37, -109, 45, -102],
+      Plains: [36, -102, 48, -95], Texas: [26, -104, 34, -94], 'Great Lakes': [41, -92, 47, -82], South: [30, -94, 36, -82], Florida: [25, -83, 30.5, -80],
+      'Mid-Atlantic': [37, -81, 41, -74], 'New England': [41, -74, 47, -67], Alaska: [55, -170, 72, -130], Hawaii: [18, -161, 23, -154] })) {
+      expect(has(...(box as [number, number, number, number])), name).toBe(true);
+    }
+    for (const [name, lat, lon] of [['New York', 40.71, -74.0], ['Los Angeles', 34.05, -118.24], ['Chicago', 41.88, -87.63], ['Washington', 38.9, -77.04], ['Anchorage', 61.22, -149.9], ['Honolulu', 21.31, -157.86]] as const) {
+      expect(regionOfCell(latLngToCell(lat, lon, gameConfig.hex.resolution)), name).toBeNull();
+      expect(US_KEEP_OUT.some((k) => distanceKm(k, { lat, lon }) < k.km), name).toBe(true);
+    }
+  });
+
   it('finds the region of a hex and the regions in a box without looking at every region', () => {
     for (const r of areas.filter((_, i) => i % 25 === 0)) {
       for (const c of regionCells(r).slice(0, 5)) expect(regionOfCell(c)?.id).toBe(r.id);
@@ -119,7 +140,7 @@ describe('regions', () => {
         expect(distanceKm(r, { lat, lon })).toBeLessThanOrEqual(r.km + 0.01);
       }
     }
-  });
+  }, 120_000);
 
   it('leaves gaps: busy airspace and the space between regions belong to nobody', () => {
     const at = (lat: number, lon: number) => areas.find((r) => regionCells(r).includes(latLngToCell(lat, lon, gameConfig.hex.resolution)))?.id ?? null;
@@ -140,7 +161,7 @@ describe('regions', () => {
         expect(distanceKm(k, { lat, lon })).toBeGreaterThan(k.km);
       }
     }
-  });
+  }, 120_000);
 
   it('draws each region border as a closed outline with bounds around its seed', () => {
     for (const r of areas) {
@@ -152,7 +173,7 @@ describe('regions', () => {
       expect(w).toBeLessThan(r.lon); expect(e).toBeGreaterThan(r.lon);
       expect(s).toBeLessThan(r.lat); expect(n).toBeGreaterThan(r.lat);
     }
-  });
+  }, 120_000);
 });
 
 describe('background grid', () => {

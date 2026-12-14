@@ -145,6 +145,36 @@ export function runwaysGeoJSON(runways: Runway[]) {
 }
 
 /**
+ * The shipped runway file, packed small enough for thousands of airports
+ * across Canada and the US: one runway a line, `airport|surface|w|lon|lat|dlon|dlat|end1|end2`,
+ * surface p, g or v (paved, grass, gravel), the far end as an offset in
+ * 1/100,000 of a degree. The map builds features only for the runways in view.
+ */
+const SURF_CODE: Record<RunwaySurface, string> = { paved: 'p', grass: 'g', gravel: 'v' };
+const SURF_NAME: Record<string, RunwaySurface> = { p: 'paved', g: 'grass', v: 'gravel' };
+export function packRunways(runways: readonly Runway[]): string {
+  return runways.map((r) => {
+    const [[x1, y1], [x2, y2]] = r.ends;
+    return [r.airport, SURF_CODE[r.surface], r.w, x1, y1, Math.round((x2 - x1) * 1e5), Math.round((y2 - y1) * 1e5), r.idents[0], r.idents[1]].join('|');
+  }).join('\n');
+}
+export function unpackRunways(text: string): Runway[] {
+  const out: Runway[] = [];
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    const [a, sc, w, x, y, dx, dy, n1, n2] = line.split('|');
+    const x1 = Number(x), y1 = Number(y);
+    out.push({ airport: a!, surface: SURF_NAME[sc!] ?? 'gravel', w: Number(w), ends: [[x1, y1], [round(x1 + Number(dx) / 1e5), round(y1 + Number(dy) / 1e5)]], idents: [n1 ?? '', n2 ?? ''], approx: false });
+  }
+  return out;
+}
+/** Runways with an end inside a box [west, south, east, north]. */
+export function runwaysInBox(runways: readonly Runway[], b: readonly [number, number, number, number]): Runway[] {
+  const [w, s, e, n] = b;
+  return runways.filter((r) => r.ends.some(([x, y]) => x >= w && x <= e && y >= s && y <= n));
+}
+
+/**
  * Airports whose runways the map draws: within the coverage circle
  * (`regions.reach`) or near any region, so the diagrams follow the map as it
  * grows to new areas.

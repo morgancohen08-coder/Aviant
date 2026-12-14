@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { distanceKm, gameConfig, identHeading, inMapCoverage, parseOurAirports, parseRunways, runwaysGeoJSON, runwaySurface } from '../src/index.ts';
+import { distanceKm, gameConfig, identHeading, inMapCoverage, packRunways, parseOurAirports, parseRunways, runwaysGeoJSON, runwaysInBox, runwaySurface, unpackRunways } from '../src/index.ts';
 
 const SAMPLES = join(import.meta.dirname, '..', '..', '..', 'samples');
 const text = (p: string) => readFileSync(join(SAMPLES, p), 'utf8');
@@ -79,9 +79,17 @@ describe('Runways for the map', () => {
   });
 
   it('ships a map file for the whole coverage', () => {
-    const shipped = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'apps', 'mobile', 'public', 'runways.json'), 'utf8'));
+    const packed = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'apps', 'mobile', 'public', 'runways.json'), 'utf8')).rows as string;
+    const all = unpackRunways(packed);
+    const shipped = runwaysGeoJSON(all);
+    // Packing keeps every end to about a metre.
+    const cybw = all.filter((r) => r.airport === 'CYBW');
+    expect(cybw.length).toBeGreaterThan(0);
+    expect(runwaysInBox(all, [-114.4, 51.09, -114.35, 51.12]).some((r) => r.airport === 'CYBW')).toBe(true);
+    expect(runwaysInBox(all, [-114.4, 51.09, -114.35, 51.12]).some((r) => r.airport === 'CYYC')).toBe(false);
+    expect(unpackRunways(packRunways(cybw))).toEqual(cybw);
     const idents = new Set(shipped.features.map((f: { properties: { a: string } }) => f.properties.a));
-    for (const a of ['CYBW', 'CYYC', 'CEN3', 'CYQF', 'CYXC', 'KGTF']) expect(idents.has(a)).toBe(true);
+    for (const a of ['CYBW', 'CYYC', 'CEN3', 'CYQF', 'CYXC', 'KGTF', 'CYOW', 'CYHZ', 'KOSH', 'KAPA', 'PAMR', 'PHOG']) expect(idents.has(a)).toBe(true);
     const lines = shipped.features.filter((f: { geometry: { type: string } }) => f.geometry.type === 'LineString');
     expect(lines.length).toBeGreaterThan(400);
     expect(shipped.features.filter((f: { properties: { n?: string } }) => f.properties.n).length).toBeGreaterThan(lines.length); // most runways have two named ends

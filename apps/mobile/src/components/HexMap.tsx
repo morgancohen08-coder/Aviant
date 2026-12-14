@@ -24,6 +24,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   // The whole hex grid, barely there, under the basemap's roads and names; rebuilt only when the view leaves the area already drawn.
   const keeper = useRef(gridKeeper()).current;
   const [view, setView] = useState<[number, number, number, number] | null>(null);
+  const [zoom, setZoom] = useState(0);
   const shown = new Set(labelsInView(regions, view, selectedRegion));
   // Borders only for regions in or near the view.
   const outlines = useMemo(() => outlinesInView(regions, view, selectedRegion).data, [regions, view?.join(), selectedRegion]);
@@ -35,7 +36,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   return (
     <View style={{ flex: 1 }} testID="hex-map">
       {style === null ? null : <Map style={{ flex: 1 }} mapStyle={style as never}
-        onRegionDidChange={(e) => { const d = keeper(e.nativeEvent.bounds, e.nativeEvent.zoom); if (d) setGrid(d); setView(e.nativeEvent.bounds as never); }}>
+        onRegionDidChange={(e) => { const d = keeper(e.nativeEvent.bounds, e.nativeEvent.zoom); if (d) setGrid(d); setView(e.nativeEvent.bounds as never); setZoom(e.nativeEvent.zoom); }}>
         <GeoJSONSource id="grid" data={grid as GeoJSON.FeatureCollection}>
           <Layer type="line" id="grid-line" beforeId={typeof style === 'object' ? gridBeforeId((style as { layers?: never[] }).layers) : undefined} minzoom={GRID_MIN_ZOOM} paint={{ 'line-color': gridInk(), 'line-opacity': GRID_OPACITY as never, 'line-width': GRID_WIDTH }} />
         </GeoJSONSource>
@@ -52,7 +53,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
           <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-opacity': HEX_LINE_OPACITY as never }} />
           <Layer type="line" id="hex-line-rival" filter={DASHED_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-opacity': HEX_LINE_OPACITY as never, 'line-dasharray': [2, 1.5] }} />
         </GeoJSONSource>
-        <RunwayLayer />
+        <RunwayLayer view={view} zoom={zoom} />
         {overlay ? (
           <GeoJSONSource id="overlay" data={overlayGeoJSON(overlay) as GeoJSON.FeatureCollection}>
             <Layer type="line" id="route" filter={['==', ['get', 'role'], 'route'] as never} paint={{ 'line-color': colors.text, 'line-width': 3 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />

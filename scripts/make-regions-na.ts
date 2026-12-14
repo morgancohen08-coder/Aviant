@@ -91,17 +91,17 @@ for (const f of countries.features) {
   fill(polysOf(f.geometry), a3 === 'CAN' ? 1 : a3 === 'USA' ? 2 : 3);
 }
 const parks = JSON.parse(readFileSync(files.parks!, 'utf8')) as typeof countries;
-for (const f of parks.features) if (/^National Park/.test(f.properties.unit_type ?? '')) fill(polysOf(f.geometry), 4);
+for (const f of parks.features) if (/^National (Park|Preserve)/.test(f.properties.unit_type ?? '')) fill(polysOf(f.geometry), 4);
 const OWN = country === 'CA' ? 1 : 2;
 
 // ── Places the charts name.
 const GOOD = /^\p{Lu}[\p{L}'.-]*( [\p{L}'.-]+)*$/u;
 const NOT_A_TOWN = /\b(Farm|Farms|Ranch|Private|Estates?|Lodge|Camp|Mine|Mines|Hospital|Industrial|Regional|Municipal|International|County|District|Airpark|Aerodrome|Airport|Heliport|Inc|Ltd|Resort|Unknown|Township|Twp|Borough|Parish|Census|Area|Unorganized|Territory|Reservation|Nation|Base|Plant|Site)\b|\s[A-Z]$/;
-const NOT_A_PLACE = /\b(Farm|Farms|Ranch|Field|Strip|Private|Estates?|Lodge|Lodges|Camp|Base|Plant|Site|Mine|Mines|Station|Hospital|Centre|Center|Medical|Industrial|Regional|Municipal|International|County|District|Airpark|Aerodrome|Airport|Heliport|Helipad|North|South|East|West|Air|Airways|Aviation|Tower|Forestry|Inc|Ltd|LLC|Resort|Outfitters|Unknown|Health|General|Memorial|First Nation|Nation|Park|Strait|Cabin|Airstrip|Airfield|Seaplane|Flying|Club|Aero|Ultralight|Gliderport|Skyranch|Skypark|Airways|Air Force|Army|Naval|Marine|Guard|Corporation|Company|Co|Dam|Landing|Landings|Acres|Hills Ranch)\b|\s[A-Z]$/;
+const NOT_A_PLACE = /\b(Farm|Farms|Ranch|Field|Strip|Private|Estates?|Lodge|Lodges|Camp|Base|Plant|Site|Mine|Mines|Station|Hospital|Centre|Center|Medical|Industrial|Regional|Municipal|International|County|District|Airpark|Aerodrome|Airport|Heliport|Helipad|North|South|East|West|Air|Airways|Aviation|Tower|Forestry|Inc|Ltd|LLC|Resort|Outfitters|Unknown|Health|General|Memorial|First Nation|Nation|Park|Strait|Cabin|Airstrip|Airfield|Seaplane|Flying|Club|Aero|Ultralight|Gliderport|Skyranch|Skypark|Airways|Air Force|Army|Naval|Marine|Guard|Corporation|Company|Co|Dam|Landing|Landings|Acres|Hills Ranch|USFS|State|Crop|Service|Services|Dusting|Dusters|Aerial|Ag|Spray|Spraying|Soar|Glider|Helicopters?|Heliport|at|Seaplane|ConocoPhillips|Conoco|Exxon|ExxonMobil|Chevron|Shell|Arco|BP|Mobil|Amoco|Texaco|Boeing|Cessna)\b|\s[A-Z]$/;
 // Names the app won't show, whatever the charts still call a place.
 const OFFENSIVE = /\b(Squaw|Squa|Redskins?|Savage|Jap|Japs|Chink|Negro|Nigger|Coon|Darkey|Halfbreed|Half Breed|Wetback|Gook|Kike|Dago|Spic|Injun)\b/i;
 // Counties, districts and outfitters the data lists as towns, and words that aren't places.
-const SKIP = new Set(['Cabin', 'Bird', 'Nester One', 'Plummer Additional', 'Pourvoirie Mirage', 'Jamésie', 'Pontiac', 'Drummond', 'Cariboo', 'Kootenay', 'Okanagan', 'Unorganized', 'Hecate Strait', 'Exploits Valley', 'Imperial', 'Eldorado', 'Waco', 'Hudson', 'Squaw Rapids', 'Unknown', 'Various', 'None', 'Private', 'Test', 'Downtown', 'Le Golfe-du-Saint-Laurent', "Saint-Veronica's"]);
+const SKIP = new Set(['Cabin', 'Bird', 'Nester One', 'Plummer Additional', 'Pourvoirie Mirage', 'Jamésie', 'Pontiac', 'Drummond', 'Cariboo', 'Kootenay', 'Okanagan', 'Unorganized', 'Hecate Strait', 'Exploits Valley', 'Imperial', 'Eldorado', 'Waco', 'Hudson', 'Squaw Rapids', 'Unknown', 'Various', 'None', 'Private', 'Test', 'Downtown', 'Windsoar', 'Le Golfe-du-Saint-Laurent', "Saint-Veronica's"]);
 // French names join words with hyphens ("Saint-Hyacinthe", "Rivière-au-Tonnerre"); two
 // names joined into one ("Florenceville-Bristol", "Fraser-Fort George") are left out.
 const FRENCH_HEAD = /^(Saint|Sainte|St|Ste|Mont|Lac|Rivière|Riviere|Grande|Grand|Petit|Petite|Baie|Port|Pointe|Cap|Île|Ile|Notre|Val|Fort|Trois|Sept|Anse|Chute|Chutes|Côte|Havre|Isle|L'Isle|Ville|Fond|Pont|Lac-à|Rouyn)$/;

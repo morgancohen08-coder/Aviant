@@ -20,7 +20,7 @@ export function processTrackFile(input: string | Uint8Array, opts?: ValidateOpti
 }
 export { inferClass, classWeight, scoringDay, seasonKey, seasonStatus, sustainedCruiseKt, airborneSecondsBefore, fatigueMultiplier, airborneDistanceProfile, distancePoints, AIRCRAFT_CLASSES, type AircraftClass } from './scoring.ts';
 export { parseCsv, parseCsvObjects } from './csv.ts';
-export { parseRunways, runwaysGeoJSON, runwaySurface, identHeading, inMapCoverage, type Runway, type RunwaySurface } from './runways.ts';
+export { parseRunways, runwaysGeoJSON, packRunways, unpackRunways, runwaysInBox, runwaySurface, identHeading, inMapCoverage, type Runway, type RunwaySurface } from './runways.ts';
 export { parseOurAirports, groundStops, nearestAirport, airportClimbCheck, type Airport, type GroundStop } from './airports.ts';
 export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMaster, parseCcar, type RegistryAircraft, type FaaRef } from './registry.ts';
 export { regionCells, regionOutline, regionBounds, regionOfCell, regionsInBox, nearAnyRegion, weekStart, type Region } from './regions.ts';

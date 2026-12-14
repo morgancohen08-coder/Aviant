@@ -11,8 +11,8 @@ import { colors } from '../theme';
 import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
-import { RUNWAY_DATA } from '../lib/runwayData';
-import { runwayLayers } from '../lib/runways';
+import { allRunways, runwayKeeper, runwayLayers } from '../lib/runways';
+import type { Runway } from '@airspace/core';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
 
@@ -106,7 +106,11 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY) } });
         m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY), 'line-dasharray': [2, 1.5] } });
         // Cartoon airport diagrams: runways above the hexes, under the reveal's route.
-        m.addSource('runways', { type: 'geojson', data: RUNWAY_DATA, maxzoom: 14 });
+        m.addSource('runways', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 14 });
+        // Only the runways near the view (thousands of airports across Canada and the US).
+        const runways = runwayKeeper();
+        const drawRunways = (all: Runway[]) => { const d = runways(all, view(), m.getZoom()); if (d) (m.getSource('runways') as GeoJSONSource | undefined)?.setData(d as GeoJSON.FeatureCollection); };
+        allRunways().then((all) => { drawRunways(all); m.on('moveend', () => drawRunways(all)); });
         // Runway numbers need the basemap's fonts; a style without any (tests) gets the strips only.
         for (const l of runwayLayers()) if (l.type !== 'symbol' || m.getStyle().glyphs) m.addLayer({ ...l, source: 'runways' } as LayerSpecification);
         m.addSource('overlay', { type: 'geojson', data: over });

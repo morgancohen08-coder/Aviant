@@ -9,6 +9,7 @@
 import { ALBERTA_AREAS } from './regions-alberta.ts';
 import { WEST_AREAS } from './regions-west.ts';
 import { CANADA_AREAS, CANADA_KEEP_OUT } from './regions-canada.ts';
+import { US_AREAS, US_KEEP_OUT } from './regions-us.ts';
 
 type Area = { id: string; name: string; lat: number; lon: number; km: number };
 /** The first eight regions around Calgary (Morgan's), kept as they are. */
@@ -138,7 +139,7 @@ export const BASE_KEEP_OUT: readonly { name: string; lat: number; lon: number; k
 ];
 
 export const gameConfig = {
-  version: '2026-12-14.5',
+  version: '2026-12-14.6',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -338,7 +339,7 @@ export const gameConfig = {
      * charts (a town or landmark, never two names joined); ids kept from
      * earlier versions.
      */
-    areas: [...CALGARY_AREAS, ...ALBERTA_AREAS, ...NEIGHBOUR_AREAS, ...WEST_AREAS, ...CANADA_AREAS] as readonly Area[],
+    areas: [...CALGARY_AREAS, ...ALBERTA_AREAS, ...NEIGHBOUR_AREAS, ...WEST_AREAS, ...CANADA_AREAS, ...US_AREAS] as readonly Area[],
     /** Regions stay within this distance of the home airport (NM). */
     reach: { lat: 51.103982, lon: -114.369378, nm: 300 },
     /**
@@ -346,7 +347,7 @@ export const gameConfig = {
      * (towered or airline airports, cities, military fields). Circles (centre
      * and radius in km); local pilots can add more.
      */
-    keepOut: [...BASE_KEEP_OUT, ...CANADA_KEEP_OUT] as readonly { name: string; lat: number; lon: number; km: number }[],
+    keepOut: [...BASE_KEEP_OUT, ...CANADA_KEEP_OUT, ...US_KEEP_OUT] as readonly { name: string; lat: number; lon: number; km: number }[],
     /** Bonus points on the crowns board for 1st, 2nd and 3rd in each region each week (Monday 00:00Z start). */
     weeklyBonus: [3, 2, 1] as readonly number[],
     /**
