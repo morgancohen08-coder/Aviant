@@ -3,7 +3,7 @@
  * milestones (like achievements: all of them, earned and locked, with what
  * each unlocks), your passport of airport stamps, and your club.
  */
-import { explorerLevel, FRAMES, milestones, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
+import { COLOURS, explorerLevel, FRAMES, milestones, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -32,6 +32,7 @@ export default function Profile() {
   const [bioError, setBioError] = useState('');
   const [name, setName] = useState('');
   const [wear, setWear] = useState<{ title: string | null; frame: string | null }>({ title: null, frame: null });
+  const [colour, setColour] = useState<string | null>(null);
   const [club, setClub] = useState<ClubRow[]>([]);
   const [clubName, setClubName] = useState('');
   const [clubCode, setClubCode] = useState('');
@@ -66,11 +67,18 @@ export default function Profile() {
     const { error: e } = await supabase.rpc('equip_reward', { p_title: next.title, p_frame: next.frame });
     if (e) { setWear(before); setWearError(e.message); }
   };
+  const wearColour = async (next: string | null) => {
+    setWearError('');
+    const before = colour;
+    setColour(next);
+    const { error: e } = await supabase.rpc('equip_banner_colour', { p_colour: next });
+    if (e) { setColour(before); setWearError(e.message); }
+  };
 
   // Reloaded each time the tab opens.
   useFocusEffect(useCallback(() => {
-    supabase.from('profiles').select('display_name, title_id, frame_id, bio').single().then(({ data }) => {
-      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); setBio(data.bio ?? ''); }
+    supabase.from('profiles').select('display_name, title_id, frame_id, colour_id, bio').single().then(({ data }) => {
+      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); setColour(data.colour_id ?? null); setBio(data.bio ?? ''); }
     });
     loadClub();
     supabase.rpc('my_progress').then(({ data }) => { if (data) setStats(data as ProgressStats); });
@@ -93,7 +101,7 @@ export default function Profile() {
         <Column>
         {/* Hero: banner (your frame), emblem (tap to redesign), name, title and level. */}
         <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-          <Banner testID="profile-banner" frame={wear.frame}>
+          <Banner testID="profile-banner" frame={wear.frame} colour={colour}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
             <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
               {pilot ? <Emblem emblem={pilot.emblem} name={pilot.name} size={104} ring={colors.card} /> : <View style={{ width: 104, height: 104 }} />}
@@ -183,10 +191,16 @@ export default function Profile() {
                 {TITLES.map((t) => <Pick key={t.id} testID={`title-${t.id}`} label={t.label} on={wear.title === t.id} locked={!unlocked.has(t.id)} onPress={() => equip({ ...wear, title: t.id })} />)}
               </View>
               <View style={{ height: space.lg }} />
-              <H>Banner frame</H>
+              <H>Banner design</H>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
                 <Pick label="Plain" on={!wear.frame} onPress={() => equip({ ...wear, frame: null })} />
-                {FRAMES.map((f) => <Pick key={f.id} testID={`frame-${f.id}`} label={f.label} swatch={f.look.colors} on={wear.frame === f.id} locked={!unlocked.has(f.id)} onPress={() => equip({ ...wear, frame: f.id })} />)}
+                {[...FRAMES].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id))).map((f) => <Pick key={f.id} testID={`frame-${f.id}`} label={f.label} swatch={f.look.colors} on={wear.frame === f.id} locked={!unlocked.has(f.id)} hint={lockHint(f.milestone)} onPress={() => equip({ ...wear, frame: f.id })} />)}
+              </View>
+              <View style={{ height: space.lg }} />
+              <H>Banner colour</H>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
+                <Pick label={wear.frame ? 'Design\'s own' : 'Default'} on={!colour} onPress={() => wearColour(null)} />
+                {[...COLOURS].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id))).map((c) => <Pick key={c.id} testID={c.id} label={c.label} swatch={c.colors} on={colour === c.id} locked={!unlocked.has(c.id)} hint={lockHint(c.milestone)} onPress={() => wearColour(c.id)} />)}
               </View>
               <ErrorText>{wearError}</ErrorText>
             </Card>
@@ -266,7 +280,7 @@ function Achievement({ m, share }: { m: Milestone; share: Story | null }) {
         ) : null}
         {rewards.map((r) => (
           <Text key={r.id} style={{ fontSize: 12, fontWeight: '700', color: colors.accent, marginTop: 4 }}>
-            {r.kind === 'title' ? 'Title' : 'Banner frame'}: {r.label}
+            {r.kind === 'title' ? 'Title' : r.kind === 'colour' ? 'Banner colour' : 'Banner design'}: {r.label}
           </Text>
         ))}
       </View>
@@ -275,9 +289,13 @@ function Achievement({ m, share }: { m: Milestone; share: Story | null }) {
   );
 }
 
-function Pick({ label, on, locked, onPress, testID, swatch }: { label: string; on: boolean; locked?: boolean; onPress: () => void; testID?: string; swatch?: [string, string] }) {
+/** For screen readers: which milestone opens a locked banner. */
+const MILESTONE_TITLES = new Map(milestones({ flights: 0, hexes: 0, airports: 0, months_flown: 0, km: 0, takeovers: 0, regions: 0, crew_flights: 0, in_club: false }).map((m) => [m.id, m.title]));
+const lockHint = (milestone: string) => MILESTONE_TITLES.get(milestone);
+
+function Pick({ label, on, locked, onPress, testID, swatch, hint }: { label: string; on: boolean; locked?: boolean; onPress: () => void; testID?: string; swatch?: [string, string]; hint?: string }) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={locked ? `${label} (locked)` : label} accessibilityState={{ selected: on, disabled: !!locked }} disabled={locked} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={locked ? `${label} (locked${hint ? `, unlocks with ${hint}` : ''})` : label} accessibilityState={{ selected: on, disabled: !!locked }} aria-selected={on} disabled={locked} onPress={onPress}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1.5,
         borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : colors.card, opacity: locked ? 0.45 : 1 }}>
       {swatch ? <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: swatch[0], borderWidth: 3, borderColor: swatch[1] }} /> : null}

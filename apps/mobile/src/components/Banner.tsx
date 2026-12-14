@@ -1,12 +1,12 @@
 /**
  * The profile banner behind a pilot's emblem. With no frame it's a soft wash
- * of the theme colour; a milestone frame adds its own gradient and trim
- * (wings, stamps, stars or hexes). Original simple shapes, drawn as SVG.
+ * of the theme colour; a design (frame) adds its own gradient and trim, and a
+ * banner colour replaces the gradient. Original simple shapes, drawn as SVG.
  */
-import { frameLook, type FrameLook } from '@airspace/core';
+import { colourStops, frameLook, type FrameLook } from '@airspace/core';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { Circle, Defs, G, LinearGradient, Path, Polygon, Rect, Stop, Svg } from 'react-native-svg';
+import { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Svg } from 'react-native-svg';
 import { colors, radius } from '../theme';
 
 const W = 360, H = 170;
@@ -45,16 +45,90 @@ function Trim({ look }: { look: FrameLook }) {
       }
       return <>{out}</>;
     }
+    case 'runway': {
+      // A runway seen from above, running under the emblem: edge lines, threshold bars and centreline dashes.
+      const y0 = cy - 34, y1 = cy + 34;
+      const bars = (x: number) => [0, 1, 2, 3, 4, 5].map((i) => <Rect key={`${x}-${i}`} x={x} y={y0 + 8 + i * 9.6} width={22} height={5} fill={ink} />);
+      return <>
+        <Line x1={0} y1={y0} x2={W} y2={y0} stroke={ink} strokeWidth={2.5} />
+        <Line x1={0} y1={y1} x2={W} y2={y1} stroke={ink} strokeWidth={2.5} />
+        {bars(14)}{bars(W - 36)}
+        {[52, 92, 252, 292].map((x) => <Rect key={x} x={x} y={cy - 2} width={24} height={4} fill={ink} opacity={0.8} />)}
+      </>;
+    }
+    case 'clouds': {
+      const cloud = (x: number, y: number, k: number) => (
+        <G key={`${x}-${y}`} opacity={0.85}>
+          <Ellipse cx={x} cy={y} rx={26 * k} ry={12 * k} fill={ink} />
+          <Circle cx={x - 10 * k} cy={y - 8 * k} r={11 * k} fill={ink} />
+          <Circle cx={x + 8 * k} cy={y - 11 * k} r={14 * k} fill={ink} />
+        </G>
+      );
+      return <>{[[46, 40, 1], [70, 128, 0.8], [312, 48, 1.1], [286, 132, 0.7], [16, 92, 0.6], [346, 100, 0.6]].map(([x, y, k]) => cloud(x!, y!, k!))}</>;
+    }
+    case 'contours': {
+      // Topographic lines around two hills, kept clear of the emblem.
+      const rings = (x: number, y: number) => [16, 30, 44, 58].map((r, i) => (
+        <Path key={`${x}-${r}`} d={`M ${x - r} ${y} C ${x - r} ${y - r * 0.8}, ${x + r * 0.9} ${y - r * 0.9}, ${x + r} ${y} S ${x - r * 0.6} ${y + r * 0.9}, ${x - r} ${y}`} fill="none" stroke={ink} strokeWidth={1.6} opacity={0.9 - i * 0.15} />
+      ));
+      return <>{rings(52, 64)}{rings(312, 112)}</>;
+    }
+    case 'compass': {
+      // A compass rose behind the emblem: a ring with ticks and four long points.
+      const ticks = Array.from({ length: 36 }, (_, k) => {
+        const a = (k * Math.PI) / 18, r0 = k % 9 === 0 ? 62 : 70;
+        return <Line key={k} x1={cx + r0 * Math.cos(a)} y1={cy + r0 * Math.sin(a)} x2={cx + 76 * Math.cos(a)} y2={cy + 76 * Math.sin(a)} stroke={ink} strokeWidth={k % 9 === 0 ? 3 : 1.5} />;
+      });
+      const point = (a: number) => {
+        const tip = [cx + 120 * Math.cos(a), cy + 120 * Math.sin(a)], l = [cx + 80 * Math.cos(a - 0.12), cy + 80 * Math.sin(a - 0.12)], r = [cx + 80 * Math.cos(a + 0.12), cy + 80 * Math.sin(a + 0.12)];
+        return <Polygon key={a} points={`${l.join(',')} ${tip.join(',')} ${r.join(',')}`} fill={ink} />;
+      };
+      return <><Circle cx={cx} cy={cy} r={76} fill="none" stroke={ink} strokeWidth={2} />{ticks}{[0, Math.PI / 2, Math.PI, -Math.PI / 2].map(point)}</>;
+    }
+    case 'contrails':
+      // Long diagonal trails, two at a time, like a pair of jets passing over.
+      return <>{[-120, -40, 200, 280].map((x, i) => (
+        <G key={x} opacity={0.85}>
+          <Line x1={x} y1={H + 10} x2={x + 170} y2={-10} stroke={ink} strokeWidth={3} strokeLinecap="round" />
+          <Line x1={x + 9} y1={H + 10} x2={x + 179} y2={-10} stroke={ink} strokeWidth={3} strokeLinecap="round" opacity={0.6 - i * 0.05} />
+        </G>
+      ))}</>;
+    case 'graticule': {
+      // Curved lines of latitude and longitude, as on a globe.
+      const lon = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => <Path key={`lon${k}`} d={`M ${cx + k * 44} ${-10} Q ${cx + k * 52} ${cy} ${cx + k * 44} ${H + 10}`} fill="none" stroke={ink} strokeWidth={1.2} opacity={0.7} />);
+      const lat = [-2, -1, 0, 1, 2].map((k) => <Path key={`lat${k}`} d={`M -10 ${cy + k * 34} Q ${cx} ${cy + k * 34 - 18} ${W + 10} ${cy + k * 34}`} fill="none" stroke={ink} strokeWidth={1.2} opacity={0.7} />);
+      return <>{lon}{lat}</>;
+    }
+    case 'laurels': {
+      // A laurel branch at each side, curving up and in, leaves on both sides of the stem.
+      const branch = (dir: 1 | -1) => {
+        const x0 = dir === -1 ? 34 : W - 34;
+        const pt = (t: number) => ({ x: x0 + dir * -1 * 26 * Math.sin(t * 1.4), y: H - 18 - t * 120 });
+        const leaves = Array.from({ length: 7 }, (_, i) => {
+          const t = (i + 0.6) / 7.5, p = pt(t);
+          return [1, -1].map((side) => {
+            const x = p.x + side * 9, y = p.y;
+            const rot = side * 50 + dir * 10;
+            return <Ellipse key={`${dir}-${i}-${side}`} cx={x} cy={y} rx={10} ry={4.5} fill={ink} transform={`rotate(${rot} ${x} ${y})`} />;
+          });
+        });
+        const d = Array.from({ length: 21 }, (_, k) => { const p = pt(k / 20); return `${k ? 'L' : 'M'} ${p.x} ${p.y}`; }).join(' ');
+        return <G key={dir}><Path d={d} fill="none" stroke={ink} strokeWidth={2.2} />{leaves}</G>;
+      };
+      return <>{branch(-1)}{branch(1)}</>;
+    }
     default:
       return null;
   }
 }
 
-export default function Banner({ frame, children, testID }: { frame: string | null | undefined; children: ReactNode; testID?: string }) {
+export default function Banner({ frame, colour, children, testID }: { frame: string | null | undefined; colour?: string | null; children: ReactNode; testID?: string }) {
   const look = frameLook(frame);
-  const [a, b] = look?.colors ?? [colors.accentSoft, colors.raised];
+  const stops = colourStops(colour);
+  const [a, b] = stops ?? look?.colors ?? [colors.accentSoft, colors.raised];
+  const plain = !look && !stops;
   return (
-    <View testID={testID} style={{ borderRadius: radius.card, overflow: 'hidden', height: H, alignItems: 'center', justifyContent: 'center', borderWidth: look ? 0 : 1, borderColor: colors.line }}>
+    <View testID={testID} style={{ borderRadius: radius.card, overflow: 'hidden', height: H, alignItems: 'center', justifyContent: 'center', borderWidth: plain ? 1 : 0, borderColor: colors.line }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute' }}>
         <Defs>
           <LinearGradient id="banner" x1="0" y1="0" x2="1" y2="1">

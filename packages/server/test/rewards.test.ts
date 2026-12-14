@@ -42,4 +42,23 @@ describe.runIf(cfg)('milestone rewards (local Supabase)', () => {
     const { data: me } = await pilot.client.from('profiles').select('title_id, frame_id').eq('id', pilot.id).single();
     expect(me).toEqual({ title_id: 'aviator', frame_id: null });
   });
+
+  it('banner colours: free ones for everyone, the rest after their milestone, only through equip_banner_colour', async () => {
+    const pilot = await env.newPilot();
+    const colour = (id: string | null) => pilot.client.rpc('equip_banner_colour', { p_colour: id });
+    expect((await colour('colour-slate')).error).toBeNull();
+    expect((await colour('colour-sunrise')).error?.message).toMatch(/locked/);
+    expect((await colour('aviator')).error?.message).toMatch(/locked/); // a title isn't a colour
+    expect((await pilot.client.from('profiles').update({ colour_id: 'colour-royal' }).eq('id', pilot.id)).error).not.toBeNull();
+    // A free colour can't be worn as a design either.
+    expect((await pilot.client.rpc('equip_reward', { p_title: null, p_frame: 'colour-sky' })).error?.message).toMatch(/locked/);
+
+    await env.upload(pilot, 'cybw-circuits.gpx'); // first flight: Sunrise colour and Runway design
+    await runUntilEmpty(deps);
+    expect((await colour('colour-sunrise')).error).toBeNull();
+    expect((await pilot.client.rpc('equip_reward', { p_title: null, p_frame: 'runway' })).error).toBeNull();
+    const { data: me } = await pilot.client.from('profiles').select('frame_id, colour_id').eq('id', pilot.id).single();
+    expect(me).toEqual({ frame_id: 'runway', colour_id: 'colour-sunrise' });
+    expect((await colour(null)).error).toBeNull();
+  });
 });
