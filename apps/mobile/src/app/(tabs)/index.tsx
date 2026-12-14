@@ -1,4 +1,4 @@
-import { crownTitle, explorerLevel, gameConfig, regionBounds, regionCells, type TitleStyle } from '@airspace/core';
+import { explorerLevel, gameConfig, regionBounds, regionCells } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -40,7 +40,7 @@ export default function MyMap() {
   // Region borders and names; a tapped region zooms in and shows who holds it this week.
   const regions: MapRegion[] = useMemo(() => mapRegions(), []);
   const [region, setRegion] = useState<string | null>(null);
-  const [standings, setStandings] = useState<{ place: number; display_name: string; title_style: TitleStyle; is_me: boolean }[] | null>(null);
+  const [standings, setStandings] = useState<{ place: number; display_name: string; is_me: boolean }[] | null>(null);
   const openRegion = async (id: string) => {
     setRegion(id); setStandings(null);
     const { data } = await supabase.rpc('region_standings', { p_kind: 'area', p_id: id, p_period: 'week', p_date: today() });
@@ -165,7 +165,7 @@ export default function MyMap() {
                   : standings.length === 0 ? <Text style={{ color: colors.muted, marginTop: 4 }}>Nobody yet this week.</Text>
                   : standings.slice(0, 3).map((r) => (
                     <Text key={r.place + r.display_name} style={{ fontSize: 15, color: colors.text, marginTop: 4, fontWeight: r.is_me ? '800' : '500' }}>
-                      {r.place}. {r.display_name}{r.is_me ? ' (you)' : ''} · {crownTitle(r.place, r.title_style)}
+                      #{r.place} {r.display_name}{r.is_me ? ' (you)' : ''}
                     </Text>
                   ))}
               </Card>

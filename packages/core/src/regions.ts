@@ -3,7 +3,6 @@ import { gameConfig } from './config.ts';
 import { distanceKm } from './geo.ts';
 
 export type Region = (typeof gameConfig.regions.areas)[number];
-export type TitleStyle = keyof typeof gameConfig.regions.titles;
 
 function circle(lat: number, lon: number, km: number): [number, number][] {
   const ring: [number, number][] = [];
@@ -58,11 +57,6 @@ export function regionBounds(r: Region): [number, number, number, number] {
     w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat);
   }
   return [w, s, e, n];
-}
-
-/** Title for a place (1-3) in the pilot's chosen form, or null. */
-export function crownTitle(place: number, style: TitleStyle = 'neutral'): string | null {
-  return gameConfig.regions.titles[style][place - 1] ?? null;
 }
 
 /** Monday 00:00Z of the week containing `ms` (weeks run Monday to Sunday, Zulu). */
