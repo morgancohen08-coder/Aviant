@@ -299,11 +299,15 @@ try {
   await shot('3b-region');
   await page.getByRole('button', { name: 'Close region', exact: true }).click();
   await page.getByTestId('region-card').waitFor({ state: 'detached' });
+  // Zoomed in, the faint hex grid fades in under the flown hexes.
+  for (let i = 0; i < 4; i++) { await page.mouse.move(200, 420); await page.mouse.wheel(0, -500); await page.waitForTimeout(250); }
+  await page.waitForTimeout(1500);
+  await shot('3c-grid');
   step(`regions: ${labels} separate areas with borders; tapped Crossfield: flown ${m[1]} of its ${m[2]} hexes`);
 
   await tab('Profile');
   await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();
-  await page.getByTestId('explorer-level').getByText('Explorer level 3').waitFor();
+  await page.getByTestId('explorer-level').getByText('18 new hexes to level 4').waitFor();
   // A short bio, filtered like names.
   await page.getByTestId('bio').click();
   await page.getByTestId('bio-input').fill('Sh1t landings only');

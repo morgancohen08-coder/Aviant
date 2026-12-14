@@ -338,7 +338,7 @@ function Pick({ label, on, locked, onPress, testID, swatch, hint }: { label: str
   );
 }
 
-/** Explorer level: a small badge and bar (it used to sit on the map; Morgan moved it here). */
+/** Progress to the next explorer level: a small badge and bar (it used to sit on the map; Morgan moved it here). */
 function ExplorerLevel({ hexes }: { hexes: number }) {
   const lvl = explorerLevel(hexes);
   return (
@@ -348,10 +348,7 @@ function ExplorerLevel({ hexes }: { hexes: number }) {
         <Text style={{ color: colors.accentText, fontSize: 14, fontWeight: '900' }}>{lvl.level}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>Explorer level {lvl.level}</Text>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>{lvl.next - hexes} to level {lvl.level + 1}</Text>
-        </View>
+        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{lvl.next - hexes} new hexes to level {lvl.level + 1}</Text>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 5 }}>
           <View style={{ height: 4, borderRadius: 2, width: `${Math.round(lvl.progress * 100)}%`, backgroundColor: colors.accent }} />
         </View>

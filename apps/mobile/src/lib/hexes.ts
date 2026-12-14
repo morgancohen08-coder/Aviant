@@ -70,13 +70,13 @@ export const HEX_LINE_OPACITY = ['case', OUTSIDE, 0.5, 1] as const;
 /**
  * The background grid: every hex very light, only once zoomed in far enough
  * that hexes are a comfortable size (further out it is clutter, and slow).
- * It fades in over a zoom level and a half.
+ * It fades in over one zoom level.
  */
-export const GRID_MIN_ZOOM = 9.5;
-export const GRID_OPACITY = ['interpolate', ['linear'], ['zoom'], GRID_MIN_ZOOM, 0, 11, 0.3] as const;
-export const GRID_WIDTH = 0.6;
+export const GRID_MIN_ZOOM = 8.75;
+export const GRID_OPACITY = ['interpolate', ['linear'], ['zoom'], GRID_MIN_ZOOM, 0, 9.75, 0.45] as const;
+export const GRID_WIDTH = 0.7;
 /** Never draw more than this many hexes of grid at once. */
-const GRID_MAX = 4000;
+const GRID_MAX = 6000;
 type Box = [number, number, number, number];
 const EMPTY_GRID = { type: 'FeatureCollection' as const, features: [] as unknown[] };
 
@@ -96,7 +96,7 @@ export function gridKeeper() {
     }
     const [w, s, e, n] = view;
     if (box && w >= box[0] && s >= box[1] && e <= box[2] && n <= box[3]) return null;
-    const dx = (e - w) / 4, dy = (n - s) / 4;
+    const dx = (e - w) / 6, dy = (n - s) / 6;
     const want: Box = [w - dx, s - dy, e + dx, n + dy];
     // Rough count first: a resolution-7 hex covers about 5.2 km².
     const km2 = (want[3] - want[1]) * 111.32 * (want[2] - want[0]) * 111.32 * Math.cos((((want[3] + want[1]) / 2) * Math.PI) / 180);
