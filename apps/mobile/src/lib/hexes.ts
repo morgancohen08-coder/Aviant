@@ -1,4 +1,4 @@
-import { cellsToGeoJSON, gameConfig, regionCells, regionOutline } from '@airspace/core';
+import { cellsInBox, cellsToGeoJSON, gameConfig, regionCells, regionOutline } from '@airspace/core';
 
 /** Postgres stores H3 cells as bigint; we always select them as text (bigint overflows JS numbers). */
 export const textToH3 = (t: string) => BigInt(t).toString(16);
@@ -55,16 +55,29 @@ export interface MapOverlay {
 export const hexFill = () => ['match', ['get', 'kind'],
   'new', colors.fresh, 'taken', colors.rival, 'known', colors.muted,
   'mine', colors.you, 'rival', colors.rival, colors.hex] as const;
-/** Hexes outside every region (`inRegion` false): faint, so the regions stand out. Unmarked hexes count as inside. */
+/** Hexes outside every region (`inRegion` false): a light shade, so the ones in regions read darker. Unmarked hexes count as inside. */
 const OUTSIDE = ['==', ['get', 'inRegion'], false] as const;
 /**
  * Fill opacity: a feature's own `opacity` (club armor shows as depth), else
- * 0.38; stronger inside a region, faint outside one.
+ * 0.38; darker inside a region, light outside one (Morgan: light blue, darker blue in regions).
  */
-export const HEX_OPACITY = ['min', 0.85, ['*', ['coalesce', ['get', 'opacity'], 0.38], ['case', OUTSIDE, 0.3, 1.25]]] as const;
-/** Outline: the hex's colour inside a region, light gray outside. */
-export const hexLine = () => ['case', OUTSIDE, colors.faint, hexFill()] as const;
-export const HEX_LINE_WIDTH = ['case', OUTSIDE, 1, 2] as const;
+export const HEX_OPACITY = ['min', 0.85, ['*', ['coalesce', ['get', 'opacity'], 0.38], ['case', OUTSIDE, 0.55, 1.6]]] as const;
+/** Outline in the hex's own colour, lighter outside regions. */
+export const hexLine = () => hexFill();
+export const HEX_LINE_WIDTH = ['case', OUTSIDE, 1.5, 2] as const;
+export const HEX_LINE_OPACITY = ['case', OUTSIDE, 0.5, 1] as const;
+
+/** Above this many hexes on screen the background grid is left out (zoomed far out it would be a grey wash). */
+const GRID_MAX = 9000;
+/** The whole hex grid over a box [west, south, east, north], as faint outlines under everything else. */
+export function gridGeoJSON(b: [number, number, number, number] | null): HexFeatures {
+  if (!b) return cellsToGeoJSON([]);
+  const [w, s, e, n] = b;
+  // Rough count first: a resolution-7 hex covers about 5.2 km².
+  const km2 = (n - s) * 111.32 * (e - w) * 111.32 * Math.cos((((n + s) / 2) * Math.PI) / 180);
+  if (km2 / 5.16 > GRID_MAX) return cellsToGeoJSON([]);
+  return cellsToGeoJSON(cellsInBox(b));
+}
 /** Kept for older imports (light colours). */
 export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#FFB400', 'taken', '#E8452C', 'known', '#8A96A8', 'mine', '#1C5CFF', 'rival', '#E8452C', '#1C5CFF'] as const;
 /** Solid outlines for everything except rivals' hexes. */

@@ -2,7 +2,7 @@ export { gameConfig, type GameConfig } from './config.ts';
 export * from './types.ts';
 export { parseTrackFile, trackContentType } from './parse/index.ts';
 export { validateTrack, isSuspicious } from './validate.ts';
-export { trackToCells, cellsToGeoJSON, type CellCrossing } from './hex.ts';
+export { trackToCells, cellsToGeoJSON, cellsInBox, type CellCrossing } from './hex.ts';
 export { fileHash, trackFingerprint, sameFlightScore } from './dedupe.ts';
 export { distanceKm, speedKt } from './geo.ts';
 export { compareWithAdsb, type AdsbProvider, type AdsbComparison, type AdsbResult } from './adsb.ts';

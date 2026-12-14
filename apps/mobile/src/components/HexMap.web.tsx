@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, gridGeoJSON, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import RegionLabel from './RegionLabel';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
@@ -71,14 +71,19 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         (m.getSource('overlay') as GeoJSONSource).setData(over);
         if (regionsChanged) (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs());
       } else {
+        // The whole hex grid, very light, under everything: redrawn for what's on screen after each move.
+        const view = (): [number, number, number, number] => { const v = m.getBounds(); return [v.getWest(), v.getSouth(), v.getEast(), v.getNorth()]; };
+        m.addSource('grid', { type: 'geojson', data: gridGeoJSON(view()) as GeoJSON.FeatureCollection });
+        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': colors.faint, 'line-opacity': 0.35, 'line-width': 0.7 } });
+        m.on('moveend', () => (m.getSource('grid') as GeoJSONSource | undefined)?.setData(gridGeoJSON(view()) as GeoJSON.FeatureCollection));
         // Region borders sit under the hexes: thin dashed separation lines.
         m.addSource('regions', { type: 'geojson', data: regs() });
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
         m.addLayer({ id: 'region-line', type: 'line', source: 'regions', paint: { 'line-color': colors.accent, 'line-opacity': 0.55, 'line-width': 1.6, 'line-dasharray': [3, 2] } });
         m.addSource('hexes', { type: 'geojson', data: markRegions(hexes) as GeoJSON.FeatureCollection });
         m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': expr(hexFill()), 'fill-opacity': expr(HEX_OPACITY) } });
-        m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH) } });
-        m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-dasharray': [2, 1.5] } });
+        m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY) } });
+        m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY), 'line-dasharray': [2, 1.5] } });
         m.addSource('overlay', { type: 'geojson', data: over });
         m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': colors.text, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
         m.addLayer({ id: 'airports', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'airport'], paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'isNew'], colors.fresh, colors.card], 'circle-stroke-color': colors.text, 'circle-stroke-width': 2.5 } });
