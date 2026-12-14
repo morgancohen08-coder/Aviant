@@ -121,6 +121,29 @@ npm run cloud:app
 
 It asks once for the project's address (the browser link while the project is open works) and the **Publishable key** (Project Settings › API Keys), refuses the Secret key, checks both, builds the web app for your project and serves it on the Mac and the Wi-Fi with a QR code for the phone. It warns if new accounts must confirm their email, which needs a Site URL the beta doesn't have yet: for testing, switch off **Authentication › Sign In / Providers › Email › Confirm email**. Scoring happens on the Fly worker. Run with `-- --change` to enter different values. Tested against the local Supabase.
 
+### Online, updated on every merge (Cloudflare Pages)
+
+`.github/workflows/deploy.yml` runs on every merge to `main` (and from **Actions › Deploy › Run workflow**). In order: it applies new migrations to the Supabase project (`supabase db push --remote=<url>`), deploys the worker to Fly (`aviant-worker-y5u6`), then builds the web app and publishes it to Cloudflare Pages (project `aviant`, created on the first run). The web app lives at **https://aviant.pages.dev** unless Cloudflare gives the project another address; the Pages page shows it. Cloudflare Pages' free plan allows commercial use; Vercel's free plan doesn't.
+
+Set-up, once:
+
+1. **Cloudflare account** (free): [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up).
+2. **Cloudflare token**: [API Tokens](https://dash.cloudflare.com/profile/api-tokens) › **Create Token** › **Create Custom Token** › name it `GitHub deploy`, Permissions: **Account**, **Cloudflare Pages**, **Edit** › **Continue to summary** › **Create Token** › copy it.
+3. **Four secrets in GitHub**: [repository secrets](https://github.com/morgancohen08-coder/airspace/settings/secrets/actions/new). Add each with **New repository secret**: the name exactly as below, the value pasted, **Add secret**.
+
+   | Name | Value |
+   | --- | --- |
+   | `SUPABASE_DB_URL` | the same link as the worker's `DATABASE_URL`: Supabase › **Connect** › **Session pooler**, with your database password in place of `[YOUR-PASSWORD]` |
+   | `SUPABASE_PUBLISHABLE_KEY` | Project Settings › API Keys › **Publishable key** (`sb_publishable_…`), never the Secret key |
+   | `FLY_API_TOKEN` | in Terminal: `fly tokens create deploy -a aviant-worker-y5u6 \| pbcopy` copies it without showing it; then paste |
+   | `CLOUDFLARE_API_TOKEN` | the token from step 2 |
+
+   The project's address is worked out from `SUPABASE_DB_URL`, and the Cloudflare account from the token. A step whose secret is missing is skipped with a note, never a failure.
+4. **Run it**: [Actions › Deploy](https://github.com/morgancohen08-coder/airspace/actions/workflows/deploy.yml) › **Run workflow**.
+5. **Supabase sign-in links**: Authentication › URL Configuration: **Site URL** `https://aviant.pages.dev`, and add `https://aviant.pages.dev/**` under Redirect URLs.
+
+`npm run cloud:app` still works for a copy on the Mac. If a password in `SUPABASE_DB_URL` contains `@`, `:`, `/` or `#`, the migrations step fails to connect: reset the password to letters and numbers (and update the worker's `DATABASE_URL` with `npm run deploy:worker`).
+
 ### Phone builds
 
 

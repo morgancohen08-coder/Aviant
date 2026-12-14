@@ -1,0 +1,91 @@
+# Puts every merge to main online: database changes first, then the scoring
+# worker on Fly, then the web app on Cloudflare Pages. Set-up and the four
+# repository secrets are in DEPLOY.md ("Automatic updates"). A step whose
+# secret isn't set yet is skipped with a note, so the run never fails for that.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer merge waits for the running one to finish.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  FLY_APP: aviant-worker-y5u6
+  PAGES_PROJECT: aviant
+  DO_NOT_TRACK: '1'
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.6.0 }
+      - name: Apply new migrations
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::notice::SUPABASE_DB_URL isn't set, so the database wasn't updated."; exit 0; fi
+          supabase db push --remote="$SUPABASE_DB_URL" --include-all --yes
+
+  worker:
+    needs: database
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy the worker to Fly
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then echo "::notice::FLY_API_TOKEN isn't set, so the worker wasn't updated."; exit 0; fi
+          flyctl deploy --app "$FLY_APP" --remote-only --ha=false --wait-timeout 300
+
+  web:
+    needs: database
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check the secrets
+        id: ready
+        run: |
+          missing=""
+          for n in SUPABASE_DB_URL SUPABASE_PUBLISHABLE_KEY CLOUDFLARE_API_TOKEN; do [ -z "${!n}" ] && missing="$missing $n"; done
+          if [ -n "$missing" ]; then echo "::notice::Not set:$missing. The web app wasn't updated."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_secret_*) echo "::error::SUPABASE_PUBLISHABLE_KEY holds the Secret key. Use the Publishable key (sb_publishable_…)."; exit 1;; esac
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'yes'
+        with: { node-version: 22, cache: npm }
+      - name: Build the web app
+        if: steps.ready.outputs.go == 'yes'
+        run: |
+          # The project's address comes from the database link: the pooler user is
+          # postgres.<ref>, a direct connection's host is db.<ref>.supabase.co.
+          ref=$(node -e 'const u=new URL(process.argv[1]); const m=decodeURIComponent(u.username).match(/^postgres\.([a-z0-9]+)$/) || u.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/); if(!m) process.exit(1); console.log(m[1])' "$SUPABASE_DB_URL") \
+            || { echo "::error::Couldn't find the project in SUPABASE_DB_URL. Copy it again from Supabase > Connect > Session pooler."; exit 1; }
+          export EXPO_PUBLIC_SUPABASE_URL="https://$ref.supabase.co"
+          export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          curl -fsS -o /dev/null -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" \
+            || { echo "::error::$EXPO_PUBLIC_SUPABASE_URL refused SUPABASE_PUBLISHABLE_KEY. Copy the Publishable key again."; exit 1; }
+          npm ci
+          npm --workspace @airspace/mobile run export:web
+        env: { EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' }
+      - name: Publish to Cloudflare Pages
+        if: steps.ready.outputs.go == 'yes'
+        run: |
+          # The token sees one account; use it, so no account id secret is needed.
+          export CLOUDFLARE_ACCOUNT_ID=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).result||[];if(!a.length)process.exit(1);console.log(a[0].id)})') \
+            || { echo "::error::CLOUDFLARE_API_TOKEN can't see an account. Make the token again with Account > Cloudflare Pages > Edit."; exit 1; }
+          npx --yes wrangler@4 pages project list | grep -qw "$PAGES_PROJECT" \
+            || npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch main
+          npx --yes wrangler@4 pages deploy apps/mobile/dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
