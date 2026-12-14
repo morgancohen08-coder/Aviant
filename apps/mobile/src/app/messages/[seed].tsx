@@ -10,6 +10,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
 import { Button, ErrorText, Field, Icon, Loading, Screen } from '../../components/ui';
+import { refreshBell } from '../../lib/notifications';
 import { MAX_MESSAGE, msgTime, reportMessage, sendMessage, thread, type Message, type Thread } from '../../lib/social';
 import { colors, radius, space } from '../../theme';
 
@@ -29,7 +30,7 @@ export default function Conversation() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
   const load = useCallback(async () => {
-    try { const x = await thread(seed); setT(x); setError(''); if (!older.length) setMore(x.messages.length >= 50); } catch (e) { setError((e as Error).message); }
+    try { const x = await thread(seed); setT(x); setError(''); refreshBell(); if (!older.length) setMore(x.messages.length >= 50); } catch (e) { setError((e as Error).message); }
   }, [seed, older.length]);
   useFocusEffect(useCallback(() => {
     load();

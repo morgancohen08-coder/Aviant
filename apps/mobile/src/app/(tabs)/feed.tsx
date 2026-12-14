@@ -5,11 +5,11 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import PostCard from '../../components/PostCard';
-import { Button, Card, Column, ErrorText, Icon, Loading, P, Segmented } from '../../components/ui';
+import { Button, Card, Column, ErrorText, Loading, P, Segmented } from '../../components/ui';
+import { refreshBell } from '../../lib/notifications';
 import { loadPosts, type FeedScope, type Post } from '../../lib/posts';
-import { followRequests } from '../../lib/social';
 import { colors, space } from '../../theme';
 
 export default function Feed() {
@@ -17,7 +17,6 @@ export default function Feed() {
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [end, setEnd] = useState(false);
-  const [requests, setRequests] = useState(0);
   const [scope, setScope] = useState<FeedScope>('all');
   const loadingMore = useRef(false);
   // Which filter the list on screen belongs to: after a switch the old posts are
@@ -32,7 +31,7 @@ export default function Feed() {
       setPosts(p); setShown(scope); setEnd(p.length < 20); setError('');
     } catch (e) { if (wanted.current === scope) { setError((e as Error).message); setPosts((x) => x ?? []); setShown(scope); } }
   }, [scope]);
-  useFocusEffect(useCallback(() => { reload(); followRequests().then((r) => setRequests(r.length)).catch(() => {}); }, [reload]));
+  useFocusEffect(useCallback(() => { reload(); refreshBell(); }, [reload]));
   const more = async () => {
     if (end || loadingMore.current || !posts?.length || shown !== scope) return;
     loadingMore.current = true;
@@ -62,15 +61,6 @@ export default function Feed() {
               { value: 'all', label: 'Recent' }, { value: 'near', label: 'Near me' }, { value: 'mine', label: 'Mine' },
             ]} />
           </View>
-          {requests ? (
-            <Pressable testID="feed-requests" accessibilityRole="button" accessibilityLabel={`${requests} follow ${requests === 1 ? 'request' : 'requests'}`} onPress={() => router.push('/followers')}>
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md }}>
-                <Icon name="person-add" color={colors.accent} />
-                <Text style={{ flex: 1, color: colors.text, fontSize: 16, fontWeight: '700' }}>{requests} follow {requests === 1 ? 'request' : 'requests'}</Text>
-                <Icon name="chevron-forward" color={colors.muted} />
-              </Card>
-            </Pressable>
-          ) : null}
           {error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : null}
         </Column>
       }

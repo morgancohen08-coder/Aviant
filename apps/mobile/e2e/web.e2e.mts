@@ -631,7 +631,8 @@ try {
   if (approved.error) throw approved.error;
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Bee Instructor profile', exact: true }).first().click();
-  await page.getByText('1 follower', { exact: true }).waitFor();
+  await page.getByTestId('count-followers').filter({ hasText: '1follower' }).waitFor();
+  await page.getByTestId('mutuals').filter({ hasText: 'No mutual followers' }).waitFor();
   await page.getByTestId('unfollow').waitFor();
   const pub = await page.getByTestId('public-totals').textContent();
   if (/C-G|CYBW|CYQF/.test(pub ?? '')) throw new Error(`public profile leaked private details: ${pub}`);
@@ -729,14 +730,21 @@ try {
   await db.query('update public.profiles set discoverable = true where id = $1', [meId]);
   const asked = await bee.client.rpc('follow_pilot', { p_seed: meSeed });
   if (asked.data !== 'requested') throw new Error(`our account should be private by default: ${JSON.stringify(asked)}`);
-  await tab('Flights'); // deleting the post left us on the Feed: come back to it so it checks for requests
+  // The bell: a count on the Feed (and a dot on its tab), then the request approved right in Notifications.
+  await tab('Flights');
   await tab('Feed');
-  await page.getByTestId('feed-requests').filter({ hasText: '1 follow request' }).click();
-  await page.getByTestId('follow-request').getByText('Bee Instructor').waitFor({ timeout: 10000 });
-  await shot('21-follow-requests');
-  await page.getByTestId('approve-request').click();
-  await page.getByTestId('followers').getByText('You follow each other').waitFor({ timeout: 10000 });
-  await page.getByRole('button', { name: 'Bee Instructor\'s profile', exact: true }).first().click();
+  // Two: Bee approved our request earlier, and now asks to follow us.
+  await page.getByTestId('bell-count').filter({ hasText: '2' }).first().waitFor({ timeout: 15000 });
+  await page.getByTestId('open-notifications').click();
+  await page.getByTestId('notification-follow_request').filter({ hasText: 'Bee Instructor' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('notification-follow_accepted').filter({ hasText: 'approved your follow request' }).waitFor();
+  await shot('21-notifications');
+  await page.getByTestId('notification-approve').click();
+  await page.getByTestId('notification-done').filter({ hasText: 'Approved' }).waitFor({ timeout: 10000 });
+  if ((await db.query<{ n: number }>('select count(*)::int as n from public.follows where follower = $1 and followee = $2', [bee.id, meId])).rows[0]!.n !== 1) throw new Error('approving from the bell should add the follow');
+  if (await page.getByTestId('bell-count').count()) throw new Error('opening the bell should read it');
+  await page.getByRole('button', { name: 'Bee Instructor asked to follow you.', exact: true }).click();
+  await page.getByTestId('count-following').filter({ hasText: '1following' }).waitFor({ timeout: 10000 });
   await page.getByTestId('message-pilot').click();
   await page.getByTestId('message-input').fill('Nice crosswind work! Flying to Olds on Saturday?');
   await page.getByTestId('send-message').click();
@@ -757,6 +765,10 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
   await tab('Feed');
   await page.getByTestId('messages-dot').waitFor({ timeout: 15000 });
+  // The bell has it too, until the conversation is opened.
+  await page.getByTestId('open-notifications').click();
+  await page.getByTestId('notification-message').filter({ hasText: 'See you at the pumps.' }).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
   await page.getByTestId('open-messages').click();
   await page.getByTestId('conversation').filter({ hasText: 'See you at the pumps.' }).getByTestId('unread-badge').waitFor({ timeout: 10000 });
   await shot('23-messages');

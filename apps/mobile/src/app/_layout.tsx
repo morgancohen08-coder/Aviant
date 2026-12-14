@@ -32,6 +32,7 @@ function Gate() {
         <Stack.Screen name="post/new" />
         <Stack.Screen name="post/[id]" />
         <Stack.Screen name="followers" />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="messages/index" />
         <Stack.Screen name="messages/[seed]" />
       </Stack.Protected>

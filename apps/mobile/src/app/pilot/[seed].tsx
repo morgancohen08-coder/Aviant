@@ -4,6 +4,7 @@
  * counts. Never flights, times, places, home airport or registrations, except
  * in the posts a pilot chose to share, which only their followers see.
  */
+import FollowCounts from '../../components/FollowCounts';
 import { emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -20,7 +21,7 @@ import { colors, space, type } from '../../theme';
 
 interface PublicProfile {
   bio?: string;
-  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; colour_id?: string | null; is_me: boolean; following: boolean; requested?: boolean; follows_you?: boolean; private?: boolean; can_message?: boolean; club: string | null;
+  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; colour_id?: string | null; is_me: boolean; following: boolean; requested?: boolean; follows_you?: boolean; private?: boolean; can_message?: boolean; club: string | null; followers?: number; following_count?: number; mutuals?: number; mutual_names?: string[];
   counts: { flights: number; hexes: number; airports: number; months_flown: number; regions: number; followers: number };
 }
 
@@ -68,11 +69,12 @@ export default function PilotProfile() {
             {p.bio ? <Text testID="public-bio" style={{ fontSize: 15, lineHeight: 21, color: colors.text, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.md }}>{p.bio}</Text> : null}
             <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
               <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
-              <Chip icon="people" label={`${c.followers} ${c.followers === 1 ? 'follower' : 'followers'}`} />
               {p.club ? <Chip icon="shield" label={p.club} /> : null}
               {p.private ? <Chip icon="lock-closed" label="Private" /> : null}
               {p.follows_you && !p.is_me ? <Chip icon="person" label="Follows you" /> : null}
             </View>
+            <FollowCounts followers={p.followers ?? c.followers} following={p.following_count ?? 0}
+              mutuals={p.is_me ? undefined : p.mutuals} mutualNames={p.mutual_names} />
           </View>
           {!p.is_me ? (
             <View style={{ marginHorizontal: space.lg }}>

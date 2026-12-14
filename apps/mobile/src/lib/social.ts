@@ -35,3 +35,11 @@ export function msgTime(iso: string, now = new Date()): string {
   return iso.slice(0, 10) === now.toISOString().slice(0, 10) ? `${iso.slice(11, 16)}Z`
     : new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
+
+export interface Notification {
+  id: number; kind: 'follow_request' | 'follow_accepted' | 'new_follower' | 'message';
+  seed: string; display_name: string; emblem: unknown; at: string; read: boolean; preview: string | null; following: boolean;
+}
+export const notifications = (before?: number) => call<Notification[]>('my_notifications', { p_before: before ?? null });
+export const readNotifications = () => call<void>('read_notifications');
+export const followCounts = () => call<{ followers: number; following: number; requests: number }>('my_follow_counts');
