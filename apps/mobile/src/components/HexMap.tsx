@@ -1,8 +1,8 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, gridGeoJSON, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import RegionLabel from './RegionLabel';
 
 /**
@@ -17,13 +17,19 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const b = overlay?.fitTo !== undefined ? overlay.fitTo : bounds(hexes);
   const pad = typeof padding === 'number' ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
   const camera = useRef<CameraRef>(null);
+  // The whole hex grid, very light, for what's on screen (redrawn when the map stops moving).
+  const [grid, setGrid] = useState(() => gridGeoJSON(b ?? [HOME_VIEW.lon - 0.6, HOME_VIEW.lat - 0.35, HOME_VIEW.lon + 0.6, HOME_VIEW.lat + 0.35]));
   // Fly to a region when asked.
   useEffect(() => {
     if (focus) camera.current?.fitBounds(focus, { padding: pad, duration: 700 } as never);
   }, [focus?.[0], focus?.[1], focus?.[2], focus?.[3]]);
   return (
     <View style={{ flex: 1 }} testID="hex-map">
-      <Map style={{ flex: 1 }} mapStyle={mapStyle()}>
+      <Map style={{ flex: 1 }} mapStyle={mapStyle()}
+        onRegionDidChange={(e) => setGrid(gridGeoJSON(e.nativeEvent.bounds))}>
+        <GeoJSONSource id="grid" data={grid as GeoJSON.FeatureCollection}>
+          <Layer type="line" id="grid-line" paint={{ 'line-color': colors.faint, 'line-opacity': 0.35, 'line-width': 0.7 }} />
+        </GeoJSONSource>
         <Camera ref={camera} initialViewState={b ? { bounds: b, padding: pad } : { center: [HOME_VIEW.lon, HOME_VIEW.lat], zoom: HOME_VIEW.zoom }} />
         {regions?.length ? (
           <GeoJSONSource id="regions" data={regionsGeoJSON(regions) as GeoJSON.FeatureCollection}>
@@ -33,8 +39,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         ) : null}
         <GeoJSONSource id="hexes" data={markRegions(hexes) as GeoJSON.FeatureCollection}>
           <Layer type="fill" id="hex-fill" paint={{ 'fill-color': hexFill() as never, 'fill-opacity': HEX_OPACITY as never }} />
-          <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never }} />
-          <Layer type="line" id="hex-line-rival" filter={DASHED_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-dasharray': [2, 1.5] }} />
+          <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-opacity': HEX_LINE_OPACITY as never }} />
+          <Layer type="line" id="hex-line-rival" filter={DASHED_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-opacity': HEX_LINE_OPACITY as never, 'line-dasharray': [2, 1.5] }} />
         </GeoJSONSource>
         {overlay ? (
           <GeoJSONSource id="overlay" data={overlayGeoJSON(overlay) as GeoJSON.FeatureCollection}>

@@ -1,6 +1,6 @@
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import { describe, expect, it } from 'vitest';
-import { crownTitle, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
+import { cellsInBox, crownTitle, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
 import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
 
 describe('regions', () => {
@@ -77,6 +77,17 @@ describe('regions', () => {
       expect(w).toBeLessThan(r.lon); expect(e).toBeGreaterThan(r.lon);
       expect(s).toBeLessThan(r.lat); expect(n).toBeGreaterThan(r.lat);
     }
+  });
+});
+
+describe('background grid', () => {
+  it('lists every hex in a box at the game resolution, about one per 5 km²', () => {
+    const cells = cellsInBox([-114.6, 51.0, -114.2, 51.2]);
+    const km2 = 0.2 * 111.32 * 0.4 * 111.32 * Math.cos((51.1 * Math.PI) / 180);
+    expect(cells.length).toBeGreaterThan(km2 / 5.16 * 0.85);
+    expect(cells.length).toBeLessThan(km2 / 5.16 * 1.15);
+    expect(cells.every((c) => getResolution(c) === gameConfig.hex.resolution)).toBe(true);
+    expect(cells).toContain(latLngToCell(51.1, -114.4, gameConfig.hex.resolution));
   });
 });
 

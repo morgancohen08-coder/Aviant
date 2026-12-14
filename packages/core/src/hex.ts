@@ -1,4 +1,4 @@
-import { cellToBoundary, latLngToCell } from 'h3-js';
+import { cellToBoundary, latLngToCell, polygonToCells } from 'h3-js';
 import { gameConfig } from './config.ts';
 import { distanceKm, interpolate } from './geo.ts';
 import type { ValidatedTrack } from './types.ts';
@@ -56,4 +56,10 @@ export function cellsToGeoJSON(cells: string[], properties: Record<string, unkno
       };
     }),
   };
+}
+
+/** Every hex whose centre lies in a box [west, south, east, north] (for the map's background grid). */
+export function cellsInBox(b: [number, number, number, number], resolution: number = gameConfig.hex.resolution): string[] {
+  const [w, s, e, n] = b;
+  return polygonToCells([[s, w], [s, e], [n, e], [n, w]], resolution);
 }
