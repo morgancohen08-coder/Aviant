@@ -81,7 +81,10 @@ describe.runIf(cfg)('flight posts (local Supabase)', () => {
     const signed = await fan.client.storage.from('post-photos').createSignedUrl(seen[0]!.photos[0]!.path, 60);
     expect(signed.error).toBeNull();
     const text = JSON.stringify(seen);
-    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at', 'T1', 'T2']) expect(text).not.toContain(secret);
+    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at']) expect(text).not.toContain(secret);
+    // No time of day from the flight anywhere. published_at is when the post went up (shown as "2 h ago"), so it's left out of this check.
+    const { published_at: _published, ...rest } = seen[0] as FeedPost & { published_at?: string };
+    expect(JSON.stringify(rest)).not.toMatch(/T\d\d:\d\d/);
     expect(await feed(fan.client, { p_post: id })).toHaveLength(1);
 
     // The same rule as profiles: undiscoverable or blocked hides the posts.
