@@ -68,47 +68,58 @@ export const HEX_LINE_WIDTH = ['case', OUTSIDE, 1.5, 2] as const;
 export const HEX_LINE_OPACITY = ['case', OUTSIDE, 0.5, 1] as const;
 
 /**
- * The background grid: every hex very light, only once zoomed in far enough
- * that hexes are a comfortable size (further out it is clutter, and slow).
- * It fades in over one zoom level.
+ * The background grid: every hex, barely visible, at every zoom (Morgan,
+ * "Turn 1"), drawn into the basemap under its roads and names in the road
+ * ink. It fades as you zoom out, where hexes are only a few pixels wide.
  */
-export const GRID_MIN_ZOOM = 8.75;
-export const GRID_OPACITY = ['interpolate', ['linear'], ['zoom'], GRID_MIN_ZOOM, 0, 9.75, 0.45] as const;
-export const GRID_WIDTH = 0.7;
+export const GRID_MIN_ZOOM = 0;
+export const GRID_OPACITY = ['interpolate', ['linear'], ['zoom'], 5, 0.05, 8, 0.11, 10, 0.2] as const;
+export const GRID_WIDTH = ['interpolate', ['linear'], ['zoom'], 6, 0.4, 9, 0.7] as unknown as number;
 /** Never draw more than this many hexes of grid at once. */
-const GRID_MAX = 6000;
+const GRID_MAX = 30000;
+/** A resolution-7 hex covers about 5.16 km², each coarser resolution 7 times that. */
+const HEX_KM2: Record<number, number> = { 7: 5.16, 6: 36.1 };
 type Box = [number, number, number, number];
 const EMPTY_GRID = { type: 'FeatureCollection' as const, features: [] as unknown[] };
+const km2Of = (b: Box) => (b[3] - b[1]) * 111.32 * (b[2] - b[0]) * 111.32 * Math.cos((((b[3] + b[1]) / 2) * Math.PI) / 180);
 
 /**
  * Keeps the grid for a box a bit bigger than the screen, so panning around
  * doesn't rebuild it; returns new data only when the view has left that box
- * (or zoomed out past the grid), otherwise null (nothing to redraw).
+ * (or the grid has to change), otherwise null (nothing to redraw).
+ * The game's own hexes whenever they fit under GRID_MAX; zoomed far out,
+ * where they would be a pixel or two wide, the next size up as a faint
+ * texture instead, and nothing at all past that.
  */
 export function gridKeeper() {
   let box: Box | null = null;
+  let res = 0;
   let empty = true;
-  return (view: Box | null, zoom: number) => {
-    if (!view || zoom < GRID_MIN_ZOOM - 0.25) {
-      if (empty) return null;
-      empty = true; box = null;
-      return EMPTY_GRID;
-    }
+  const clear = () => {
+    if (empty) return null;
+    empty = true; box = null; res = 0;
+    return EMPTY_GRID;
+  };
+  return (view: Box | null, _zoom: number) => {
+    if (!view) return clear();
     const [w, s, e, n] = view;
-    if (box && w >= box[0] && s >= box[1] && e <= box[2] && n <= box[3]) return null;
     const dx = (e - w) / 6, dy = (n - s) / 6;
-    const want: Box = [w - dx, s - dy, e + dx, n + dy];
-    // Rough count first: a resolution-7 hex covers about 5.2 km².
-    const km2 = (want[3] - want[1]) * 111.32 * (want[2] - want[0]) * 111.32 * Math.cos((((want[3] + want[1]) / 2) * Math.PI) / 180);
-    if (km2 / 5.16 > GRID_MAX) {
-      if (empty) return null;
-      empty = true; box = null;
-      return EMPTY_GRID;
+    const padded: Box = [w - dx, s - dy, e + dx, n + dy];
+    let want: Box | null = null, r = 0;
+    for (const [b, rr] of [[padded, 7], [padded, 6]] as const) {
+      if (km2Of(b) / HEX_KM2[rr]! <= GRID_MAX) { want = b; r = rr; break; }
     }
-    box = want; empty = false;
-    return { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: gridEdges(want) } }] };
+    if (!want) return clear();
+    if (box && r === res && w >= box[0] && s >= box[1] && e <= box[2] && n <= box[3]) return null;
+    box = want; res = r; empty = false;
+    return { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: gridEdges(want, r) } }] };
   };
 }
+/** Region borders: a bold dashed line in the accent over a soft light edge, so they stand out (Morgan). */
+export const REGION_LINE_OPACITY = 0.95;
+export const REGION_LINE_WIDTH = ['interpolate', ['linear'], ['zoom'], 6, 1.6, 10, 2.6] as unknown as number;
+export const REGION_CASING_OPACITY = 0.7;
+export const REGION_CASING_WIDTH = ['interpolate', ['linear'], ['zoom'], 6, 3.4, 10, 5] as unknown as number;
 /** Most region names drawn at once; the nearest to the centre of the view win. */
 export const LABEL_MAX = 150;
 /** Regions whose names are worth drawing: in the view or a quarter of it beyond, nearest the centre first, plus the selected one. */
