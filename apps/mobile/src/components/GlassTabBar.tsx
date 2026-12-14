@@ -12,6 +12,7 @@
  * Reduce motion (app or phone setting): the bubble jumps instead of sliding.
  *
  * Every screen size gets the same floating bar (centred, at most 560 wide).
+ * Routes hidden with `href: null` are left out; they open from the map's menu.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
@@ -47,15 +48,18 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
   const solid = useSolid();
   const material = glassMaterial(solid);
   const [width, setWidth] = useState(0);
-  const n = state.routes.length;
+  // Pages with `href: null` (Challenges, Shop) live in the map's menu, not the bar.
+  const visible = state.routes.filter((r) => (descriptors[r.key]?.options.tabBarItemStyle as { display?: string } | undefined)?.display !== 'none');
+  const n = visible.length;
   const slot = width / Math.max(1, n);
+  const current = visible.findIndex((r) => r.key === state.routes[state.index]?.key);
   const x = useRef(new Animated.Value(0)).current;
   const stretch = useRef(new Animated.Value(1)).current;
   const placed = useRef(false);
 
   useEffect(() => {
-    if (!slot) return;
-    const to = state.index * slot;
+    if (!slot || current < 0) return;
+    const to = current * slot;
     if (still || !placed.current) { x.setValue(to); stretch.setValue(1); placed.current = true; return; }
     // Stretch a little in the direction of travel, then settle: the "liquid" feel.
     Animated.parallel([
@@ -65,7 +69,7 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
         Animated.spring(stretch, { ...SPRING, toValue: 1 }),
       ]),
     ]).start();
-  }, [state.index, slot, still, x, stretch]);
+  }, [current, slot, still, x, stretch]);
 
   const dark = scheme === 'dark';
   const bubbleInset = 5;
@@ -117,10 +121,10 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
     >
       {surface}
       <View testID="tab-bubble-track" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} role="tablist" style={{ flex: 1, flexDirection: 'row' }}>
-        {slot ? bubble : null}
-        {state.routes.map((route, index) => {
+        {slot && current >= 0 ? bubble : null}
+        {visible.map((route) => {
           const { options } = descriptors[route.key]!;
-          const focused = index === state.index;
+          const focused = route.key === state.routes[state.index]?.key;
           const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : options.title ?? route.name;
           const onPress = () => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
