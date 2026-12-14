@@ -14,6 +14,7 @@ import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
 import ShareStory from '../../components/ShareStory';
 import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
+import FilterPicker from '../../components/FilterPicker';
 import { useBlocks } from '../../lib/blocks';
 import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
@@ -133,16 +134,21 @@ export default function Leaderboards() {
           </View>
           {kind !== 'regions' ? (
             <>
-              <Segmented scroll soft value={cat.value} onChange={setCategory} options={cats.map((c) => ({ value: c.value, label: kind === 'clubs' ? c.clubLabel ?? c.label : c.label, icon: c.icon }))} />
-              <View style={{ paddingHorizontal: space.lg }}>
-                <Segmented soft value={per} onChange={setPeriod} options={periods} />
-                {kind === 'pilots' ? (
-                  <Segmented soft value={scope} onChange={setScope} options={[
-                    { value: 'home', label: home ? `Near ${home}` : 'My airport', icon: 'location' },
-                    { value: 'all', label: 'Everyone', icon: 'globe' },
-                    { value: 'following', label: 'Following', icon: 'people' },
-                  ]} />
-                ) : null}
+              {/* One main choice (what's ranked) and two small ones (when, who), each a tap away in a sheet. */}
+              <View style={{ paddingHorizontal: space.lg, marginTop: space.lg, gap: space.md }}>
+                <FilterPicker big testID="board-category" title="Board" value={cat.value} onChange={setCategory}
+                  options={cats.map((c) => ({ value: c.value, label: kind === 'clubs' ? c.clubLabel ?? c.label : c.label, icon: c.icon }))} />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+                  <FilterPicker testID="board-time" title="Time" value={per} onChange={setPeriod}
+                    options={periods.map((p) => ({ ...p, icon: 'time-outline' as const }))} />
+                  {kind === 'pilots' ? (
+                    <FilterPicker testID="board-scope" title="Pilots" value={scope} onChange={setScope} options={[
+                      { value: 'home', label: home ? `Near ${home}` : 'My airport', icon: 'location' },
+                      { value: 'all', label: 'Everyone', icon: 'globe' },
+                      { value: 'following', label: 'Following', icon: 'people' },
+                    ]} />
+                  ) : null}
+                </View>
               </View>
             </>
           ) : null}
