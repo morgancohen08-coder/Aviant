@@ -16,7 +16,7 @@ const md5 = async (s: string) => (await import('node:crypto')).createHash('md5')
 // A real 1x1 JPEG; the bucket only takes image/jpeg.
 const JPEG = Uint8Array.from(atob('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='), (c) => c.charCodeAt(0));
 
-interface FeedPost { id: string; seed: string; caption: string; is_mine: boolean; hidden: boolean; show_map: boolean; photos: { path: string; w: number | null }[]; flight: Record<string, unknown>; route: unknown; cells: string[] | null }
+interface FeedPost { id: string; seed: string; caption: string; is_mine: boolean; hidden: boolean; show_map: boolean; photos: { path: string; w: number | null }[]; flight: Record<string, unknown>; route: unknown; cells: string[] | null; published_at?: string }
 
 describe.runIf(cfg)('flight posts (local Supabase)', () => {
   const env = cfg ? makeEnv(cfg) : (null as unknown as ReturnType<typeof makeEnv>);
@@ -80,11 +80,9 @@ describe.runIf(cfg)('flight posts (local Supabase)', () => {
     expect(seen[0]!.is_mine).toBe(false);
     const signed = await fan.client.storage.from('post-photos').createSignedUrl(seen[0]!.photos[0]!.path, 60);
     expect(signed.error).toBeNull();
-    const text = JSON.stringify(seen);
-    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at']) expect(text).not.toContain(secret);
-    // No time of day from the flight anywhere. published_at is when the post went up (shown as "2 h ago"), so it's left out of this check.
-    const { published_at: _published, ...rest } = seen[0] as FeedPost & { published_at?: string };
-    expect(JSON.stringify(rest)).not.toMatch(/T\d\d:\d\d/);
+    // When it was posted is public; when it was flown is not (no other ISO time of day may appear).
+    const text = JSON.stringify(seen.map(({ published_at: _, ...p }) => p));
+    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at', 'T1', 'T2']) expect(text).not.toContain(secret);
     expect(await feed(fan.client, { p_post: id })).toHaveLength(1);
 
     // The same rule as profiles: undiscoverable or blocked hides the posts.

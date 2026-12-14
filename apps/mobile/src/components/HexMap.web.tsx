@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, gridGeoJSON, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import { RUNWAY_DATA } from '../lib/runwayData';
 import { runwayLayers } from '../lib/runways';
@@ -46,6 +47,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
       // The dark style is optional: if it can't load, use the light one.
       if (!ready.current && !fellBack && mapStyle() !== MAP_STYLE_LIGHT && /style/i.test(String(e?.error?.message ?? ''))) { fellBack = true; m.setStyle(MAP_STYLE_LIGHT); }
     });
+    // Roads, towns and names bolder against the hexes (dark ink, or bright in dark mode).
+    m.on('style.load', () => tuneLiveMap(m as never));
     // Remember when the style is ready: isStyleLoaded() is false again while
     // tiles load after every move, and 'load' fires only once.
     m.on('load', () => { ready.current = true; latest.current(); });
@@ -73,11 +76,13 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         (m.getSource('overlay') as GeoJSONSource).setData(over);
         if (regionsChanged) (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs());
       } else {
-        // The whole hex grid, very light, under everything: redrawn for what's on screen after each move.
+        // The whole hex grid, very light, under everything once zoomed in: one line
+        // layer, rebuilt only when the view leaves the area already drawn.
         const view = (): [number, number, number, number] => { const v = m.getBounds(); return [v.getWest(), v.getSouth(), v.getEast(), v.getNorth()]; };
-        m.addSource('grid', { type: 'geojson', data: gridGeoJSON(view()) as GeoJSON.FeatureCollection });
-        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', paint: { 'line-color': colors.faint, 'line-opacity': 0.35, 'line-width': 0.7 } });
-        m.on('moveend', () => (m.getSource('grid') as GeoJSONSource | undefined)?.setData(gridGeoJSON(view()) as GeoJSON.FeatureCollection));
+        const grid = gridKeeper();
+        m.addSource('grid', { type: 'geojson', data: (grid(view(), m.getZoom()) ?? { type: 'FeatureCollection', features: [] }) as GeoJSON.FeatureCollection, tolerance: 0, buffer: 0 });
+        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', minzoom: GRID_MIN_ZOOM, paint: { 'line-color': colors.faint, 'line-opacity': expr(GRID_OPACITY), 'line-width': GRID_WIDTH } });
+        m.on('moveend', () => { const d = grid(view(), m.getZoom()); if (d) (m.getSource('grid') as GeoJSONSource | undefined)?.setData(d as GeoJSON.FeatureCollection); });
         // Region borders sit under the hexes: thin dashed separation lines.
         m.addSource('regions', { type: 'geojson', data: regs() });
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
@@ -124,26 +129,40 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   }, [focus?.[0], focus?.[1], focus?.[2], focus?.[3]]);
 
   // Region names as tappable labels (DOM markers, so no map fonts are needed).
+  // Only regions in or near the view get a label, so hundreds of regions stay cheap.
+  const [shown, setShown] = useState<string[]>([]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const pick = () => {
+      const b = m.getBounds();
+      const ids = labelsInView(regions, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], selectedRef.current);
+      setShown((old) => (old.length === ids.length && old.every((id, i) => id === ids[i]) ? old : ids));
+    };
+    if (ready.current) pick(); else m.once('load', pick);
+    m.on('moveend', pick); m.on('resize', pick);
+    return () => { m.off('moveend', pick); m.off('resize', pick); m.off('load', pick); };
+  }, [regions, selectedRegion]);
   const labelEls = useRef(new Map<string, { el: HTMLDivElement; marker: Marker }>());
   const [labelsReady, setLabelsReady] = useState(0);
   useEffect(() => {
     const m = map.current;
     if (!m || typeof document === 'undefined') return;
-    const want = new Set((regions ?? []).map((r) => r.id));
+    const want = new Set(shown);
     for (const [id, x] of labelEls.current) if (!want.has(id)) { x.marker.remove(); labelEls.current.delete(id); }
     for (const r of regions ?? []) {
-      if (labelEls.current.has(r.id)) continue;
+      if (!want.has(r.id) || labelEls.current.has(r.id)) continue;
       const el = document.createElement('div');
       labelEls.current.set(r.id, { el, marker: new Marker({ element: el }).setLngLat([r.lon, r.lat]).addTo(m) });
     }
     setLabelsReady((n) => n + 1);
-  }, [regions]);
+  }, [regions, shown]);
   useEffect(() => () => { for (const x of labelEls.current.values()) x.marker.remove(); }, []);
 
   // Zoomed out, region names would sit on top of each other: show the first of
   // any that overlap (the selected one wins) and hide the rest until there's room.
   const orderRef = useRef<string[]>([]);
-  orderRef.current = [...(selectedRegion ? [selectedRegion] : []), ...(regions ?? []).map((r) => r.id).filter((id) => id !== selectedRegion)];
+  orderRef.current = [...(selectedRegion ? [selectedRegion] : []), ...shown.filter((id) => id !== selectedRegion)];
   useEffect(() => {
     const m = map.current;
     if (!m) return;
@@ -181,7 +200,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   return (
     <View style={{ flex: 1 }} testID="hex-map">
       <div ref={el} style={{ position: 'absolute', inset: 0 }} data-hex-count={hexes.features.length} />
-      {labelsReady >= 0 ? (regions ?? []).map((r) => {
+      {labelsReady >= 0 ? (regions ?? []).filter((r) => labelEls.current.has(r.id)).map((r) => {
         const x = labelEls.current.get(r.id);
         return x ? createPortal(<RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />, x.el, r.id) : null;
       }) : null}

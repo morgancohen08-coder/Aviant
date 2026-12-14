@@ -22,9 +22,11 @@ function Gate() {
         <Stack.Screen name="import" />
         <Stack.Screen name="emblem" options={{ presentation: 'modal' }} />
         <Stack.Screen name="get-flights-in" />
-        <Stack.Screen name="airports" />
         <Stack.Screen name="my-hexes" />
-        <Stack.Screen name="pilots" />
+        {/* Opened from the map's menu: a page over the blurred screen behind it; tap the blur to go back. */}
+        {(['challenges', 'shop', 'airports', 'pilots'] as const).map((name) => (
+          <Stack.Screen key={name} name={name} options={SHEET} />
+        ))}
         <Stack.Screen name="pilot/[seed]" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="post/new" />
@@ -36,6 +38,9 @@ function Gate() {
     </Stack>
   );
 }
+
+// No stack animation: the Sheet itself fades and slides its card in.
+const SHEET = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
 
 export default function RootLayout() {
   // Auto: light while the sun is up at the home airport, dark after dark

@@ -8,14 +8,15 @@ import { SHOP_ITEMS, type Emblem as EmblemT, type ShopKind } from '@airspace/cor
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
-import Coin, { Coins } from '../../components/Coin';
-import { AircraftAvatar, type AircraftKind } from '../../components/Aircraft';
-import Emblem from '../../components/Emblem';
-import { Button, Card, Column, ErrorText, H, P, Screen, Section } from '../../components/ui';
-import { useMyPilot } from '../../lib/pilot';
-import { supabase } from '../../lib/supabase';
-import { markShopNoticeSeen, shopNoticeSeen, shopOpenForTesting } from '../../lib/shopTesting';
-import { colors, radius, space, type } from '../../theme';
+import Coin, { Coins } from '../components/Coin';
+import { AircraftAvatar, type AircraftKind } from '../components/Aircraft';
+import Emblem from '../components/Emblem';
+import { Button, Card, Column, ErrorText, H, P, Section } from '../components/ui';
+import Sheet from '../components/Sheet';
+import { useMyPilot } from '../lib/pilot';
+import { supabase } from '../lib/supabase';
+import { markShopNoticeSeen, shopNoticeSeen, shopOpenForTesting } from '../lib/shopTesting';
+import { colors, radius, space, type } from '../theme';
 
 interface ShopRow { id: string; kind: ShopKind; value: string; label: string; price: number; owned: boolean; day: string; balance: number }
 
@@ -36,7 +37,7 @@ export default function ShopTab() {
   }, []));
   const closeNotice = () => { markShopNoticeSeen(); setNotice(false); };
   return (
-    <Screen>
+    <Sheet title="Shop" testID="shop-sheet">
       <Modal visible={notice} transparent animationType="fade" onRequestClose={closeNotice}>
         <View style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'center', alignItems: 'center', padding: space.lg }}>
           <View testID="shop-testing-notice" accessibilityRole="alert" style={{ width: '100%', maxWidth: 420, backgroundColor: colors.card, borderRadius: radius.card, padding: space.lg }}>
@@ -69,13 +70,13 @@ export default function ShopTab() {
                   </View>
                 ))}
               </View>
-              <Button testID="shop-to-challenges" title="Earn coins in Challenges" icon="trophy-outline" kind="plain" onPress={() => router.navigate('/challenges')} />
+              <Button testID="shop-to-challenges" title="Earn coins in Challenges" icon="trophy-outline" kind="plain" onPress={() => router.replace('/challenges')} />
             </Card>
           </Section>
           </>}
         </Column>
       </ScrollView>
-    </Screen>
+    </Sheet>
   );
 }
 
