@@ -2,7 +2,7 @@ import { AIRCRAFT_CLASSES, gameConfig, type AircraftClass } from '@airspace/core
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Modal, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import { Button, Card, ErrorText, Field, H, Icon, P, Screen, Segmented, Stat, Title } from '../../components/ui';
 import { useSession } from '../../lib/session';
@@ -13,6 +13,8 @@ import { uploadTrack } from '../../lib/upload';
 import { useMyPilot } from '../../lib/pilot';
 import { loadFlightStory } from '../../lib/flightStory';
 import ShareStory from '../../components/ShareStory';
+import TakeoffLoader from '../../components/TakeoffLoader';
+import { avatarKind } from '../../components/Aircraft';
 
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
@@ -47,11 +49,16 @@ export default function Flights() {
   const [note, setNote] = useState('');
   // The flight just uploaded: when it finishes scoring, open the reveal.
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  // The take-off screen while uploading and scoring; hidden on request, the flight still opens when ready.
+  const [loaderHidden, setLoaderHidden] = useState(false);
+  const [cleared, setCleared] = useState<string | null>(null);
   const polls = useRef(0);
+  const loaderHiddenRef = useRef(false);
+  loaderHiddenRef.current = loaderHidden;
   // Arriving from "Send To Aviant": wait for that flight, then open its reveal.
   const { waitFor } = useLocalSearchParams<{ waitFor?: string }>();
   useEffect(() => {
-    if (waitFor) { setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.'); setWaitingFor(waitFor); router.setParams({ waitFor: undefined }); }
+    if (waitFor) { setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.'); setLoaderHidden(false); setWaitingFor(waitFor); router.setParams({ waitFor: undefined }); }
   }, [waitFor]);
 
   useEffect(() => {
@@ -62,7 +69,8 @@ export default function Flights() {
       const status = (data as { status: string } | null)?.status;
       if (status === 'scored' || status === 'flagged') {
         setWaitingFor(null); setNote('');
-        router.push(`/flight/${waitingFor}?fresh=1`);
+        // With the take-off screen up, the reveal opens once the aircraft has lifted off.
+        if (loaderHiddenRef.current) router.push(`/flight/${waitingFor}?fresh=1`); else setCleared(waitingFor);
       } else if (!status || ['rejected', 'duplicate', 'error'].includes(status) || ++polls.current > 90) {
         setWaitingFor(null); setNote('');
         load();
@@ -110,7 +118,7 @@ export default function Flights() {
     const pick = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
     if (pick.canceled || !pick.assets[0]) return;
     const asset = pick.assets[0];
-    setBusy(true);
+    setBusy(true); setLoaderHidden(false);
     try {
       const bytes = asset.file ? await asset.file.arrayBuffer() : await (await fetch(asset.uri)).arrayBuffer();
       const flightId = await uploadTrack(session!.user.id, bytes, asset.name, registration, cls);
@@ -225,6 +233,14 @@ export default function Flights() {
           );
         }}
       />
+      <Modal transparent animationType="fade" statusBarTranslucent
+        visible={!loaderHidden && (busy || !!waitingFor || !!cleared)} onRequestClose={() => setLoaderHidden(true)}>
+        <TakeoffLoader
+          phase={cleared ? 'done' : busy ? 'uploading' : 'scoring'}
+          kind={pilot ? avatarKind(pilot.emblem) : 'plane'} color={pilot?.emblem.color ?? colors.accent}
+          onHide={() => setLoaderHidden(true)}
+          onDone={() => { const id = cleared; setCleared(null); if (id) router.push(`/flight/${id}?fresh=1`); }} />
+      </Modal>
     </Screen>
   );
 }

@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@mapl
 import { useEffect, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, HEX_OPACITY, hexFill, HOME_VIEW, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import RegionLabel from './RegionLabel';
 
 /**
@@ -31,10 +31,10 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
             <Layer type="line" id="region-line" paint={{ 'line-color': colors.accent, 'line-opacity': 0.55, 'line-width': 1.6, 'line-dasharray': [3, 2] }} />
           </GeoJSONSource>
         ) : null}
-        <GeoJSONSource id="hexes" data={hexes as GeoJSON.FeatureCollection}>
+        <GeoJSONSource id="hexes" data={markRegions(hexes) as GeoJSON.FeatureCollection}>
           <Layer type="fill" id="hex-fill" paint={{ 'fill-color': hexFill() as never, 'fill-opacity': HEX_OPACITY as never }} />
-          <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexFill() as never, 'line-width': 2 }} />
-          <Layer type="line" id="hex-line-rival" filter={DASHED_FILTER as never} paint={{ 'line-color': hexFill() as never, 'line-width': 2, 'line-dasharray': [2, 1.5] }} />
+          <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never }} />
+          <Layer type="line" id="hex-line-rival" filter={DASHED_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-dasharray': [2, 1.5] }} />
         </GeoJSONSource>
         {overlay ? (
           <GeoJSONSource id="overlay" data={overlayGeoJSON(overlay) as GeoJSON.FeatureCollection}>
@@ -45,7 +45,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         ) : null}
         {(regions ?? []).map((r) => (
           <Marker key={r.id} id={`region-${r.id}`} lngLat={[r.lon, r.lat]}>
-            <RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={() => onRegionPress?.(r.id)} />
+            <RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />
           </Marker>
         ))}
         {headMarker && overlay?.head ? <Marker id="head-marker" lngLat={overlay.head}>{headMarker as never}</Marker> : null}

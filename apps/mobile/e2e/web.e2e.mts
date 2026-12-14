@@ -127,6 +127,10 @@ try {
   await (await chooser).setFiles(join(ROOT, 'samples/cybw-cyqf.gpx'));
   await page.getByText('Uploaded.').waitFor({ timeout: 20000 });
   step('uploaded a track');
+  // The take-off screen: blurred app behind, the pilot's aircraft rolling down the runway.
+  await page.getByTestId('takeoff-aircraft').waitFor({ timeout: 8000 });
+  await page.waitForTimeout(1500);
+  await shot('2-upload-takeoff');
   await runUntilEmpty(deps);
   // The flight opens by itself once it's scored: the post-flight reveal.
   await page.getByTestId('reveal-skip').waitFor({ timeout: 20000 });

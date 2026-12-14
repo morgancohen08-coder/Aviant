@@ -1,4 +1,4 @@
-import { cellsToGeoJSON } from '@airspace/core';
+import { cellsToGeoJSON, gameConfig, regionCells, regionOutline } from '@airspace/core';
 
 /** Postgres stores H3 cells as bigint; we always select them as text (bigint overflows JS numbers). */
 export const textToH3 = (t: string) => BigInt(t).toString(16);
@@ -55,8 +55,16 @@ export interface MapOverlay {
 export const hexFill = () => ['match', ['get', 'kind'],
   'new', colors.fresh, 'taken', colors.rival, 'known', colors.muted,
   'mine', colors.you, 'rival', colors.rival, colors.hex] as const;
-/** Fill opacity: a feature's own `opacity` (club armor shows as depth), else 0.38. */
-export const HEX_OPACITY = ['coalesce', ['get', 'opacity'], 0.38] as const;
+/** Hexes outside every region (`inRegion` false): faint, so the regions stand out. Unmarked hexes count as inside. */
+const OUTSIDE = ['==', ['get', 'inRegion'], false] as const;
+/**
+ * Fill opacity: a feature's own `opacity` (club armor shows as depth), else
+ * 0.38; stronger inside a region, faint outside one.
+ */
+export const HEX_OPACITY = ['min', 0.85, ['*', ['coalesce', ['get', 'opacity'], 0.38], ['case', OUTSIDE, 0.3, 1.25]]] as const;
+/** Outline: the hex's colour inside a region, light gray outside. */
+export const hexLine = () => ['case', OUTSIDE, colors.faint, hexFill()] as const;
+export const HEX_LINE_WIDTH = ['case', OUTSIDE, 1, 2] as const;
 /** Kept for older imports (light colours). */
 export const HEX_FILL = ['match', ['get', 'kind'], 'new', '#FFB400', 'taken', '#E8452C', 'known', '#8A96A8', 'mine', '#1C5CFF', 'rival', '#E8452C', '#1C5CFF'] as const;
 /** Solid outlines for everything except rivals' hexes. */
@@ -96,4 +104,34 @@ export function regionsGeoJSON(regions: MapRegion[]) {
     type: 'FeatureCollection' as const,
     features: regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id }, geometry: { type: 'MultiPolygon' as const, coordinates: r.outline } })),
   };
+}
+
+let regionList: MapRegion[] | null = null;
+/** Every region's border and label, worked out once. */
+export function mapRegions(): MapRegion[] {
+  regionList ??= gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lon: r.lon, outline: regionOutline(r) }));
+  return regionList;
+}
+
+let regionSet: Set<string> | null = null;
+/** All region hexes (H3 strings). */
+export function regionCellSet(): Set<string> {
+  regionSet ??= new Set(gameConfig.regions.areas.flatMap((r) => regionCells(r)));
+  return regionSet;
+}
+
+/**
+ * Mark which hexes lie in a region, so the map can dim the rest. The reveal's
+ * highlights (new to you, taken from someone) stay bright everywhere.
+ */
+export function markRegions(fc: HexFeatures): HexFeatures {
+  const inside = regionCellSet();
+  return {
+    ...fc,
+    features: fc.features.map((f) => {
+      const props = (f.properties ?? {}) as { cell?: string; kind?: string };
+      if (props.kind === 'new' || props.kind === 'taken' || !props.cell) return f;
+      return { ...f, properties: { ...props, inRegion: inside.has(props.cell) } };
+    }),
+  } as HexFeatures;
 }

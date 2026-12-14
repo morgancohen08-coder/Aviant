@@ -1,6 +1,7 @@
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import { describe, expect, it } from 'vitest';
 import { crownTitle, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
+import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
 
 describe('regions', () => {
   const areas = gameConfig.regions.areas;
@@ -16,16 +17,19 @@ describe('regions', () => {
     }
   });
 
-  it('spreads regions out to 300 NM around Springbank, a few kilometres apart at least', () => {
+  it('covers Alberta at the Calgary density, plus 300 NM around Springbank next door', () => {
     const { reach } = gameConfig.regions;
     expect(reach.nm).toBe(300);
-    expect(areas.length).toBeGreaterThan(60);
+    expect(areas.length).toBeGreaterThan(150);
     for (const a of areas) {
-      expect(distanceKm(reach, a) + a.km).toBeLessThanOrEqual(reach.nm * 1.852);
-      for (const o of areas) if (o !== a) expect(distanceKm(a, o) - a.km - o.km).toBeGreaterThan(3);
+      if (!insidePolygon(a, ALBERTA)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
+      for (const o of areas) if (o !== a) expect(distanceKm(a, o) - a.km - o.km, `${a.name} / ${o.name}`).toBeGreaterThan(3);
+      for (const z of NO_REGIONS) expect(insidePolygon(a, z.polygon), `${a.name} in ${z.name}`).toBe(false);
     }
-    const far = Math.max(...areas.map((a) => distanceKm(reach, a))) / 1.852;
-    expect(far).toBeGreaterThan(250);
+    // From the border to the Northwest Territories.
+    for (let lat = 49; lat < 59; lat++) {
+      expect(areas.some((a) => insidePolygon(a, ALBERTA) && a.lat >= lat && a.lat < lat + 1), `${lat}°N`).toBe(true);
+    }
   });
 
   it('keeps each region a disc around its centre at the game resolution, never overlapping another', () => {
@@ -53,6 +57,7 @@ describe('regions', () => {
     expect(at(51.43, -114.03)).toBe('carstairs'); // Crossfield
     expect(at(50.55, -114.25)).toBe('longview');
     expect(at(51.06, -113.4)).toBe('strathmore');
+    expect(at(52.43, -114.9)).toBe('rocky-mountain-house');
     expect(at(51.27, -114.56)).toBe('nw-practice');
     for (const k of gameConfig.regions.keepOut) {
       for (const r of areas) for (const c of regionCells(r)) {

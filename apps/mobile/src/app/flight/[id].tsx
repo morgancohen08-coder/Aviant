@@ -18,7 +18,7 @@ import { StampCollect, StampDrop, type DropAirport } from '../../components/Stam
 import { getSettings, useSettings } from '../../lib/settings';
 import HexMap from '../../components/HexMap';
 import { Button, ErrorText, Loading, Screen } from '../../components/ui';
-import { routeBounds, textToH3, type HexFeatures } from '../../lib/hexes';
+import { mapRegions, routeBounds, textToH3, type HexFeatures } from '../../lib/hexes';
 import { heldReason } from '../../lib/held';
 import { supabase } from '../../lib/supabase';
 import { useMyPilot } from '../../lib/pilot';
@@ -81,6 +81,7 @@ export default function Reveal() {
     return m;
   }, [plan]);
   const fitTo = useMemo(() => (plan ? routeBounds(plan.lines) : null), [plan]);
+  const regions = useMemo(() => mapRegions(), []);
 
   // The animation clock.
   useEffect(() => {
@@ -148,7 +149,7 @@ export default function Reveal() {
         <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} overlay={overlay} headMarker={pilot ? <AircraftAvatar testID="reveal-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={54} heading={heading} /> : undefined} />
+        <HexMap hexes={hexes} overlay={overlay} regions={regions} headMarker={pilot ? <AircraftAvatar testID="reveal-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={54} heading={heading} /> : undefined} />
         {drops[0] ? <StampDrop key={drops[0].ident} airport={drops[0]} still={still} onDone={() => setDrops((q) => q.slice(1))} /> : null}
       </View>
       <ScrollView style={{ maxHeight: 260, flexGrow: 0, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>

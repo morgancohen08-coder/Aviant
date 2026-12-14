@@ -61,6 +61,17 @@ describe.runIf(cfg)('regions and crowns (local Supabase)', () => {
       expect([week[1].place, week[1].display_name, week[1].title_style]).toEqual([2, 'Bravo', 'king']);
       expect(Number(week[0]!.score)).toBeGreaterThan(Number(week[1].score));
     }
+    // Every region's top three in one call matches the per-region standings.
+    const { data: all, error } = await a.client.rpc('region_leaders', { p_period: 'week', p_date: '2026-11-23' });
+    expect(error).toBeNull();
+    const rows = all as { region_id: string; place: number; display_name: string; score: number }[];
+    const regionsHeld = [...new Set(rows.map((r) => r.region_id))];
+    expect(regionsHeld).toContain('carstairs');
+    for (const id of regionsHeld) {
+      const one = await standings(a, 'area', id, 'week', '2026-11-23');
+      expect(rows.filter((r) => r.region_id === id).map((r) => [r.place, r.display_name, Number(r.score)]))
+        .toEqual(one.slice(0, 3).map((r) => [r.place, r.display_name, Number(r.score)]));
+    }
     const month = await standings(a, 'area', 'carstairs', 'month', '2026-11-01');
     expect(month[0]!.display_name).toBe('Alpha');
     // Nothing in Longview.

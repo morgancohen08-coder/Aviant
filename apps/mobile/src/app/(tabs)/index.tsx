@@ -1,4 +1,4 @@
-import { crownTitle, explorerLevel, gameConfig, regionBounds, regionCells, regionOutline, type TitleStyle } from '@airspace/core';
+import { crownTitle, explorerLevel, gameConfig, regionBounds, regionCells, type TitleStyle } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -6,7 +6,7 @@ import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
 import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
-import { hexGeoJSON, ownedGeoJSON, textToH3, type HexFeatures, type MapRegion } from '../../lib/hexes';
+import { hexGeoJSON, mapRegions, ownedGeoJSON, textToH3, type HexFeatures, type MapRegion } from '../../lib/hexes';
 import { today } from '../../lib/time';
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason } from '../../lib/time';
@@ -37,7 +37,7 @@ export default function MyMap() {
   // Hexes that are yours on the current map (to count them per region).
   const [myCells, setMyCells] = useState<Set<string>>(new Set());
   // Region borders and names; a tapped region zooms in and shows who holds it this week.
-  const regions: MapRegion[] = useMemo(() => gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lon: r.lon, outline: regionOutline(r) })), []);
+  const regions: MapRegion[] = useMemo(() => mapRegions(), []);
   const [region, setRegion] = useState<string | null>(null);
   const [standings, setStandings] = useState<{ place: number; display_name: string; title_style: TitleStyle; is_me: boolean }[] | null>(null);
   const openRegion = async (id: string) => {

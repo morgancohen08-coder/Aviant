@@ -1,0 +1,87 @@
+/**
+ * Generates the Alberta regions in packages/core/src/regions-alberta.ts.
+ * Run: npm run regions -- <OurAirports airports.csv>
+ *
+ * Morgan's rule: cover all of Alberta at the same density as the first eight
+ * regions around Calgary (discs of about 12 km, a few km apart), each named
+ * after one place on the VFR charts. Places come from OurAirports (public
+ * domain): the towns airports list as their municipality, and the names of
+ * airports themselves ("Cu Nim"). Towns are placed first, nearest to
+ * Springbank first; a place is used only if its disc stays clear of every
+ * region already placed. National parks, military ranges and the keep-out
+ * zones in config get no regions. Where the charts name nothing (much of the
+ * north), there is no region.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseCsvObjects } from '../packages/core/src/csv.ts';
+import { distanceKm } from '../packages/core/src/geo.ts';
+import { CALGARY_AREAS, NEIGHBOUR_AREAS, gameConfig } from '../packages/core/src/config.ts';
+import { ALBERTA, NO_REGIONS, insidePolygon } from '../packages/core/src/alberta.ts';
+
+const csvPath = process.argv[2];
+if (!csvPath) { console.error('Usage: npm run regions -- <airports.csv from OurAirports>'); process.exit(1); }
+
+const RADIUS_KM = 12;
+const GAP_KM = 6; // Okotoks to Blackie, the closest pair around Calgary
+const CYBW = { lat: 51.103982, lon: -114.369378 };
+
+/** A place name we can show: one place, capitalised words, nothing joined. */
+const GOOD = /^[A-Z][A-Za-z]*\.?( [A-Z][A-Za-z]*\.?)*$/;
+const NOT_A_PLACE = /\b(Farm|Farms|Ranch|Field|Strip|Private|Estates?|Lodge|Camp|Base|Plant|Site|Mine|Station|Hospital|Centre|Center|Industrial|Regional|Municipal|International|County|Airpark|Aerodrome|Airport|Heliport|North|South|East|West|Air|Tower|Forestry|Paramount|Mobil|Husky|Suncor|Imperial)\b/;
+// Counties and districts, not places on the chart; cities inside keep-out zones.
+const SKIP = new Set(['Grande', 'Greenview', 'Big Lakes', 'Clear Hills', 'Yellowhead', 'Calgary', 'Edmonton', 'Red Deer', 'Lethbridge', 'Medicine Hat', 'Fort McMurray', 'Grande Prairie', 'Lloydminster', 'Cold Lake', 'Airdrie', 'Chestermere', 'Okotoks']);
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+
+interface Place { name: string; lat: number; lon: number; rank: number }
+const places = new Map<string, Place>();
+const facilities = new Map<string, number>();
+const add = (name: string, lat: number, lon: number, rank: number) => {
+  name = name.trim();
+  if (!GOOD.test(name) || NOT_A_PLACE.test(name) || SKIP.has(name) || name.length < 3) return;
+  const had = places.get(name);
+  if (!had || had.rank > rank) places.set(name, { name, lat, lon, rank });
+};
+
+for (const r of parseCsvObjects(readFileSync(csvPath, 'utf8'))) {
+  if (r.iso_region !== 'CA-AB') continue;
+  const lat = Number(r.latitude_deg), lon = Number(r.longitude_deg);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+  const open = ['small_airport', 'medium_airport', 'large_airport', 'seaplane_base'].includes(r.type!);
+  // Towns first: the municipality an airport, heliport or old strip serves.
+  // A town with more of them (hospital heliport, several strips) is usually bigger, so it goes first.
+  if (r.municipality) { facilities.set(r.municipality, (facilities.get(r.municipality) ?? 0) + 1); add(r.municipality, lat, lon, open ? 0 : 1); }
+  // Then airports named after a place of their own.
+  if (open) add(r.name!.replace(/ (Water )?(Airport|Aerodrome)$/, '').replace(/^.* \/ /, ''), lat, lon, 2);
+}
+
+const { keepOut } = gameConfig.regions;
+// Kept as they are: the first eight around Calgary and everything outside Alberta.
+const fixed = [...CALGARY_AREAS, ...NEIGHBOUR_AREAS];
+const taken = new Set(fixed.map((a) => a.name));
+const placed: { id: string; name: string; lat: number; lon: number; km: number }[] = [];
+const clear = (p: { lat: number; lon: number }) =>
+  [...fixed, ...placed].every((o) => distanceKm(o, p) >= o.km + RADIUS_KM + GAP_KM) &&
+  keepOut.every((k) => distanceKm(k, p) >= k.km + RADIUS_KM / 2) &&
+  insidePolygon(p, ALBERTA) && !NO_REGIONS.some((z) => insidePolygon(p, z.polygon));
+
+const town = (p: Place) => (p.rank < 2 ? 0 : 1);
+const order = [...places.values()].sort((a, b) => town(a) - town(b) || (facilities.get(b.name) ?? 0) - (facilities.get(a.name) ?? 0) || a.rank - b.rank || distanceKm(CYBW, a) - distanceKm(CYBW, b));
+for (const p of order) {
+  if (taken.has(p.name) || !clear(p)) continue;
+  placed.push({ id: slug(p.name), name: p.name, lat: Math.round(p.lat * 100) / 100, lon: Math.round(p.lon * 100) / 100, km: RADIUS_KM });
+  taken.add(p.name);
+}
+placed.sort((a, b) => b.lat - a.lat || a.lon - b.lon);
+
+const out = join(import.meta.dirname, '..', 'packages', 'core', 'src', 'regions-alberta.ts');
+writeFileSync(out, `/**
+ * Regions across Alberta, generated by scripts/make-regions.ts from
+ * OurAirports (public domain). Don't edit by hand: change the script or the
+ * keep-out zones and run it again. North to south.
+ */
+export const ALBERTA_AREAS = [
+${placed.map((a) => `  { id: '${a.id}', name: '${a.name}', lat: ${a.lat}, lon: ${a.lon}, km: ${a.km} },`).join('\n')}
+] as const;
+`);
+console.log(`${placed.length} Alberta regions written to ${out}`);
