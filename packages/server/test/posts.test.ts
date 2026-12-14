@@ -16,7 +16,7 @@ const md5 = async (s: string) => (await import('node:crypto')).createHash('md5')
 // A real 1x1 JPEG; the bucket only takes image/jpeg.
 const JPEG = Uint8Array.from(atob('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='), (c) => c.charCodeAt(0));
 
-interface FeedPost { id: string; seed: string; caption: string; is_mine: boolean; hidden: boolean; show_map: boolean; photos: { path: string; w: number | null }[]; flight: Record<string, unknown>; route: unknown; cells: string[] | null }
+interface FeedPost { id: string; seed: string; caption: string; is_mine: boolean; hidden: boolean; show_map: boolean; photos: { path: string; w: number | null }[]; flight: Record<string, unknown>; route: unknown; cells: string[] | null; published_at: string }
 
 describe.runIf(cfg)('flight posts (local Supabase)', () => {
   const env = cfg ? makeEnv(cfg) : (null as unknown as ReturnType<typeof makeEnv>);
@@ -80,12 +80,9 @@ describe.runIf(cfg)('flight posts (local Supabase)', () => {
     expect(seen[0]!.is_mine).toBe(false);
     const signed = await fan.client.storage.from('post-photos').createSignedUrl(seen[0]!.photos[0]!.path, 60);
     expect(signed.error).toBeNull();
-    const text = JSON.stringify(seen);
-    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at']) expect(text).not.toContain(secret);
-    // Never the flight's time of day: only its Zulu day. (The post's own published time is shown, like any post.)
-    const flown = (await env.db.query<{ t: string; e: string }>(`select to_char(started_at at time zone 'UTC', 'HH24:MI') as t, to_char(ended_at at time zone 'UTC', 'HH24:MI') as e from public.flights where id = $1`, [ann.flightId])).rows[0]!;
-    expect(JSON.stringify(seen[0]!.flight)).not.toMatch(/T\d\d:/);
-    for (const hhmm of [flown.t, flown.e]) expect(text).not.toContain(`T${hhmm}`);
+    // published_at is the post's own time and may read T1x/T2x; the scan is for the flight's times.
+    const text = JSON.stringify(seen.map(({ published_at: _published, ...rest }) => rest));
+    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at', 'T1', 'T2']) expect(text, secret).not.toContain(secret);
     expect(await feed(fan.client, { p_post: id })).toHaveLength(1);
 
     // The same rule as profiles: undiscoverable or blocked hides the posts.

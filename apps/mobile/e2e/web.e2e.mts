@@ -656,6 +656,7 @@ try {
   step('posts: a followed pilot\'s post with photo in the feed, reported; posted our own flight with 2 photos (shrunk to 1440 px JPEG), opened it, deleted it and its photos');
 
   // Private account: Bee asks to follow us; we approve from the Feed. Now we follow each other, so we can message.
+  await db.query('update public.profiles set discoverable = true where id = $1', [meId]);
   const asked = await bee.client.rpc('follow_pilot', { p_seed: meSeed });
   if (asked.data !== 'requested') throw new Error(`our account should be private by default: ${JSON.stringify(asked)}`);
   await tab('Feed');
