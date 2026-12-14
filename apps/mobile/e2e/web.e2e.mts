@@ -64,7 +64,15 @@ const checkNames = async (where: string) => {
 const shot = async (name: string) => { await checkNames(name); if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
 const step = (s: string) => console.log(`✓ ${s}`);
 // A tab in the glass bar; from a pushed screen (Settings, Find pilots…) go back to the tabs first.
-const tab = async (name: string) => {
+// Challenges and Shop are in the menu on My map, not in the bar.
+const MENU: Record<string, string> = { Challenges: 'menu-challenges', Shop: 'menu-shop' };
+const tab = async (name: string): Promise<void> => {
+  if (MENU[name]) {
+    await tab('My map');
+    await page.getByTestId('map-menu').click();
+    await page.getByTestId(MENU[name]).click();
+    return;
+  }
   const t = page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).first();
   for (let i = 0; i < 3 && !(await t.isVisible()); i++) {
     await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
@@ -315,17 +323,22 @@ try {
   // Coins: daily rewards, weekly challenges, the shop and wearing what you bought.
   await db.query(`insert into public.game_settings (key, value) values ('challenges_any_week', 'true') on conflict (key) do update set value = 'true'`);
   const meId = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
-  await page.getByTestId('tab-dot').waitFor();
-  await tab('Challenges');
+  await tab('My map');
+  await page.getByTestId('map-menu-dot').waitFor();
+  await page.getByTestId('map-menu').click();
+  await page.getByTestId('menu-shop').waitFor();
+  await page.waitForTimeout(600);
+  await shot('12c-map-menu');
+  await page.getByTestId('menu-challenges').click();
   await page.getByTestId('challenge').nth(2).waitFor();
   await page.getByTestId('challenge-view').getByRole('button', { name: 'Daily rewards', exact: true }).click();
   await page.getByTestId('open-gift').click();
   await page.getByTestId('gift-opened').waitFor();
-  await page.getByTestId('tab-dot').waitFor({ state: 'detached' });
+  await page.getByTestId('map-menu-dot').waitFor({ state: 'detached' });
   if ((await page.getByTestId('coin-amount').textContent()) !== '5') throw new Error(`gift should pay 5 coins: ${await page.getByTestId('coin-amount').textContent()}`);
   await page.waitForTimeout(500);
   await shot('13-gift-box');
-  step('daily rewards: a dot on the tab until collected; day 1 paid 5 coins; once a day');
+  step('daily rewards: a dot on the map menu button until collected; day 1 paid 5 coins; once a day');
 
   await db.query(`update public.pilot_challenges set template = case slot when 1 then 'flights-1' when 2 then 'airports-2' else 'crew-1' end where pilot = $1`, [meId]);
   await page.getByTestId('challenge-view').getByRole('button', { name: 'Weekly', exact: true }).click();
@@ -437,6 +450,22 @@ try {
   await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
   await page.getByText('72 hexes flown').waitFor();
   step('map toggle: ranked shows our 72 hexes owned, club and personal switch');
+
+  // My hexes (from Profile): this month is empty; November holds the 72 from the flight.
+  await tab('Profile');
+  await page.getByTestId('open-my-hexes').click();
+  await page.getByTestId('stat-held').waitFor({ timeout: 10000 });
+  await page.getByTestId('month-prev').click();
+  await page.getByTestId('month-name').filter({ hasText: 'November 2026' }).waitFor();
+  await page.getByTestId('stat-held').filter({ hasText: '72' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('stat-place').filter({ hasText: '#' }).waitFor();
+  if (!(await page.getByTestId('recent-gained').count())) throw new Error('My hexes should list hexes gained');
+  await page.getByRole('button', { name: /^Nov \d+: [1-9]/ }).first().click();
+  await page.getByTestId('day-readout').filter({ hasText: /hex-days, \d+ held at day end/ }).waitFor();
+  await shot('11b-my-hexes');
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  await page.getByTestId('lifetime-stats').filter({ visible: true }).first().waitFor();
+  step('my hexes: 72 held in November, place on the board, gains listed, tap a day to read it');
 
   // Start a club: we get a code, and membership counts from next Monday.
   await tab('Profile');

@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
+import MapMenu from '../../components/MapMenu';
 import { Button, Card, Column, ErrorText, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import { hexGeoJSON, mapRegions, ownedGeoJSON, textToH3, type HexFeatures, type MapRegion } from '../../lib/hexes';
 import { today } from '../../lib/time';
@@ -131,7 +132,7 @@ export default function MyMap() {
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} padding={{ top: 120, bottom: 220 + barRoom, left: 40, right: 40 }}
+        <HexMap hexes={hexes} padding={{ top: 120, bottom: 294 + barRoom, left: 40, right: 40 }}
           regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
@@ -145,8 +146,10 @@ export default function MyMap() {
           ) : null}
         </View>
         {/* The card at the bottom: what you're looking at, a legend, and what to do next. */}
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom }}>
           <Column>
+            {/* The hub: pages that aren't in the tab bar fan out from here. */}
+            <View pointerEvents="box-none" style={{ marginBottom: 10 }}><MapMenu /></View>
             {sel ? (
               <Card testID="region-card" style={{ marginBottom: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

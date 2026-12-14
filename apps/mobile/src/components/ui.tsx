@@ -27,7 +27,7 @@ export function Screen({ children }: { children: ReactNode }) {
 
 /** A centred column for scrolling content: full width on phones, 720 pt on iPad. */
 export function Column({ children }: { children: ReactNode }) {
-  return <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>{children}</View>;
+  return <View pointerEvents="box-none" style={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>{children}</View>;
 }
 
 export function Card({ children, style, testID }: { children: ReactNode; style?: ViewStyle; testID?: string }) {
