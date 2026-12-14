@@ -7,11 +7,14 @@
  *
  * Everything shown comes from the server (my_flight_reveal); this screen
  * only animates it.
+ *
+ * Once it has played, a scored flight without a post of yours offers Add
+ * caption and Add photos above Share and Done, and Done becomes Post.
  */
 import { cellsToGeoJSON, gameConfig, planReveal, revealFrame, type RevealPlan } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { colors, space } from '../../theme';
 import Emblem from '../../components/Emblem';
 import { StampCollect, StampDrop, type DropAirport } from '../../components/StampDrop';
@@ -27,6 +30,8 @@ import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import type { Story } from '../../components/StoryCard';
 import { fmtDate } from '../../lib/time';
 import { flightStory } from '../../lib/flightStory';
+import { CaptionBox, PhotoTiles, usePostPhotos } from '../../components/PostCompose';
+import { publishPost } from '../../lib/posts';
 
 interface RevealData {
   flight: { id: string; status: string; started_at: string | null; airborne_km: number | null; airborne_sec: number | null; flags: string[] };
@@ -57,13 +62,26 @@ export default function Reveal() {
   const [drops, setDrops] = useState<DropAirport[]>([]);
   const dropped = useRef(new Set<string>());
   const [collecting, setCollecting] = useState(false);
+  // The post, written right here (Morgan): caption, up to 4 photos, route on or off.
+  const [canPost, setCanPost] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
+  const [caption, setCaption] = useState('');
+  const [showMap, setShowMap] = useState(true);
+  const [posting, setPosting] = useState('');
+  const [postError, setPostError] = useState('');
+  const pics = usePostPhotos(setPostError);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; setSystemStill(v); }).catch(() => {});
     supabase.rpc('my_flight_reveal', { p_flight: id }).then(({ data: d, error: e }) => {
       if (e) setError(e.message);
       else if (!d) setError('Flight not found.');
-      else setData(d as RevealData);
+      else {
+        setData(d as RevealData);
+        if ((d as RevealData).flight.status === 'scored') {
+          supabase.rpc('flight_post', { p_flight: id }).then(({ data: p, error: pe }) => setCanPost(!pe && !p));
+        }
+      }
     });
   }, [id]);
 
@@ -137,6 +155,18 @@ export default function Reveal() {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/flights'));
   const done = () => (fresh && newAirports.length ? setCollecting(true) : close());
+  const drafted = caption.trim().length > 0 || pics.photos.length > 0;
+  const post = async () => {
+    setPostError('');
+    const n = pics.photos.length;
+    setPosting(n ? `Uploading photo 1 of ${n}…` : 'Posting…');
+    try {
+      await publishPost(id, caption, showMap, pics.photos, (k) => setPosting(k < n ? `Uploading photo ${k + 1} of ${n}…` : 'Posting…'));
+      setCanPost(false);
+      setPosting('');
+      done();
+    } catch (e) { setPostError((e as Error).message); setPosting(''); }
+  };
   if (error) return <Screen><View style={{ padding: 16 }}><ErrorText>{error}</ErrorText><Button title="Back" kind="plain" onPress={close} /></View></Screen>;
   if (!data || !frame) return <Screen><Loading /></Screen>;
 
@@ -144,6 +174,7 @@ export default function Reveal() {
   const held = data.flight.status === 'flagged';
   return (
     <Screen>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
         <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{data.flight.started_at ? fmtDate(data.flight.started_at) : 'Your flight'}</Text>
         <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
@@ -182,16 +213,38 @@ export default function Reveal() {
       <View style={{ backgroundColor: colors.card, paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.sm, gap: space.sm }}>
         {frame.done ? (
           <>
+            {canPost ? (
+              <View testID="reveal-compose" style={{ gap: space.sm }}>
+                {captionOpen ? <CaptionBox value={caption} onChange={setCaption} minHeight={64} autoFocus /> : null}
+                {pics.photos.length || pics.preparing ? <PhotoTiles photos={pics.photos} preparing={pics.preparing} onAdd={pics.add} onRemove={pics.remove} size={56} /> : null}
+                {!captionOpen || !(pics.photos.length || pics.preparing) ? (
+                  <View style={{ flexDirection: 'row', gap: space.md }}>
+                    {!captionOpen ? <View style={{ flex: 1 }}><Button testID="reveal-add-caption" title="Add caption" icon="create-outline" kind="plain" onPress={() => setCaptionOpen(true)} /></View> : null}
+                    {!(pics.photos.length || pics.preparing) ? <View style={{ flex: 1 }}><Button testID="reveal-add-photos" title="Add photos" icon="images-outline" kind="plain" onPress={pics.add} /></View> : null}
+                  </View>
+                ) : null}
+                {drafted ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+                    <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Show route and airports</Text>
+                    <Switch testID="reveal-show-map" accessibilityLabel="Show route and airports" value={showMap} onValueChange={setShowMap} />
+                  </View>
+                ) : null}
+                {postError ? <ErrorText>{postError}</ErrorText> : null}
+              </View>
+            ) : null}
             <View style={{ flexDirection: 'row', gap: space.md }}>
               <View style={{ flex: 1 }}><Button title="Replay" icon="refresh" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
               <View style={{ flex: 1 }}><ShareStory testID="reveal-share" story={story} /></View>
             </View>
-            <Button testID="reveal-done" title="Done" onPress={done} />
+            {canPost && drafted
+              ? <Button testID="reveal-post" title={posting || 'Post and finish'} icon="paper-plane" onPress={post} disabled={!!posting || pics.preparing} />
+              : <Button testID="reveal-done" title="Done" onPress={done} />}
           </>
         ) : (
           <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setDrops([]); setProgress(1); }} />
         )}
       </View>
+      </KeyboardAvoidingView>
       {collecting ? <StampCollect airports={newAirports} still={still} onDone={close} /> : null}
     </Screen>
   );

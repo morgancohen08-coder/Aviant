@@ -674,15 +674,37 @@ try {
   const postReports = (await db.query<{ n: number }>(`select count(*)::int as n from public.reports where target_post = $1 and reason = 'post'`, [beePost])).rows[0]!.n;
   if (postReports !== 1) throw new Error(`post report not stored: ${postReports}`);
 
+  // Our own post is written in the reveal (Morgan): Add photos and Add caption above Share, then Post and finish.
   await tab('Flights');
-  await page.getByTestId('post-flight').first().click();
+  await page.getByTestId('watch-flight').first().click();
+  await page.getByTestId('reveal-skip').click();
+  await page.getByTestId('reveal-done').waitFor({ timeout: 20000 });
   const photoChooser = page.waitForEvent('filechooser');
-  await page.getByTestId('add-photos').click();
+  await page.getByTestId('reveal-add-photos').click();
   await (await photoChooser).setFiles([{ name: 'downwind.jpg', mimeType: 'image/jpeg', buffer: await skyJpeg(3000, 2000, 30) }, { name: 'ramp.jpg', mimeType: 'image/jpeg', buffer: await skyJpeg(1200, 1600, 260) }]);
   await page.getByTestId('compose-photo').nth(1).waitFor({ timeout: 15000 });
+  await page.getByTestId('reveal-add-caption').click();
   await page.getByLabel('Caption').fill('First cross-country to Red Deer. Smooth air the whole way.');
-  await shot('19-new-post');
-  await page.getByTestId('publish-post').click();
+  if (await page.getByTestId('reveal-done').count()) throw new Error('with a caption or photos, Done should become Post');
+  await shot('19-reveal-post');
+  await page.getByTestId('reveal-post').click();
+  await page.getByTestId('watch-flight').first().waitFor({ timeout: 20000 });
+  // Watching it again offers no second post.
+  await page.getByTestId('watch-flight').first().click();
+  await page.getByTestId('reveal-skip').click();
+  await page.getByTestId('reveal-done').waitFor({ timeout: 20000 });
+  if (await page.getByTestId('reveal-add-caption').count()) throw new Error('a flight with a post should not offer another');
+  await page.getByTestId('reveal-done').click();
+  // Feed filters: Mine shows only ours; Near me (home CYBW) shows routes near Springbank.
+  await tab('Feed');
+  await page.getByTestId('feed-filter').getByText('Mine', { exact: true }).click();
+  await page.getByTestId('post-caption').filter({ hasText: 'First cross-country', visible: true }).first().waitFor({ timeout: 15000 });
+  if (await page.getByTestId('post-caption').filter({ hasText: 'Crosswind practice', visible: true }).count()) throw new Error('Mine should show only our posts');
+  await page.getByTestId('feed-filter').getByText('Near me', { exact: true }).click();
+  await page.getByTestId('post-caption').filter({ hasText: 'Crosswind practice', visible: true }).first().waitFor({ timeout: 15000 });
+  await shot('19b-feed-near');
+  await page.getByTestId('feed-filter').getByText('Mine', { exact: true }).click();
+  await page.getByRole('button', { name: 'Open post', exact: true }).filter({ visible: true }).first().click();
   await page.getByTestId('post-map').waitFor({ timeout: 20000 });
   await page.getByTestId('post-caption').filter({ hasText: 'First cross-country', visible: true }).first().waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('img')].filter((i) => i.src.includes('/post-photos/') && i.naturalWidth > 0).length >= 1, null, { timeout: 15000 });
@@ -707,6 +729,7 @@ try {
   await db.query('update public.profiles set discoverable = true where id = $1', [meId]);
   const asked = await bee.client.rpc('follow_pilot', { p_seed: meSeed });
   if (asked.data !== 'requested') throw new Error(`our account should be private by default: ${JSON.stringify(asked)}`);
+  await tab('Flights'); // deleting the post left us on the Feed: come back to it so it checks for requests
   await tab('Feed');
   await page.getByTestId('feed-requests').filter({ hasText: '1 follow request' }).click();
   await page.getByTestId('follow-request').getByText('Bee Instructor').waitFor({ timeout: 10000 });

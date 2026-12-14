@@ -1,13 +1,14 @@
 /**
- * Feed: posts by you and the pilots you follow, newest first. Pull to refresh,
- * more load at the bottom. Who sees what is decided on the server.
+ * Feed: posts by you and the pilots you follow, newest first, filtered to
+ * Recent, Near me (routes within 50 NM of your home airport) or Mine. Pull to
+ * refresh, more load at the bottom. Who sees what is decided on the server.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import PostCard from '../../components/PostCard';
-import { Button, Card, Column, ErrorText, Icon, Loading, P } from '../../components/ui';
-import { loadPosts, type Post } from '../../lib/posts';
+import { Button, Card, Column, ErrorText, Icon, Loading, P, Segmented } from '../../components/ui';
+import { loadPosts, type FeedScope, type Post } from '../../lib/posts';
 import { followRequests } from '../../lib/social';
 import { colors, space } from '../../theme';
 
@@ -17,16 +18,17 @@ export default function Feed() {
   const [refreshing, setRefreshing] = useState(false);
   const [end, setEnd] = useState(false);
   const [requests, setRequests] = useState(0);
+  const [scope, setScope] = useState<FeedScope>('all');
   const loadingMore = useRef(false);
   const reload = useCallback(async () => {
-    try { const p = await loadPosts(); setPosts(p); setEnd(p.length < 20); setError(''); } catch (e) { setError((e as Error).message); setPosts((x) => x ?? []); }
-  }, []);
+    try { const p = await loadPosts({ scope }); setPosts(p); setEnd(p.length < 20); setError(''); } catch (e) { setError((e as Error).message); setPosts((x) => x ?? []); }
+  }, [scope]);
   useFocusEffect(useCallback(() => { reload(); followRequests().then((r) => setRequests(r.length)).catch(() => {}); }, [reload]));
   const more = async () => {
     if (end || loadingMore.current || !posts?.length) return;
     loadingMore.current = true;
     try {
-      const p = await loadPosts({ before: posts[posts.length - 1]!.published_at });
+      const p = await loadPosts({ scope, before: posts[posts.length - 1]!.published_at });
       setPosts((x) => [...(x ?? []), ...p.filter((n) => !x?.some((o) => o.id === n.id))]);
       if (p.length < 20) setEnd(true);
     } catch { /* tried again on the next scroll */ }
@@ -44,6 +46,11 @@ export default function Feed() {
       onEndReachedThreshold={0.6}
       ListHeaderComponent={
         <Column>
+          <View style={{ marginHorizontal: space.lg, marginTop: space.sm }}>
+            <Segmented testID="feed-filter" value={scope} onChange={setScope} options={[
+              { value: 'all', label: 'Recent' }, { value: 'near', label: 'Near me' }, { value: 'mine', label: 'Mine' },
+            ]} />
+          </View>
           {requests ? (
             <Pressable testID="feed-requests" accessibilityRole="button" accessibilityLabel={`${requests} follow ${requests === 1 ? 'request' : 'requests'}`} onPress={() => router.push('/followers')}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md }}>
@@ -58,7 +65,7 @@ export default function Feed() {
       }
       ListEmptyComponent={
         <Column><Card testID="feed-empty">
-          <P muted>No posts yet.</P>
+          <P muted>{scope === 'near' ? 'No posts near your home airport yet.' : 'No posts yet.'}</P>
           <Button testID="feed-new-post" icon="images-outline" title="Post a flight" onPress={() => router.push('/post/new')} />
           <Button icon="people-outline" kind="plain" title="Find pilots" onPress={() => router.push('/pilots')} />
         </Card></Column>
