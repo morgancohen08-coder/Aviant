@@ -5,7 +5,6 @@ import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlassTabBar, { barSpace } from '../../components/GlassTabBar';
 import { useStill } from '../../lib/motion';
-import { useGiftReady } from '../../lib/gift';
 import { Pressable } from 'react-native';
 import { syncHomeSpot } from '../../lib/daylight';
 import { takeReturnTab } from '../../lib/returnTab';
@@ -15,9 +14,15 @@ import { colors } from '../../theme';
 const icon = (name: ComponentProps<typeof Ionicons>['name']) =>
   ({ color, size, focused }: { color: unknown; size: number; focused?: boolean }) => <Ionicons name={(focused ? name : `${name}-outline`) as typeof name} color={String(color)} size={size} />;
 
+// Pages opened from the map's menu get a way back to the map.
+const backToMap = () => (
+  <Pressable testID="back-to-map" accessibilityRole="button" accessibilityLabel="Back to My map" hitSlop={12} onPress={() => router.navigate('/')} style={{ paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center' }}>
+    <Ionicons name="chevron-back" size={24} color={colors.accent} />
+  </Pressable>
+);
+
 export default function TabsLayout() {
   const still = useStill();
-  const giftReady = useGiftReady();
   const insets = useSafeAreaInsets();
   // A floating glass bar on every screen size. Screens leave room under their
   // content for it, except the map, which runs underneath so the glass has something to show.
@@ -40,8 +45,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'My map', tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
       <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
       <Tabs.Screen name="boards" options={{ title: 'Leaderboards', tabBarLabel: 'Leaders', tabBarIcon: icon('podium') }} />
-      <Tabs.Screen name="challenges" options={{ title: 'Challenges', tabBarIcon: icon('trophy'), tabBarBadge: giftReady ? '' : undefined, tabBarAccessibilityLabel: giftReady ? 'Challenges, daily reward ready' : undefined }} />
-      <Tabs.Screen name="shop" options={{ title: 'Shop', tabBarIcon: icon('bag-handle') }} />
+      {/* Challenges and Shop open from the menu button on My map, so the bar keeps the everyday tabs. */}
+      <Tabs.Screen name="challenges" options={{ title: 'Challenges', href: null, headerLeft: backToMap }} />
+      <Tabs.Screen name="shop" options={{ title: 'Shop', href: null, headerLeft: backToMap }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle'), headerRight: () => (
         <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
           <Ionicons name="settings-outline" size={23} color={colors.accent} />

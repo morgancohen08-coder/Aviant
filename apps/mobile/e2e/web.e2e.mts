@@ -64,7 +64,15 @@ const checkNames = async (where: string) => {
 const shot = async (name: string) => { await checkNames(name); if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
 const step = (s: string) => console.log(`✓ ${s}`);
 // A tab in the glass bar; from a pushed screen (Settings, Find pilots…) go back to the tabs first.
-const tab = async (name: string) => {
+// Challenges and Shop are in the menu on My map, not in the bar.
+const MENU: Record<string, string> = { Challenges: 'menu-challenges', Shop: 'menu-shop' };
+const tab = async (name: string): Promise<void> => {
+  if (MENU[name]) {
+    await tab('My map');
+    await page.getByTestId('map-menu').click();
+    await page.getByTestId(MENU[name]).click();
+    return;
+  }
   const t = page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).first();
   for (let i = 0; i < 3 && !(await t.isVisible()); i++) {
     await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
@@ -283,17 +291,22 @@ try {
   // Coins: daily rewards, weekly challenges, the shop and wearing what you bought.
   await db.query(`insert into public.game_settings (key, value) values ('challenges_any_week', 'true') on conflict (key) do update set value = 'true'`);
   const meId = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
-  await page.getByTestId('tab-dot').waitFor();
-  await tab('Challenges');
+  await tab('My map');
+  await page.getByTestId('map-menu-dot').waitFor();
+  await page.getByTestId('map-menu').click();
+  await page.getByTestId('menu-shop').waitFor();
+  await page.waitForTimeout(600);
+  await shot('12c-map-menu');
+  await page.getByTestId('menu-challenges').click();
   await page.getByTestId('challenge').nth(2).waitFor();
   await page.getByTestId('challenge-view').getByRole('button', { name: 'Daily rewards', exact: true }).click();
   await page.getByTestId('open-gift').click();
   await page.getByTestId('gift-opened').waitFor();
-  await page.getByTestId('tab-dot').waitFor({ state: 'detached' });
+  await page.getByTestId('map-menu-dot').waitFor({ state: 'detached' });
   if ((await page.getByTestId('coin-amount').textContent()) !== '5') throw new Error(`gift should pay 5 coins: ${await page.getByTestId('coin-amount').textContent()}`);
   await page.waitForTimeout(500);
   await shot('13-gift-box');
-  step('daily rewards: a dot on the tab until collected; day 1 paid 5 coins; once a day');
+  step('daily rewards: a dot on the map menu button until collected; day 1 paid 5 coins; once a day');
 
   await db.query(`update public.pilot_challenges set template = case slot when 1 then 'flights-1' when 2 then 'airports-2' else 'crew-1' end where pilot = $1`, [meId]);
   await page.getByTestId('challenge-view').getByRole('button', { name: 'Weekly', exact: true }).click();
