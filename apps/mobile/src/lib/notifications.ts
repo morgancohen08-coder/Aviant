@@ -1,32 +1,41 @@
 /**
- * The bell's unread count, shared by the bell buttons and the Feed tab's dot.
- * Checked when the app opens, every minute while it's open, and whenever a
- * screen asks (refreshBell). In the app only: nothing is ever pushed.
+ * The bell's unread count and the unread-messages count (the dot on Feed's
+ * Messages button and the map wheel), from one light check (`bell_status`):
+ * when the app opens, every minute while it's open, and whenever a screen asks
+ * (refreshBell). In the app only: nothing is ever pushed (principle 2).
  */
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
-let count = 0;
-const listeners = new Set<(n: number) => void>();
+interface Status { notifications: number; messages: number }
 
+let status: Status = { notifications: 0, messages: 0 };
+const listeners = new Set<(s: Status) => void>();
 export async function refreshBell(): Promise<void> {
-  const { data, error } = await supabase.rpc('unread_notifications');
-  if (error || typeof data !== 'number') return;
-  if (data !== count) { count = data; for (const l of listeners) l(count); }
+  const { data, error } = await supabase.rpc('bell_status');
+  if (error || !data) return;
+  const s = data as Status;
+  if (s.notifications === status.notifications && s.messages === status.messages) return;
+  status = { notifications: s.notifications, messages: s.messages };
+  for (const l of listeners) l(status);
 }
 
-/** The unread count; the first user starts the minute-by-minute check. */
-export function useBellCount(): number {
-  const [n, setN] = useState(count);
+function useStatus(): Status {
+  const [s, setS] = useState(status);
   useEffect(() => {
-    listeners.add(setN);
-    setN(count);
-    return () => { listeners.delete(setN); };
+    listeners.add(setS);
+    setS(status);
+    return () => { listeners.delete(setS); };
   }, []);
-  return n;
+  return s;
 }
 
-/** Keeps the count fresh while the tabs are mounted. */
+/** Unread notifications (the bell). */
+export const useBellCount = (): number => useStatus().notifications;
+/** Unread messages (dots on the Messages button and the map wheel). */
+export const useUnreadMessages = (): number => useStatus().messages;
+
+/** Keeps everything fresh while the app is open. */
 export function useBellPolling(): void {
   useEffect(() => {
     // Each check also tells senders their messages reached this phone ("Delivered").
