@@ -30,7 +30,8 @@
     "reviewer": "tsx scripts/reviewer.ts",
     "cloud:check": "tsx scripts/cloud-check.ts",
     "moderate": "tsx scripts/moderate.ts",
-    "load": "tsx scripts/load-test.ts"
+    "load": "tsx scripts/load-test.ts",
+    "deploy:worker": "tsx scripts/deploy-worker.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

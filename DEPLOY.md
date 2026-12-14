@@ -18,10 +18,10 @@ Secrets go into each service's own settings, never into this repository. `.env.e
    ```
    npx supabase login
    npx supabase link --project-ref <your project ref>
-   npx supabase db push
+   npx supabase db push --remote
    ```
 
-   `db push` applies every file in `supabase/migrations/`. Those files also create the private `tracks` bucket.
+   `db push` applies every file in `supabase/migrations/`. Newer Supabase CLIs (3.x) push to the local database unless you add `--remote`, so always include it here. After pulling a new version of this repository, run the same command again to apply new migrations. Those files also create the private `tracks` bucket.
 3. Get the connection details from the project's **Connect** panel and **API keys** page:
    - `DATABASE_URL`: the Postgres connection string. Use the session pooler or a direct connection, because the worker holds row locks.
    - `SUPABASE_URL`: the project URL.
@@ -59,6 +59,33 @@ Hosted Supabase sends a confirmation email on sign-up. Check that setting under 
 Before public launch, set up your own email sender (SMTP) under Authentication › Emails. Supabase's built-in sender is meant for testing; check their current limits.
 
 ## 2. The worker
+
+### On Fly.io (Morgan's choice)
+
+`fly.toml` at the repository root describes the worker: Toronto (`yyz`, Fly's only Canadian region), one `shared-cpu-1x` machine with 512 MB, always on (there is no web service, so Fly never stops it for being idle), restarted if it exits.
+
+1. Install Fly's tool once: `brew install flyctl` (or `curl -L https://fly.io/install.sh | sh`), then close and reopen Terminal.
+2. From this folder, run:
+
+   ```
+   npm run deploy:worker
+   ```
+
+   It logs you in to Fly (a browser opens), creates an app called `aviant-worker-xxxx` the first time (the name is kept in `.fly-app`, which isn't committed), then asks for three values. What you paste never shows on screen, and each value is checked against Supabase before it's stored as a Fly secret:
+   - `DATABASE_URL`: in your Supabase project, click **Connect** at the top, choose **Session pooler**, copy the URI and put your database password in place of `[YOUR-PASSWORD]`. Forgot it? **Project Settings › Database › Reset database password**.
+   - `SUPABASE_URL`: **Project Settings › Data API › Project URL** (`https://<ref>.supabase.co`).
+   - `SUPABASE_SERVICE_ROLE_KEY`: **Project Settings › API Keys**, the **Secret key** (`sb_secret_…`). Never put it in the app.
+
+   It then runs `fly deploy`, which builds the `Dockerfile` on Fly's servers, and waits for "Worker started" in the log. Running it again deploys a new version and asks whether to change the secrets.
+3. Watch it work: `fly logs --app <app name from .fly-app>`.
+
+Cost (Fly's pricing page, checked 14 Dec 2026): shared-cpu-1x with 256 MB is listed at 2.19 USD a month and memory at 6 USD per GB per month, so 512 MB should come to about 3.70 USD a month. That figure is our arithmetic, not a price Fly lists. Check the bill after the first month.
+
+**Toronto is closing.** Fly announced it is consolidating regions: Toronto's machines move to Ashburn, Virginia (`iad`) starting 1 February 2027, finishing by the end of March 2027. After that, the worker processes tracks in the US while the database stays in Canada. Decide before February whether that's acceptable for Canadian privacy commitments, or move the worker to a host with a Canadian region.
+
+`npm run deploy:worker` was tested here with a stand-in for the `fly` command against the local Supabase: the checks, secret import (values never printed), deploy and log steps all ran. It hasn't been run against Fly itself.
+
+### On any other host
 
 The worker image is `Dockerfile` at the repository root. It was built and run here against the local database, and it started with "Worker started (no ADS-B provider configured)".
 

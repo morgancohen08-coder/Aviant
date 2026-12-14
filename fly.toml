@@ -1,0 +1,19 @@
+# The scoring worker on Fly.io. Deploy with `npm run deploy:worker`, which
+# creates the app, sets the secrets and runs `fly deploy` with this file.
+# The app name isn't stored here: the script passes it with --app.
+#
+# No [http_service]: the worker serves no web traffic, so Fly's proxy never
+# stops it for being idle. One machine, always on, restarted if it exits.
+primary_region = "yyz" # Toronto, Fly's only Canadian region
+kill_signal = "SIGTERM"
+kill_timeout = 30
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[[restart]]
+  policy = "always"
