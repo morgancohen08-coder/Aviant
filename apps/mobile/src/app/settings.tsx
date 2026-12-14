@@ -30,6 +30,7 @@ export default function Settings() {
   const [home, setHome] = useState<AirportChoice | null>(null);
   const [optIn, setOptIn] = useState(false);
   const [findable, setFindable] = useState(false);
+  const [privateAccount, setPrivateAccount] = useState(true);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(() => justSaved);
   const alive = useRef(true);
@@ -44,11 +45,11 @@ export default function Settings() {
   useFocusEffect(useCallback(() => {
     let live = true;
     const load = (tries: number) => {
-      supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, discoverable').single().then(({ data }) => {
+      supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, discoverable, private_account').single().then(({ data }) => {
         if (!live) return;
         if (!data) { if (tries > 0) setTimeout(() => live && load(tries - 1), 1000); else setError('Couldn’t load your profile. Check your connection and open Settings again.'); return; }
         setName(data.display_name); setHome(null);
-        if (data.home_airport) supabase.from('airports').select('ident, name, municipality, region').eq('ident', data.home_airport).maybeSingle().then(({ data: a }) => { if (live) setHome(a ? a as AirportChoice : { ident: data.home_airport!, name: '', municipality: '', region: '' }); }); setOptIn(data.competitive_opt_in); setFindable(data.discoverable);
+        if (data.home_airport) supabase.from('airports').select('ident, name, municipality, region').eq('ident', data.home_airport).maybeSingle().then(({ data: a }) => { if (live) setHome(a ? a as AirportChoice : { ident: data.home_airport!, name: '', municipality: '', region: '' }); }); setOptIn(data.competitive_opt_in); setFindable(data.discoverable); setPrivateAccount(data.private_account);
         setLoaded(true); setError('');
       });
     };
@@ -62,7 +63,7 @@ export default function Settings() {
     setError(''); setSaved(false);
     const { data: u } = await supabase.auth.getUser();
     const { error: e } = await supabase.from('profiles')
-      .update({ display_name: name.trim(), home_airport: home?.ident ?? null, competitive_opt_in: optIn, discoverable: findable })
+      .update({ display_name: name.trim(), home_airport: home?.ident ?? null, competitive_opt_in: optIn, discoverable: findable, private_account: privateAccount })
       .eq('id', u.user!.id);
     if (e) { setError(e.message); return; }
     setSaved(true);
@@ -142,6 +143,11 @@ export default function Settings() {
                 <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Let other pilots find my profile</Text>
                 <Switch accessibilityLabel="Let other pilots find my profile" value={findable} onValueChange={setFindable} />
               </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm }}>
+                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Private account: approve who follows me</Text>
+                <Switch testID="private-account" accessibilityLabel="Private account: approve who follows me" value={privateAccount} onValueChange={setPrivateAccount} />
+              </View>
+              <Button testID="open-followers" title="Followers and requests" kind="plain" icon="people-outline" onPress={() => router.push('/followers')} />
               <ErrorText>{error}</ErrorText>
               {saved ? <P muted>Saved.</P> : null}
               <Button testID="save-profile" title={loaded ? 'Save' : 'Loading…'} onPress={save} disabled={!loaded} />

@@ -8,6 +8,7 @@
 import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import pg from 'pg';
 import { EMBLEM_GLYPHS, gameConfig, parseOurAirports, SHOP_ITEMS } from '@airspace/core';
@@ -621,8 +622,17 @@ try {
   await page.getByTestId('pilot-search').fill('Bee Instru');
   await page.getByRole('button', { name: 'Bee Instructor profile', exact: true }).click();
   await page.getByTestId('public-name').filter({ hasText: 'Bee Instructor' }).waitFor();
-  await page.getByTestId('follow').click();
+  // Bee's account is private (the default): following asks first, and Bee approves.
+  await page.getByTestId('follow').filter({ hasText: 'Ask to follow' }).click();
+  await page.getByTestId('cancel-request').waitFor();
+  await page.getByTestId('private-posts').waitFor();
+  const meSeed = createHash('md5').update(meId).digest('hex');
+  const approved = await bee.client.rpc('answer_follow_request', { p_seed: meSeed, p_accept: true });
+  if (approved.error) throw approved.error;
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Bee Instructor profile', exact: true }).first().click();
   await page.getByText('1 follower', { exact: true }).waitFor();
+  await page.getByTestId('unfollow').waitFor();
   const pub = await page.getByTestId('public-totals').textContent();
   if (/C-G|CYBW|CYQF/.test(pub ?? '')) throw new Error(`public profile leaked private details: ${pub}`);
   await shot('16-public-profile');
@@ -692,6 +702,49 @@ try {
   const leftFiles = (await db.query<{ n: number }>(`select count(*)::int as n from storage.objects where bucket_id = 'post-photos' and name like any ($1)`, [stored.map((o) => o.name)])).rows[0]!.n;
   if (leftFiles !== 0) throw new Error(`deleted post left ${leftFiles} photos`);
   step('posts: a followed pilot\'s post with photo in the feed, reported; posted our own flight with 2 photos (shrunk to 1440 px JPEG), opened it, deleted it and its photos');
+
+  // Private account: Bee asks to follow us; we approve from the Feed. Now we follow each other, so we can message.
+  await db.query('update public.profiles set discoverable = true where id = $1', [meId]);
+  const asked = await bee.client.rpc('follow_pilot', { p_seed: meSeed });
+  if (asked.data !== 'requested') throw new Error(`our account should be private by default: ${JSON.stringify(asked)}`);
+  await tab('Feed');
+  await page.getByTestId('feed-requests').filter({ hasText: '1 follow request' }).click();
+  await page.getByTestId('follow-request').getByText('Bee Instructor').waitFor({ timeout: 10000 });
+  await shot('21-follow-requests');
+  await page.getByTestId('approve-request').click();
+  await page.getByTestId('followers').getByText('You follow each other').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Bee Instructor\'s profile', exact: true }).first().click();
+  await page.getByTestId('message-pilot').click();
+  await page.getByTestId('message-input').fill('Nice crosswind work! Flying to Olds on Saturday?');
+  await page.getByTestId('send-message').click();
+  await page.getByTestId('my-message').filter({ hasText: 'Olds on Saturday' }).waitFor({ timeout: 10000 });
+  const reply = await bee.client.rpc('send_message', { p_seed: meSeed, p_body: 'Thanks! Yes, wheels up around 16Z if the ceiling lifts.' });
+  if (reply.error) throw reply.error;
+  // New messages arrive by polling every few seconds.
+  await page.getByTestId('their-message').filter({ hasText: 'wheels up around 16Z' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  await shot('22-conversation');
+  await page.getByTestId('their-message').first().click();
+  await page.getByTestId('report-message').click();
+  await page.getByTestId('message-reported').waitFor({ timeout: 10000 });
+  const msgReports = (await db.query<{ n: number }>(`select count(*)::int as n from public.reports r join public.messages m on m.id = r.target_message where r.reason = 'message' and m.sender = $1`, [bee.id])).rows[0]!.n;
+  if (msgReports !== 1) throw new Error(`message report not stored: ${msgReports}`);
+  // A second message from Bee shows as unread on the Feed's Messages button and in the list.
+  await bee.client.rpc('send_message', { p_seed: meSeed, p_body: 'See you at the pumps.' });
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  await tab('Feed');
+  await page.getByTestId('messages-dot').waitFor({ timeout: 15000 });
+  await page.getByTestId('open-messages').click();
+  await page.getByTestId('conversation').filter({ hasText: 'See you at the pumps.' }).getByTestId('unread-badge').waitFor({ timeout: 10000 });
+  await shot('23-messages');
+  await page.getByTestId('conversation').first().click();
+  await page.getByTestId('their-message').filter({ hasText: 'See you at the pumps.' }).waitFor();
+  if (await bee.client.rpc('unread_messages').then((r) => r.data) !== 0) throw new Error('Bee read everything we sent');
+  // Bee unfollows: the conversation stays, but nobody can write.
+  await bee.client.rpc('follow_pilot', { p_seed: meSeed, p_follow: false });
+  await page.getByTestId('cannot-message').waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  step('private accounts and messages: follow requests both ways, approved from the Feed; messaged each other, replies arrive, reported a message; unread dot; unfollowing stops writing');
 
   // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
   // the app icon picker explains it needs the installed app.

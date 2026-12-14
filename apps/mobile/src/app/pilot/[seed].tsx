@@ -20,7 +20,7 @@ import { colors, space, type } from '../../theme';
 
 interface PublicProfile {
   bio?: string;
-  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; colour_id?: string | null; is_me: boolean; following: boolean; club: string | null;
+  seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; colour_id?: string | null; is_me: boolean; following: boolean; requested?: boolean; follows_you?: boolean; private?: boolean; can_message?: boolean; club: string | null;
   counts: { flights: number; hexes: number; airports: number; months_flown: number; regions: number; followers: number };
 }
 
@@ -70,13 +70,18 @@ export default function PilotProfile() {
               <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
               <Chip icon="people" label={`${c.followers} ${c.followers === 1 ? 'follower' : 'followers'}`} />
               {p.club ? <Chip icon="shield" label={p.club} /> : null}
+              {p.private ? <Chip icon="lock-closed" label="Private" /> : null}
+              {p.follows_you && !p.is_me ? <Chip icon="person" label="Follows you" /> : null}
             </View>
           </View>
           {!p.is_me ? (
             <View style={{ marginHorizontal: space.lg }}>
               {p.following
                 ? <Button testID="unfollow" kind="plain" icon="checkmark" title="Following" onPress={() => follow(false)} disabled={busy} />
-                : <Button testID="follow" icon="person-add" title="Follow" onPress={() => follow(true)} disabled={busy} />}
+                : p.requested
+                  ? <Button testID="cancel-request" kind="plain" icon="time-outline" title="Requested" onPress={() => follow(false)} disabled={busy} />
+                  : <Button testID="follow" icon="person-add" title={p.private ? 'Ask to follow' : 'Follow'} onPress={() => follow(true)} disabled={busy} />}
+              {p.can_message ? <Button testID="message-pilot" kind="plain" icon="chatbubble-ellipses-outline" title="Message" onPress={() => router.push(`/messages/${p.seed}`)} /> : null}
               <ErrorText>{error}</ErrorText>
             </View>
           ) : null}
@@ -95,6 +100,8 @@ export default function PilotProfile() {
             <Section title="Posts">
               {posts.map((post) => <PostCard key={post.id} post={post} onChanged={load} />)}
             </Section>
+          ) : !p.is_me && !p.following && p.private ? (
+            <Card testID="private-posts"><View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}><Icon name="lock-closed" color={colors.muted} /><P muted>Posts are for approved followers.</P></View></Card>
           ) : null}
           {!p.is_me ? <View style={{ marginHorizontal: space.lg }}><Button kind="plain" icon="flag-outline" title="Report or block" onPress={() => setTarget({ kind: 'pilot', seed: p.seed, name: p.display_name })} /></View> : null}
         </Column>

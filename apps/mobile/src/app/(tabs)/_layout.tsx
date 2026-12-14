@@ -4,6 +4,7 @@ import { router, Tabs } from 'expo-router';
 import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlassTabBar, { barSpace } from '../../components/GlassTabBar';
+import MessagesButton from '../../components/MessagesButton';
 import { useStill } from '../../lib/motion';
 import { Pressable } from 'react-native';
 import { syncHomeSpot } from '../../lib/daylight';
@@ -37,7 +38,7 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: 'My map', tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
       <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
-      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: icon('images'), headerRight: () => (
+      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: icon('images'), headerLeft: () => <MessagesButton />, headerRight: () => (
         <Pressable testID="new-post" accessibilityRole="button" accessibilityLabel="New post" hitSlop={12} onPress={() => router.push('/post/new')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
           <Ionicons name="add-circle-outline" size={26} color={colors.accent} />
         </Pressable>

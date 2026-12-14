@@ -50,7 +50,7 @@ describe.runIf(cfg)('search, profiles and follows (local Supabase)', () => {
   it('follows, counts followers, adds a following scope to boards, and drops follows on a block', async () => {
     const me = await env.newPilot();
     const ace = await env.newPilot();
-    await ace.client.from('profiles').update({ display_name: `${tag} Ace`, discoverable: true, competitive_opt_in: true }).eq('id', ace.id);
+    await ace.client.from('profiles').update({ display_name: `${tag} Ace`, discoverable: true, private_account: false, competitive_opt_in: true }).eq('id', ace.id);
     await me.client.from('profiles').update({ competitive_opt_in: true }).eq('id', me.id);
     const seed = await md5(ace.id);
     expect((await me.client.rpc('follow_pilot', { p_seed: seed })).error).toBeNull();
