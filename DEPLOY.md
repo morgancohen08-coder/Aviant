@@ -62,7 +62,9 @@ Before public launch, set up your own email sender (SMTP) under Authentication â
 
 ### On Fly.io (Morgan's choice)
 
-`fly.toml` at the repository root describes the worker: Toronto (`yyz`, Fly's only Canadian region), one `shared-cpu-1x` machine with 512 MB, always on (there is no web service, so Fly never stops it for being idle), restarted if it exits.
+`fly.toml` at the repository root describes the worker: Ashburn, Virginia (`iad`), one `shared-cpu-1x` machine with 512 MB, always on (there is no web service, so Fly never stops it for being idle), restarted if it exits.
+
+**The worker runs in the US for now.** Fly has no Canadian region left for new machines: Toronto (`yyz`) refuses them as "deprecated" (seen on Morgan's first deploy, 14 Dec 2026) and closes fully in early 2027. The database and track files stay in Supabase's Canada (Central) region, but the worker downloads each track to score it, so tracks are processed in the US. Before real pilots join, either say so in the privacy policy, or move the worker to a host with a Canadian region (the `Dockerfile` runs unchanged on any always-on container host).
 
 1. Install Fly's tool once: `brew install flyctl` (or `curl -L https://fly.io/install.sh | sh`), then close and reopen Terminal.
 2. From this folder, run:
@@ -80,8 +82,6 @@ Before public launch, set up your own email sender (SMTP) under Authentication â
 3. Watch it work: `fly logs --app <app name from .fly-app>`.
 
 Cost (Fly's pricing page, checked 14 Dec 2026): shared-cpu-1x with 256 MB is listed at 2.19 USD a month and memory at 6 USD per GB per month, so 512 MB should come to about 3.70 USD a month. That figure is our arithmetic, not a price Fly lists. Check the bill after the first month.
-
-**Toronto is closing.** Fly announced it is consolidating regions: Toronto's machines move to Ashburn, Virginia (`iad`) starting 1 February 2027, finishing by the end of March 2027. After that, the worker processes tracks in the US while the database stays in Canada. Decide before February whether that's acceptable for Canadian privacy commitments, or move the worker to a host with a Canadian region.
 
 `npm run deploy:worker` was tested here with a stand-in for the `fly` command against the local Supabase: the checks, secret import (values never printed), deploy and log steps all ran. It hasn't been run against Fly itself.
 
