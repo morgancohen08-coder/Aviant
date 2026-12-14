@@ -30,3 +30,4 @@ export * from './milestones.ts';
 export * from './rewards.ts';
 export * from './shop.ts';
 export * from './sun.ts';
+export * from './pilot-names.ts';

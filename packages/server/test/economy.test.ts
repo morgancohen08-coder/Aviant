@@ -18,8 +18,13 @@ describe.runIf(cfg)('coins, gift box, challenges and shop (local Supabase)', () 
   const give = (pilot: string, coins: number, ref: string) =>
     env.db.query(`insert into public.coin_ledger (pilot, amount, reason, ref) values ($1, $2, 'gift', $3)`, [pilot, coins, ref]);
 
-  beforeAll(async () => { await env.db.query(`update public.jobs set status = 'done' where status = 'pending'`); });
+  const setShopTesting = (on: boolean) => env.db.query(`insert into public.game_settings (key, value) values ('shop_open_for_testing', $1::jsonb) on conflict (key) do update set value = excluded.value`, [JSON.stringify(on)]);
+  beforeAll(async () => {
+    await env.db.query(`update public.jobs set status = 'done' where status = 'pending'`);
+    await setShopTesting(false);
+  });
   afterAll(async () => {
+    await setShopTesting(true);
     await env.db.query(`delete from public.game_settings where key = 'challenges_any_week'`);
     await env.db.end();
   });
@@ -122,5 +127,25 @@ describe.runIf(cfg)('coins, gift box, challenges and shop (local Supabase)', () 
     // Someone else still can't wear it.
     expect((await q.client.from('profiles').update({ emblem: { ...base, glyph: glyph.value } }).eq('id', q.id)).error?.message).toMatch(/shop first/);
     expect((await p.client.from('pilot_items').insert({ pilot: q.id, item: glyph.id })).error).not.toBeNull();
+  });
+
+  it('while we test, every shop item is free to wear and nothing can be bought', async () => {
+    const p = await env.newPilot();
+    const { data: me } = await p.client.from('profiles').select('emblem').eq('id', p.id).single();
+    const base = me!.emblem ?? { shape: 'hex', color: '#1C5CFF', glyph: 'plane' };
+    try {
+      await setShopTesting(true);
+      expect((await p.client.rpc('shop_open_for_testing')).data).toBe(true);
+      expect((await p.client.from('profiles').update({ emblem: { ...base, glyph: 'quadjet', finish: 'gold' } }).eq('id', p.id)).error).toBeNull();
+      const today = ((await p.client.rpc('shop_today')).data as { id: string }[])[0]!;
+      await give(p.id, 5000, 'test-topup-testing');
+      expect((await p.client.rpc('buy_item', { p_item: today.id })).error?.message).toMatch(/free to wear/);
+      expect((await env.db.query(`select count(*)::int as n from public.coin_ledger where pilot = $1 and reason = 'shop'`, [p.id])).rows[0].n).toBe(0);
+    } finally {
+      await setShopTesting(false);
+    }
+    // Switched off, the usual rule is back for the next change.
+    expect((await p.client.rpc('shop_open_for_testing')).data).toBe(false);
+    expect((await p.client.from('profiles').update({ emblem: { ...base, glyph: 'trijet' } }).eq('id', p.id)).error?.message).toMatch(/shop first/);
   });
 });

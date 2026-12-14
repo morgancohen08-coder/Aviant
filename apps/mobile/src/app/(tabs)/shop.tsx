@@ -4,16 +4,17 @@
  * for real money once App Store and Google Play purchases exist. Everything
  * here is a look: nothing bought ever changes points or standings.
  */
-import { type Emblem as EmblemT, type ShopKind } from '@airspace/core';
+import { SHOP_ITEMS, type Emblem as EmblemT, type ShopKind } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Modal, ScrollView, Text, View } from 'react-native';
 import Coin, { Coins } from '../../components/Coin';
 import { AircraftAvatar, type AircraftKind } from '../../components/Aircraft';
 import Emblem from '../../components/Emblem';
-import { Button, Card, Column, ErrorText, Screen, Section } from '../../components/ui';
+import { Button, Card, Column, ErrorText, H, P, Screen, Section } from '../../components/ui';
 import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
+import { markShopNoticeSeen, shopNoticeSeen, shopOpenForTesting } from '../../lib/shopTesting';
 import { colors, radius, space, type } from '../../theme';
 
 interface ShopRow { id: string; kind: ShopKind; value: string; label: string; price: number; owned: boolean; day: string; balance: number }
@@ -27,10 +28,28 @@ const PACKS = [
 
 export default function ShopTab() {
   const [balance, setBalance] = useState<number | null>(null);
+  // null until the server answers; true while we test (coins off, everything free).
+  const [testing, setTesting] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState(false);
+  useFocusEffect(useCallback(() => {
+    shopOpenForTesting().then((open) => { setTesting(open); if (open && !shopNoticeSeen()) setNotice(true); });
+  }, []));
+  const closeNotice = () => { markShopNoticeSeen(); setNotice(false); };
   return (
     <Screen>
+      <Modal visible={notice} transparent animationType="fade" onRequestClose={closeNotice}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'center', alignItems: 'center', padding: space.lg }}>
+          <View testID="shop-testing-notice" accessibilityRole="alert" style={{ width: '100%', maxWidth: 420, backgroundColor: colors.card, borderRadius: radius.card, padding: space.lg }}>
+            <View style={{ alignItems: 'center', marginBottom: space.sm }}><Coin size={44} /></View>
+            <H>Coins are off while we test</H>
+            <P>Every item in the shop is free to wear for now. Pick yours in your emblem.</P>
+            <Button testID="shop-testing-ok" title="OK" onPress={closeNotice} />
+          </View>
+        </View>
+      </Modal>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
+          {testing === null ? null : testing ? <FreeShop /> : <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: space.lg, marginTop: space.lg }}>
             <View testID="coin-balance" style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, marginLeft: space.md }}>
               <Coins amount={balance ?? 0} testID="coin-amount" />
@@ -53,6 +72,7 @@ export default function ShopTab() {
               <Button testID="shop-to-challenges" title="Earn coins in Challenges" icon="trophy-outline" kind="plain" onPress={() => router.navigate('/challenges')} />
             </Card>
           </Section>
+          </>}
         </Column>
       </ScrollView>
     </Screen>
@@ -119,4 +139,37 @@ function Shop({ onBalance }: { onBalance: (n: number) => void }) {
     </Section>
   );
 }
+/** While we test: every item, free to wear, no coins. */
+function FreeShop() {
+  const pilot = useMyPilot();
+  return (
+    <Section title="All items">
+      <Card>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          {SHOP_ITEMS.map((i) => {
+            const e = pilot ? previewEmblem(pilot.emblem, i.kind, i.value) : null;
+            return (
+              <View key={i.id} testID="shop-item" style={{ width: '46%', flexGrow: 1, minWidth: 140, padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center' }}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{KIND_LABEL[i.kind]}</Text>
+                <View style={{ height: 96, justifyContent: 'center' }}>
+                  {e && pilot ? (i.kind === 'glyph'
+                    ? <AircraftAvatar kind={i.value as AircraftKind} color={e.color} size={88} heading={20} />
+                    : <Emblem emblem={e} name={pilot.name} size={84} ring={colors.card} />) : null}
+                </View>
+                <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{i.label}</Text>
+                <Text testID="shop-free" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>Free</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Button testID="shop-wear" title="Put one on" icon="brush" kind="plain" onPress={() => router.push('/emblem')} />
+      </Card>
+    </Section>
+  );
+}
+const previewEmblem = (base: EmblemT, kind: ShopKind, value: string): EmblemT =>
+  kind === 'glyph' ? { ...base, glyph: value as EmblemT['glyph'], finish: base.finish ?? 'glossy' }
+    : kind === 'shape' ? { ...base, shape: value as EmblemT['shape'] }
+    : kind === 'finish' ? { ...base, finish: value as EmblemT['finish'] }
+    : { ...base, color: value };
 const KIND_LABEL: Record<ShopKind, string> = { glyph: 'Aircraft', shape: 'Badge shape', finish: '3D finish', color: 'Colour' };

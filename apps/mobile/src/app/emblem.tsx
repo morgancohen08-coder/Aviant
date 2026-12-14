@@ -12,6 +12,7 @@ import Emblem from '../components/Emblem';
 import { Button, Card, Column, ErrorText, H, Loading, Screen } from '../components/ui';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
+import { shopOpenForTesting } from '../lib/shopTesting';
 import { colors, space, type } from '../theme';
 
 const GLYPH_LABEL: Record<string, string> = { ...AIRCRAFT_NAMES, initials: 'Initials' };
@@ -25,14 +26,18 @@ export default function EmblemEditor() {
   const [e, setE] = useState<EmblemT | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [owned, setOwned] = useState<Set<string>>(new Set());
+  // null until we know what you own, so nothing flashes as locked.
+  const [owned, setOwned] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     supabase.from('profiles').select('display_name, emblem').single().then(({ data }) => {
       setName(data?.display_name ?? '');
       setE(emblemOrDefault(data?.emblem, session?.user.id ?? 'me'));
     });
-    supabase.from('pilot_items').select('item').then(({ data }) => setOwned(new Set((data ?? []).map((r) => r.item as string))));
+    // While we test, every shop item is free to wear.
+    shopOpenForTesting().then((open) => open
+      ? setOwned(new Set(SHOP_ITEMS.map((i) => i.id)))
+      : supabase.from('pilot_items').select('item').then(({ data }) => setOwned(new Set((data ?? []).map((r) => r.item as string)))));
   }, [session]);
 
   const save = async () => {
@@ -45,13 +50,13 @@ export default function EmblemEditor() {
 
   if (!e) return <Screen><Loading /></Screen>;
   const pick = (k: keyof EmblemT, v: string) => setE({ ...e, [k]: v } as EmblemT);
-  const has = (kind: ShopKind, value: string) => owned.has(SHOP_ITEMS.find((i) => i.kind === kind && i.value === value)!.id);
+  const has = (kind: ShopKind, value: string) => !!owned?.has(SHOP_ITEMS.find((i) => i.kind === kind && i.value === value)!.id);
   const shapes = [...EMBLEM_SHAPES, ...shopValues('shape').filter((i) => has('shape', i.value)).map((i) => i.value)] as EmblemT['shape'][];
   const glyphs = [...EMBLEM_GLYPHS, ...shopValues('glyph').filter((i) => has('glyph', i.value)).map((i) => i.value)] as EmblemT['glyph'][];
   const colorsList = [...EMBLEM_COLORS, ...shopValues('color').filter((i) => has('color', i.value)).map((i) => i.value)];
   const finishes = ['flat', ...shopValues('finish').filter((i) => has('finish', i.value)).map((i) => i.value)] as EmblemFinish[];
-  const lockedAircraft = shopValues('glyph').filter((i) => !has('glyph', i.value));
-  const lockedCount = SHOP_ITEMS.filter((i) => !owned.has(i.id)).length;
+  const lockedAircraft = owned ? shopValues('glyph').filter((i) => !has('glyph', i.value)) : [];
+  const lockedCount = owned ? SHOP_ITEMS.filter((i) => !owned.has(i.id)).length : 0;
   const option = (on: boolean) => ({
     alignItems: 'center' as const, padding: 8, borderRadius: 14, borderWidth: 2,
     borderColor: on ? colors.accent : 'transparent', backgroundColor: on ? colors.accentSoft : 'transparent',
