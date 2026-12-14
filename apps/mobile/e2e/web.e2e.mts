@@ -609,7 +609,7 @@ try {
   const approved = await bee.client.rpc('answer_follow_request', { p_seed: meSeed, p_accept: true });
   if (approved.error) throw approved.error;
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: 'Bee Instructor profile', exact: true }).click();
+  await page.getByRole('button', { name: 'Bee Instructor profile', exact: true }).first().click();
   await page.getByText('1 follower', { exact: true }).waitFor();
   await page.getByTestId('unfollow').waitFor();
   const pub = await page.getByTestId('public-totals').textContent();
