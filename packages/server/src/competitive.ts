@@ -32,18 +32,17 @@ interface FlightRow {
 const H = 3_600_000;
 
 /**
- * Airborne seconds the pilot flew in the taper window before `f` took off,
- * from their other eligible flights. A flight partly inside the window counts
- * in proportion (its airborne time is spread over its duration).
+ * Airborne seconds the pilot flew before `f` took off, from their other
+ * eligible flights that landed within the taper window (12 h) before this
+ * take-off. The window runs from each landing: a flight's whole airborne time
+ * stays on the clock until 12 hours after it landed, then drops off at once.
  */
-export function priorAirborneSec(f: { started_at: Date }, others: FlightRow[], windowMs = S.taperWindowHours * H): number {
+export function priorAirborneSec(f: { started_at: Date }, others: Pick<FlightRow, 'started_at' | 'ended_at' | 'airborne_sec'>[], windowMs = S.taperWindowHours * H): number {
   const to = f.started_at.getTime(), from = to - windowMs;
   let sec = 0;
   for (const g of others) {
-    const a = g.started_at.getTime(), b = g.ended_at.getTime();
-    if (a >= to || b <= from) continue;
-    const overlap = Math.min(b, to) - Math.max(a, from);
-    sec += b > a ? g.airborne_sec * (overlap / (b - a)) : 0;
+    if (g.started_at.getTime() >= to || g.ended_at.getTime() <= from) continue;
+    sec += g.airborne_sec;
   }
   return sec;
 }
@@ -63,8 +62,8 @@ interface CellRow {
  * from all their eligible flights. Deterministic and idempotent, so it is safe
  * to run after an upload, a deletion or an ADS-B result.
  *
- * Days are Zulu dates. The taper looks back a rolling window (taperWindowHours, 12 h) from each
- * take-off: airborne time of the pilot's eligible flights in that window, plus
+ * Days are Zulu dates. The taper counts, at each take-off, the airborne time of
+ * the pilot's eligible flights that landed in the previous taperWindowHours (12 h), plus
  * time already flown in this flight when the hex was crossed.
  * Per hex per day the pilot earns one scoring event worth
  *   class weight × fatigue multiplier (at the moment the hex was crossed)
@@ -77,14 +76,15 @@ export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, da
     if (nowMs !== null && seasonClosed(season, nowMs)) continue;
     const dayStart = Date.parse(`${day}T00:00:00Z`);
     // Flights that could cross a hex that day (started up to a day earlier),
-    // and the flights in the taper window before those.
+    // and the flights that landed in the taper window before those (a long one
+    // may have taken off a day before that).
     const all = (await db.query<FlightRow>(
       `select f.id, f.started_at, f.ended_at, f.airborne_sec, f.aircraft_class, f.distance_profile
        from public.flights f
        where f.id in (select fp.flight_id from public.flight_pilots fp where fp.pilot = $1) and ${ELIGIBLE}
          and f.started_at >= to_timestamp($2 / 1000.0) and f.started_at < to_timestamp($3 / 1000.0)
        order by f.started_at, f.id`,
-      [owner, dayStart - 24 * H - S.taperWindowHours * H, dayStart + 24 * H],
+      [owner, dayStart - 48 * H - S.taperWindowHours * H, dayStart + 24 * H],
     )).rows;
     const flights = all
       .filter((f) => f.started_at.getTime() >= dayStart - 24 * H)
