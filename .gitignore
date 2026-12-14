@@ -4,3 +4,4 @@ node_modules/
 !.env.example
 debug/
 .fly-app
+.cloud-app.json

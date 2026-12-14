@@ -113,6 +113,17 @@ Each check uses API credits: one flight-summary call, plus one track call for ea
 
 ## 4. The app
 
+### Try it against your project (before any phone build)
+
+```
+npm run cloud:app
+```
+
+It asks once for the project's address (the browser link while the project is open works) and the **Publishable key** (Project Settings › API Keys), refuses the Secret key, checks both, builds the web app for your project and serves it on the Mac and the Wi-Fi with a QR code for the phone. It warns if new accounts must confirm their email, which needs a Site URL the beta doesn't have yet: for testing, switch off **Authentication › Sign In / Providers › Email › Confirm email**. Scoring happens on the Fly worker. Run with `-- --change` to enter different values. Tested against the local Supabase.
+
+### Phone builds
+
+
 Set these when building, for example as EAS environment variables:
 
 | Name | Value |

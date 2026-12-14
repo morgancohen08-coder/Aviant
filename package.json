@@ -31,7 +31,8 @@
     "cloud:check": "tsx scripts/cloud-check.ts",
     "moderate": "tsx scripts/moderate.ts",
     "load": "tsx scripts/load-test.ts",
-    "deploy:worker": "tsx scripts/deploy-worker.ts"
+    "deploy:worker": "tsx scripts/deploy-worker.ts",
+    "cloud:app": "tsx scripts/cloud-app.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
