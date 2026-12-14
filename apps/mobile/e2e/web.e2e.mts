@@ -95,10 +95,21 @@ try {
   await shot('1-sign-in');
   await page.getByTestId('sign-up').click();
   await page.getByText('is not for navigation or flight planning, and it is not an official logbook').waitFor({ timeout: 20000 });
+  await page.getByText('You can change all of these later in Settings.').waitFor();
   await shot('1b-welcome');
+  // Setup on the welcome screen: an unknown home airport is refused, then a
+  // real one is saved; both public switches stay off (private by default).
+  await page.getByTestId('welcome-home').fill('ZZZZ9');
+  await page.getByTestId('welcome-accept').click();
+  await page.getByText("We couldn't find ZZZZ9").waitFor({ timeout: 10000 });
+  await page.getByTestId('welcome-home').fill('cybw');
   await page.getByTestId('welcome-accept').click();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
-  step('signed up, accepted the game-only welcome, landed on an empty personal map');
+  {
+    const { rows: [p] } = await db.query("select p.home_airport, p.competitive_opt_in, p.discoverable, p.display_name from public.profiles p join auth.users u on u.id = p.id where u.email = $1", [email]);
+    if (p?.home_airport !== 'CYBW' || p.competitive_opt_in || p.discoverable || !/^Pilot-/.test(p.display_name)) throw new Error(`welcome setup saved ${JSON.stringify(p)}`);
+  }
+  step('signed up, set the home airport on the welcome screen (unknown code refused, still private), landed on an empty personal map');
 
   // Before opting in, the ranked map says why it's empty and offers the switch.
   await page.getByTestId('map-mode').getByRole('button', { name: 'Ranked', exact: true }).click();
