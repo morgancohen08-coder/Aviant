@@ -21,7 +21,7 @@ navigation and not a logbook.
 **Milestone 3, competitive scoring (done):**
 
 - Monthly seasons and days in Zulu time (UTC), from the track's own timestamps. Per pilot, per hex, per day: one scoring event worth the aircraft class weight (trainer 1, high-performance 0.5, turboprop 0.25). Class boundaries are published max cruise speeds (up to 160 / 250 / 340 KTAS); a flight is bumped up when its sustained ground speed beats its class by more than a 40 kt tailwind allowance
-- Taper over a rolling 12 hours: full points while the pilot has under 4 airborne hours in the previous 12, falling in a straight line to 0 at 5. No midnight reset. Later flying still fills the personal map
+- Taper over a rolling 12 hours: full points while the pilot has under 4 airborne hours from flights that landed in the previous 12 (a flight counts until 12 hours after its landing), falling in a straight line to 0 at 5. No midnight reset. Later flying still fills the personal map
 - Hex holder (the ranked map, updated by milestone 8): the last pilot to fly the hex, by flight time. Only pilots who opted in appear. Takeovers are recorded per flight
 - Boards per home airport: hexes held, new personal hexes this season, distance (class- and taper-weighted)
 - Flights that fail the ADS-B check earn no points (personal hexes stay). Deleting a flight re-scores its days. Seasons close 3 days after month end

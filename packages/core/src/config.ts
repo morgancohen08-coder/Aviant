@@ -59,7 +59,7 @@ export const NEIGHBOUR_AREAS: readonly Area[] = [
 ];
 
 export const gameConfig = {
-  version: '2026-12-14.3',
+  version: '2026-12-14.4',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -189,9 +189,10 @@ export const gameConfig = {
     requireAdsbPass: false,
     /**
      * Fatigue taper (principle 1). Full points for hexes (and distance) flown
-     * while the pilot has under `fullPointsAirborneHours` of airborne time in
-     * the previous `taperWindowHours` (a rolling window, so there is no
-     * midnight reset to game), then a straight-line drop to zero at
+     * while the pilot has under `fullPointsAirborneHours` of airborne time from
+     * flights that landed in the previous `taperWindowHours` (counted from each
+     * landing, so a flight stays on the clock until 12 hours after it landed;
+     * no midnight reset to game), then a straight-line drop to zero at
      * `zeroPointsAirborneHours`.
      * Flying past that still fills the personal map; it just earns no
      * competitive points.
