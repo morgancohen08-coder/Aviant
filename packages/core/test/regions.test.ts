@@ -4,9 +4,28 @@ import { crownTitle, distanceKm, gameConfig, regionBounds, regionCells, regionOu
 
 describe('regions', () => {
   const areas = gameConfig.regions.areas;
-  it('names eight separate areas around Calgary with one word each, keeping the old ids', () => {
-    expect(areas.map((a) => a.id)).toEqual(['carstairs', 'beiseker', 'strathmore', 'blackie', 'okotoks', 'longview', 'bragg-creek', 'nw-practice']);
-    for (const a of areas) expect(a.name).toMatch(/^[A-Z][a-z]+$/);
+  it('keeps the eight original ids around Calgary, each region named after one chart place', () => {
+    expect(areas.slice(0, 8).map((a) => a.id)).toEqual(['carstairs', 'beiseker', 'strathmore', 'blackie', 'okotoks', 'longview', 'bragg-creek', 'nw-practice']);
+    expect(areas.find((a) => a.id === 'bragg-creek')!.name).toBe('Elbow Springs');
+    expect(new Set(areas.map((a) => a.id)).size).toBe(areas.length);
+    expect(new Set(areas.map((a) => a.name)).size).toBe(areas.length);
+    for (const a of areas) {
+      // One place: capitalised words ("Fort Macleod", "Lac La Biche", "St. Paul"), never two names joined.
+      expect(a.name).toMatch(/^[A-Z][a-z]*\.?( [A-Z][a-z]+)*$/);
+      expect(a.name).not.toMatch(/[-/&,]| and /);
+    }
+  });
+
+  it('spreads regions out to 300 NM around Springbank, a few kilometres apart at least', () => {
+    const { reach } = gameConfig.regions;
+    expect(reach.nm).toBe(300);
+    expect(areas.length).toBeGreaterThan(60);
+    for (const a of areas) {
+      expect(distanceKm(reach, a) + a.km).toBeLessThanOrEqual(reach.nm * 1.852);
+      for (const o of areas) if (o !== a) expect(distanceKm(a, o) - a.km - o.km).toBeGreaterThan(3);
+    }
+    const far = Math.max(...areas.map((a) => distanceKm(reach, a))) / 1.852;
+    expect(far).toBeGreaterThan(250);
   });
 
   it('keeps each region a disc around its centre at the game resolution, never overlapping another', () => {
@@ -28,7 +47,7 @@ describe('regions', () => {
     expect(at(51.1315, -114.0103)).toBeNull(); // CYYC
     expect(at(51.045, -114.06)).toBeNull(); // downtown
     expect(at(51.103, -114.374)).toBeNull(); // CYBW
-    expect(at(50.7353, -113.9336)).toBeNull(); // CFX8 Okotoks
+    expect(at(50.7353, -113.9336)).toBeNull(); // CFX2 Okotoks Air Park
     expect(at(51.4, -113.8)).toBeNull(); // between Crossfield and Beiseker
     expect(at(50.66, -114.15)).toBeNull(); // between Okotoks and Longview
     expect(at(51.43, -114.03)).toBe('carstairs'); // Crossfield

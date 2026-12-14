@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/server --noEmit && tsc -p . --noEmit && npm --workspace @airspace/mobile run typecheck",
     "samples": "tsx scripts/generate-samples.ts",
+    "test-flights": "tsx scripts/make-test-flights.ts",
     "process": "tsx scripts/process-track.ts",
     "debug-map": "tsx scripts/debug-map.ts",
     "db:start": "supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,mailpit,edge-runtime",

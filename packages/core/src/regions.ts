@@ -23,13 +23,16 @@ function allCells(resolution: number): Map<string, string[]> {
   const { areas, keepOut } = gameConfig.regions;
   const out = new Map<string, string[]>();
   for (const r of areas) {
+    // Only nearby circles can matter: a centre 2 radii away is never nearer than r's own.
+    const near = areas.filter((o) => o !== r && distanceKm(o, r) < 2 * r.km);
+    const zones = keepOut.filter((k) => distanceKm(k, r) < k.km + r.km);
     const cells: string[] = [];
     for (const c of polygonToCells(circle(r.lat, r.lon, r.km), resolution)) {
       const [lat, lon] = cellToLatLng(c);
       const here = { lat, lon };
-      if (keepOut.some((k) => distanceKm(k, here) <= k.km)) continue;
+      if (zones.some((k) => distanceKm(k, here) <= k.km)) continue;
       const mine = distanceKm(r, here);
-      if (areas.some((o) => o !== r && distanceKm(o, here) < mine)) continue;
+      if (near.some((o) => distanceKm(o, here) < mine)) continue;
       cells.push(c);
     }
     out.set(r.id, cells);
