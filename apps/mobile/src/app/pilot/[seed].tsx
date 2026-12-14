@@ -1,7 +1,8 @@
 /**
  * Another pilot's public profile: only for pilots who turned on "Let other
  * pilots find my profile". Name, emblem, title, frame, club and lifetime
- * counts. Never flights, times, places, home airport or registrations.
+ * counts. Never flights, times, places, home airport or registrations, except
+ * in the posts a pilot chose to share, which only their followers see.
  */
 import { emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,6 +12,8 @@ import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import Banner from '../../components/Banner';
 import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
+import PostCard from '../../components/PostCard';
+import { loadPosts, type Post } from '../../lib/posts';
 import { Button, Card, Chip, Column, ErrorText, Icon, Loading, P, Screen, Section, TopBar, type IconName } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { colors, space, type } from '../../theme';
@@ -27,9 +30,12 @@ export default function PilotProfile() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
+  // Their posts: only once you follow them (or your own).
+  const [posts, setPosts] = useState<Post[]>([]);
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('pilot_profile', { p_seed: seed });
     if (e) setError(e.message); else setP(data as PublicProfile);
+    setPosts(await loadPosts({ seed }).catch(() => []));
   }, [seed]);
   useEffect(() => { load(); }, [load]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/boards'));
@@ -85,6 +91,11 @@ export default function PilotProfile() {
               </View>
             </Card>
           </Section>
+          {posts.length ? (
+            <Section title="Posts">
+              {posts.map((post) => <PostCard key={post.id} post={post} onChanged={load} />)}
+            </Section>
+          ) : null}
           {!p.is_me ? <View style={{ marginHorizontal: space.lg }}><Button kind="plain" icon="flag-outline" title="Report or block" onPress={() => setTarget({ kind: 'pilot', seed: p.seed, name: p.display_name })} /></View> : null}
         </Column>
       </ScrollView>

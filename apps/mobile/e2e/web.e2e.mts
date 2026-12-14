@@ -47,9 +47,10 @@ const page = await browser.newPage({ viewport: { width: 400, height: 820 }, devi
 await page.route(/tiles\.openfreemap\.org|style\.json/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8eef3' } }] }) }));
 // Like Safari, Firefox and Windows browsers, report no file type for .gpx/.kml:
 // the upload must not depend on it (storage refuses an empty Content-Type).
-await page.addInitScript({ content: "Object.defineProperty(File.prototype, 'type', { get() { return ''; } });" });
+// (Photos keep their image type, as browsers give it.)
+await page.addInitScript({ content: "const blobType = Object.getOwnPropertyDescriptor(Blob.prototype, 'type').get; Object.defineProperty(File.prototype, 'type', { get() { return /\\.(gpx|kml)$/i.test(this.name) ? '' : blobType.call(this); } });" });
 const errors: string[] = [];
-page.on('pageerror', (e) => errors.push(String(e)));
+page.on('pageerror', (e) => { errors.push(String(e)); if (process.env.FAIL_SHOT) console.log('pageerror:', String(e).slice(0, 300)); });
 if (process.env.DEBUG_MAP) page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 300)));
 // Screen readers: every visible control on a screen we photograph must have a name.
 // (A string, so the bundler adds no helpers inside the page.)
@@ -69,9 +70,12 @@ const MENU: Record<string, string> = { Challenges: 'menu-challenges', Shop: 'men
 const tab = async (name: string): Promise<void> => {
   if (MENU[name]) {
     await tab('My map');
-    await page.getByTestId('map-menu').click();
-    await page.getByTestId(MENU[name]).click();
-    return;
+    // The menu can still be settling from a screen change: open it again if the items don't fan out.
+    for (let i = 0; ; i++) {
+      await page.getByTestId('map-menu').click();
+      try { await page.getByTestId(MENU[name]).click({ timeout: 5000 }); return; } catch (e) { if (i >= 2) throw e; }
+      await page.waitForTimeout(500);
+    }
   }
   const t = page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).first();
   for (let i = 0; i < 3 && !(await t.isVisible()); i++) {
@@ -79,6 +83,8 @@ const tab = async (name: string): Promise<void> => {
     await page.waitForTimeout(300);
   }
   await t.click();
+  // Let the screen finish sliding in, so the next tap lands where the button ends up.
+  await page.waitForTimeout(400);
 };
 // Settings opens from the gear on Profile.
 // Waits until the profile has loaded (Save reads "Save", not "Loading…"); reopens once if it's slow.
@@ -560,6 +566,65 @@ try {
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 10000 });
   step('find pilots: hidden until they opt in; searched, opened the public profile (no private details), followed; Following board');
 
+  // Flight posts: Bee posts a flight with a photo; we follow Bee, so it shows in our feed; we report it.
+  // Then we post our own flight with a photo picked in the browser (shrunk to JPEG on the way), open it and delete it.
+  const skyJpeg = async (w: number, h: number, hue: number) => Buffer.from(await page.evaluate(([w, h, hue]) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d')!; const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, `hsl(${hue},80%,55%)`); grad.addColorStop(0.7, `hsl(${hue + 20},70%,80%)`); grad.addColorStop(1, '#7a8f5a');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(w * 0.3, h * 0.3, w * 0.12, h * 0.05, 0, 0, 7); g.fill();
+    g.fillStyle = '#4b5a3a'; g.beginPath(); g.moveTo(0, h * 0.78); g.lineTo(w * 0.35, h * 0.55); g.lineTo(w * 0.6, h * 0.72); g.lineTo(w * 0.85, h * 0.5); g.lineTo(w, h * 0.7); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1]!;
+  }, [w, h, hue] as const), 'base64');
+  const beePost = (await bee.client.rpc('create_post', { p_flight: beeFlight.flightId, p_caption: 'Circuits at Springbank before the snow. Crosswind practice paid off.', p_show_map: true, p_photos: 1 })).data as string;
+  if (!beePost) throw new Error('Bee could not create a post');
+  const beeUp = await bee.client.storage.from('post-photos').upload(`${beePost}/0.jpg`, await skyJpeg(1440, 1080, 205), { contentType: 'image/jpeg' });
+  if (beeUp.error) throw beeUp.error;
+  const beePub = await bee.client.rpc('publish_post', { p_post: beePost, p_sizes: [{ w: 1440, h: 1080 }] });
+  if (beePub.error) throw beePub.error;
+  await tab('Feed');
+  await page.getByTestId('post-caption').filter({ hasText: 'Crosswind practice' }).waitFor({ timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.src.includes('/post-photos/') && i.naturalWidth > 0), null, { timeout: 15000 });
+  await page.getByTestId('post-route').filter({ hasText: 'CYBW' }).first().waitFor();
+  await page.waitForTimeout(400);
+  await shot('18-feed');
+  await page.getByTestId('post-menu').first().click();
+  await page.getByTestId('report-post').click();
+  await page.getByTestId('post-actions-done').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const postReports = (await db.query<{ n: number }>(`select count(*)::int as n from public.reports where target_post = $1 and reason = 'post'`, [beePost])).rows[0]!.n;
+  if (postReports !== 1) throw new Error(`post report not stored: ${postReports}`);
+
+  await tab('Flights');
+  await page.getByTestId('post-flight').first().click();
+  const photoChooser = page.waitForEvent('filechooser');
+  await page.getByTestId('add-photos').click();
+  await (await photoChooser).setFiles([{ name: 'downwind.jpg', mimeType: 'image/jpeg', buffer: await skyJpeg(3000, 2000, 30) }, { name: 'ramp.jpg', mimeType: 'image/jpeg', buffer: await skyJpeg(1200, 1600, 260) }]);
+  await page.getByTestId('compose-photo').nth(1).waitFor({ timeout: 15000 });
+  await page.getByLabel('Caption').fill('First cross-country to Red Deer. Smooth air the whole way.');
+  await shot('19-new-post');
+  await page.getByTestId('publish-post').click();
+  await page.getByTestId('post-map').waitFor({ timeout: 20000 });
+  await page.getByTestId('post-caption').filter({ hasText: 'First cross-country', visible: true }).first().waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('img')].filter((i) => i.src.includes('/post-photos/') && i.naturalWidth > 0).length >= 1, null, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  await shot('20-post');
+  const myPost = new URL(page.url()).pathname.split('/').pop()!;
+  // Shrunk on the phone: long side 1440 px, well under the 1 MB cap.
+  const stored = (await db.query<{ name: string; size: number }>(`select name, (metadata->>'size')::int as size from storage.objects where bucket_id = 'post-photos' and name like $1 || '/%' order by name`, [myPost])).rows;
+  if (stored.length !== 2 || stored.some((o) => o.size > 1_000_000)) throw new Error(`post photos not stored small: ${JSON.stringify(stored)}`);
+  const sizes = (await db.query<{ s: { w: number; h: number }[] }>(`select photo_sizes as s from public.posts where id = $1`, [myPost])).rows[0]!.s;
+  if (sizes[0]!.w !== 1440 || sizes[0]!.h !== 960 || sizes[1]!.h !== 1440) throw new Error(`photos not resized: ${JSON.stringify(sizes)}`);
+  await page.getByTestId('post-menu').filter({ visible: true }).first().click();
+  await page.getByTestId('delete-post').click();
+  await page.getByTestId('confirm-delete-post').click();
+  await page.getByTestId('feed').or(page.getByTestId('upload')).first().waitFor({ timeout: 10000 });
+  await runUntilEmpty(deps);
+  const leftFiles = (await db.query<{ n: number }>(`select count(*)::int as n from storage.objects where bucket_id = 'post-photos' and name like any ($1)`, [stored.map((o) => o.name)])).rows[0]!.n;
+  if (leftFiles !== 0) throw new Error(`deleted post left ${leftFiles} photos`);
+  step('posts: a followed pilot\'s post with photo in the feed, reported; posted our own flight with 2 photos (shrunk to 1440 px JPEG), opened it, deleted it and its photos');
+
   // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
   // the app icon picker explains it needs the installed app.
   await db.query(`insert into public.airports (ident, name, type, country, lat, lon) values ($1, 'E2E Field', 'small_airport', 'CA', 51.1, -114.37) on conflict (ident) do nothing`, [apt]);
@@ -629,6 +694,9 @@ try {
 
   if (errors.length) throw new Error(`Page errors:\n${errors.join('\n')}`);
   console.log('Web end-to-end check passed');
+} catch (e) {
+  if (process.env.FAIL_SHOT) await page.screenshot({ path: process.env.FAIL_SHOT }).catch(() => {});
+  throw e;
 } finally {
   await db.query(`delete from public.game_settings where key = 'challenges_any_week'`).catch(() => {});
   await db.query(`update public.game_settings set value = 'true' where key = 'shop_open_for_testing'`).catch(() => {});
