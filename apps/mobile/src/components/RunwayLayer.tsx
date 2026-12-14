@@ -2,7 +2,7 @@ import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { RUNWAY_DATA } from '../lib/runwayData';
 import { runwayLayers } from '../lib/runways';
 
-/** Native: the cartoon runway diagrams (see lib/runways.ts), one source and four layers. */
+/** Native: the cartoon runway diagrams (see lib/runways.ts), one source and six layers. */
 export default function RunwayLayer() {
   return (
     <GeoJSONSource id="runways" data={RUNWAY_DATA}>

@@ -183,6 +183,7 @@ export default function Flights() {
                 </View>
                 <P muted>Crew on {f.uploader_name}'s flight · {f.hex_count} hexes · {classLabel(f.aircraft_class)}</P>
                 <Button title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+                {f.status === 'scored' ? <Button title="Post with photos" icon="images-outline" kind="plain" onPress={() => router.push(`/post/new?flight=${f.id}`)} /> : null}
                 <Button title="Leave this flight" kind="danger" onPress={() => removeCrew(f.id)} />
               </Card>
             );
@@ -211,6 +212,9 @@ export default function Flights() {
               {f.hold_cleared_by ? <P muted>{f.hold_cleared_by === 'adsb' ? 'It looked computer-made, but the ADS-B check confirmed it, so it counts.' : `A reviewer confirmed it, so it counts.${f.held_review_note ? ` Note: ${f.held_review_note}` : ''}`}</P> : null}
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <Button testID="watch-flight" title="Watch flight" icon="play-circle" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+              ) : null}
+              {f.status === 'scored' ? (
+                <Button testID="post-flight" title="Post with photos" icon="images-outline" kind="plain" onPress={() => router.push(`/post/new?flight=${f.id}`)} />
               ) : null}
               {(f.status === 'scored' || f.status === 'flagged') && crewOf[f.id] ? (
                 <View>
