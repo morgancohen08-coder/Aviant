@@ -71,6 +71,8 @@ const config: ExpoConfig = {
       ios: `./assets/app-icons/${i.id}.png`,
       android: { foregroundImage: `./assets/app-icons/${i.id}-foreground.png`, backgroundColor: i.bg },
     }))],
+    // Photos for flight posts: picked from the library only (no camera, no video).
+    ['expo-image-picker', { photosPermission: 'Aviant uses the photos you pick to add them to your flight posts.', cameraPermission: false, microphonePermission: false }],
     // Share sheet: "Aviant" as a target for one track file.
     ['expo-sharing', {
       ios: { enabled: !localTest, activationRule: { supportsFileWithMaxCount: 1 } },

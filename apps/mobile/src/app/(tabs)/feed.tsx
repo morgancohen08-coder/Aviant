@@ -1,0 +1,54 @@
+/**
+ * Feed: posts by you and the pilots you follow, newest first. Pull to refresh,
+ * more load at the bottom. Who sees what is decided on the server.
+ */
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, RefreshControl, View } from 'react-native';
+import PostCard from '../../components/PostCard';
+import { Button, Card, Column, ErrorText, Loading, P } from '../../components/ui';
+import { loadPosts, type Post } from '../../lib/posts';
+import { colors, space } from '../../theme';
+
+export default function Feed() {
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [end, setEnd] = useState(false);
+  const loadingMore = useRef(false);
+  const reload = useCallback(async () => {
+    try { const p = await loadPosts(); setPosts(p); setEnd(p.length < 20); setError(''); } catch (e) { setError((e as Error).message); setPosts((x) => x ?? []); }
+  }, []);
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  const more = async () => {
+    if (end || loadingMore.current || !posts?.length) return;
+    loadingMore.current = true;
+    try {
+      const p = await loadPosts({ before: posts[posts.length - 1]!.published_at });
+      setPosts((x) => [...(x ?? []), ...p.filter((n) => !x?.some((o) => o.id === n.id))]);
+      if (p.length < 20) setEnd(true);
+    } catch { /* tried again on the next scroll */ }
+    loadingMore.current = false;
+  };
+  if (!posts) return <Loading />;
+  return (
+    <FlatList
+      testID="feed"
+      data={posts}
+      keyExtractor={(p) => p.id}
+      contentContainerStyle={{ paddingBottom: space.xl }}
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await reload(); setRefreshing(false); }} />}
+      onEndReached={more}
+      onEndReachedThreshold={0.6}
+      ListHeaderComponent={error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : undefined}
+      ListEmptyComponent={
+        <Column><Card testID="feed-empty">
+          <P muted>No posts yet.</P>
+          <Button testID="feed-new-post" icon="images-outline" title="Post a flight" onPress={() => router.push('/post/new')} />
+          <Button icon="people-outline" kind="plain" title="Find pilots" onPress={() => router.push('/pilots')} />
+        </Card></Column>
+      }
+      renderItem={({ item }) => <Column><PostCard post={item} onChanged={reload} /></Column>}
+    />
+  );
+}

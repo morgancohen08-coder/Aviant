@@ -40,7 +40,7 @@ navigation and not a logbook.
 - 8 separate named areas around Calgary: Crossfield, Beiseker, Strathmore, Blackie, Okotoks, Longview, Elbow, Cochrane. The space between them belongs to nobody, so busy routes aren't worth crowding, and the CYYC control zone, the city, and the Springbank and Okotoks circuits are in no region (updated in milestone 12)
 - Weekly (Monday 00:00Z) and monthly standings: most hex-days held in a region's hexes (milestone 8); ties go to whoever got there first
 - Every airport is a region too, crowned by distinct Zulu days with a landing. Circuits and touch-and-goes add nothing
-- Titles for 1st to 3rd in the pilot's chosen form: King/Queen/Monarch, Prince/Princess/Heir, Duke/Duchess/Noble
+- Crown standings show the place number (#1, #2, #3)
 - Weekly crown bonus (3, 2, 1) on its own crowns board, only where at least two pilots competed that week
 
 **Milestone 6, first app (in progress):** Expo app in `apps/mobile` (working name Aviant, set in `apps/mobile/brand.json`)

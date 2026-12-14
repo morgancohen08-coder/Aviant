@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { distanceKm, gameConfig, identHeading, inMapCoverage, parseOurAirports, parseRunways, runwaysGeoJSON, runwaySurface } from '../src/index.ts';
+
+const SAMPLES = join(import.meta.dirname, '..', '..', '..', 'samples');
+const text = (p: string) => readFileSync(join(SAMPLES, p), 'utf8');
+const airports = new Map(parseOurAirports(text('airports/ourairports-alberta.csv')).map((a) => [a.ident, a]));
+const runways = parseRunways(text('airports/ourairports-runways-alberta.csv'), airports);
+const at = (ident: string) => runways.filter((r) => r.airport === ident);
+const toPt = ([lon, lat]: [number, number]) => ({ lat, lon });
+const bearing = (a: [number, number], b: [number, number]) => {
+  const y = Math.sin(((b[0] - a[0]) * Math.PI) / 180) * Math.cos((b[1] * Math.PI) / 180);
+  const x = Math.cos((a[1] * Math.PI) / 180) * Math.sin((b[1] * Math.PI) / 180) - Math.sin((a[1] * Math.PI) / 180) * Math.cos((b[1] * Math.PI) / 180) * Math.cos(((b[0] - a[0]) * Math.PI) / 180);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+};
+
+describe('Runways for the map', () => {
+  it('uses surveyed ends as they are (Springbank 08/26 and 17/35)', () => {
+    const cybw = at('CYBW');
+    expect(cybw).toHaveLength(2);
+    expect(cybw.every((r) => r.surface === 'paved' && !r.approx)).toBe(true);
+    const r1735 = cybw.find((r) => Math.abs(r.ends[0][1] - 51.11217) < 1e-4)!;
+    expect(distanceKm(toPt(r1735.ends[0]), toPt(r1735.ends[1])) * 3280.84).toBeGreaterThan(4900);
+  });
+
+  it('leaves out closed runways, helipads and water lanes', () => {
+    expect(at('CYYC')).toHaveLength(3); // 08/26 is closed
+    expect(runways.every((r) => r.airport.length > 0)).toBe(true);
+    const csv = 'id,airport_ref,airport_ident,length_ft,width_ft,surface,lighted,closed,le_ident,le_latitude_deg,le_longitude_deg,le_elevation_ft,le_heading_degT,le_displaced_threshold_ft,he_ident,he_latitude_deg,he_longitude_deg\n'
+      + '1,1,CYBW,60,60,ASP,0,0,H1,,,,,,,,\n2,1,CYBW,3000,100,WATER,0,0,09,,,,,,27,,\n';
+    expect(parseRunways(csv, airports)).toHaveLength(0);
+  });
+
+  it('places runways without surveyed ends on the airport point, turned from magnetic to true', () => {
+    const r = at('CA-0497').find((x) => Math.abs(bearing(x.ends[0], x.ends[1]) - 30) < 25)!;
+    expect(r.approx).toBe(true);
+    // 03/21 magnetic is about 13-16 degrees east of that in true around Calgary.
+    expect(bearing(r.ends[0], r.ends[1])).toBeGreaterThan(38);
+    expect(bearing(r.ends[0], r.ends[1])).toBeLessThan(50);
+    expect(distanceKm(toPt(r.ends[0]), toPt(r.ends[1])) * 3280.84).toBeCloseTo(3187, -1);
+  });
+
+  it('reads free-text surfaces', () => {
+    expect(['ASP', 'ASPH-G', 'CONC', 'Hard Surfaced', 'ASPH-TURF'].map(runwaySurface)).toEqual(['paved', 'paved', 'paved', 'paved', 'paved']);
+    expect(['TURF', 'Turf', 'GRS', 'Turf/Gravel', 'GRE'].map(runwaySurface)).toEqual(['grass', 'grass', 'grass', 'grass', 'grass']);
+    expect(['GRVL', 'GRAVEL', 'DIRT', 'CLAY', 'UNK', ''].map(runwaySurface)).toEqual(['gravel', 'gravel', 'gravel', 'gravel', 'gravel', 'gravel']);
+    expect(runwaySurface('WATER')).toBeNull();
+  });
+
+  it('reads headings from runway names', () => {
+    expect([identHeading('16'), identHeading('09L'), identHeading('36'), identHeading('NW'), identHeading('H1'), identHeading('40')]).toEqual([160, 90, 0, 315, null, null]);
+  });
+
+  it('covers the map area and follows regions beyond it', () => {
+    const { reach } = gameConfig.regions;
+    expect(inMapCoverage({ lat: 51.1, lon: -114.37 }, reach, [])).toBe(true);
+    expect(inMapCoverage({ lat: 49.2, lon: -123.2 }, reach, [])).toBe(false); // Vancouver, outside 300 NM today
+    expect(inMapCoverage({ lat: 49.2, lon: -123.2 }, reach, [{ lat: 49.25, lon: -123.1 }])).toBe(true);
+  });
+
+  it('writes one short line feature per runway', () => {
+    const fc = runwaysGeoJSON(at('CYBW'));
+    expect(fc.features[0]).toMatchObject({ properties: { a: 'CYBW', s: 'paved', w: 1 }, geometry: { type: 'LineString' } });
+  });
+
+  it('ships a map file for the whole coverage', () => {
+    const shipped = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'apps', 'mobile', 'public', 'runways.json'), 'utf8'));
+    const idents = new Set(shipped.features.map((f: { properties: { a: string } }) => f.properties.a));
+    for (const a of ['CYBW', 'CYYC', 'CEN3', 'CYQF', 'CYXC', 'KGTF']) expect(idents.has(a)).toBe(true);
+    expect(shipped.features.length).toBeGreaterThan(400);
+  });
+});

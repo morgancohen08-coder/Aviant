@@ -1,6 +1,6 @@
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import { describe, expect, it } from 'vitest';
-import { cellsInBox, crownTitle, gridEdges, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
+import { cellsInBox, gridEdges, distanceKm, gameConfig, regionBounds, regionCells, regionOutline, weekStart } from '../src/index.ts';
 import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
 
 describe('regions', () => {
@@ -107,13 +107,6 @@ describe('background grid', () => {
 });
 
 describe('crowns', () => {
-  it('has titles in three forms for each place', () => {
-    expect([1, 2, 3].map((p) => crownTitle(p, 'king'))).toEqual(['King', 'Prince', 'Duke']);
-    expect([1, 2, 3].map((p) => crownTitle(p, 'queen'))).toEqual(['Queen', 'Princess', 'Duchess']);
-    expect([1, 2, 3].map((p) => crownTitle(p, 'neutral'))).toEqual(['Monarch', 'Heir', 'Noble']);
-    expect(crownTitle(4, 'king')).toBeNull();
-  });
-
   it('starts weeks on Monday 00:00Z', () => {
     expect(new Date(weekStart(Date.parse('2026-11-14T17:00:00Z'))).toISOString()).toBe('2026-11-09T00:00:00.000Z'); // Saturday
     expect(new Date(weekStart(Date.parse('2026-11-09T00:00:00Z'))).toISOString()).toBe('2026-11-09T00:00:00.000Z');

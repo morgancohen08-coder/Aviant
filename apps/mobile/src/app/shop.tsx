@@ -96,8 +96,9 @@ function Shop({ onBalance }: { onBalance: (n: number) => void }) {
   const buy = async (i: ShopRow) => {
     setError(''); setJust('');
     const { error: e } = await supabase.rpc('buy_item', { p_item: i.id });
-    if (e) setError(e.message); else setJust(i.label);
+    // Refresh first, so "is yours" appears together with the item marked Owned.
     await load();
+    if (e) setError(e.message); else setJust(i.label);
   };
   const preview = (i: ShopRow): EmblemT | null => {
     if (!pilot) return null;

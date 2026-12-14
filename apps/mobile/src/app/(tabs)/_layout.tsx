@@ -37,6 +37,11 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: 'My map', tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
       <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
+      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: icon('images'), headerRight: () => (
+        <Pressable testID="new-post" accessibilityRole="button" accessibilityLabel="New post" hitSlop={12} onPress={() => router.push('/post/new')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+          <Ionicons name="add-circle-outline" size={26} color={colors.accent} />
+        </Pressable>
+      ) }} />
       <Tabs.Screen name="boards" options={{ title: 'Leaderboards', tabBarLabel: 'Leaders', tabBarIcon: icon('podium') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle'), headerRight: () => (
         <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>

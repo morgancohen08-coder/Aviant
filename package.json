@@ -19,6 +19,7 @@
     "db:stop": "supabase stop",
     "worker": "tsx packages/server/src/worker.ts",
     "airports": "tsx scripts/import-airports.ts",
+    "runways": "tsx scripts/make-runways.ts",
     "registry:faa": "tsx scripts/import-faa-registry.ts",
     "registry:tc": "tsx scripts/import-tc-registry.ts",
     "app:web": "npm --workspace @airspace/mobile run web",

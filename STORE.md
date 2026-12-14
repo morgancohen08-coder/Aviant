@@ -54,16 +54,18 @@ None of these are used for tracking, and nothing is shared with data brokers. Th
 | Contact Info › Name | the display name, which may be a real name | Yes | App Functionality |
 | Location › Precise Location | positions inside uploaded track files | Yes | App Functionality |
 | User Content › Gameplay Content | hexes, airports, scores, emblem, club | Yes | App Functionality |
-| User Content › Other User Content | track files, optional registration, reports the user sends | Yes | App Functionality |
+| User Content › Photos or Videos | photos the pilot adds to a flight post (shrunk, camera data removed; seen only by followers) | Yes | App Functionality |
+| User Content › Other User Content | track files, optional registration, post captions, reports the user sends | Yes | App Functionality |
 | Identifiers › User ID | account ID | Yes | App Functionality |
 
 The app never reads the phone's GPS. Location comes only from files the pilot chooses to upload, so iOS never asks for location permission. That said, those uploads are still precise location data, so declare it.
 
 ## Review guidelines this build is made for
 
-- **1.2 User-generated content** (display names and club names). Built and tested:
+- **1.2 User-generated content** (display names, club names, and flight posts with photos and captions). Built and tested:
   - Names are filtered by a word list that `npm run moderate -- add-term <word>` extends.
   - Pilots can report a pilot or club, and block a pilot, from any board row.
+  - Every post has a ••• menu to report the post or block its pilot; your own posts can be edited or deleted there. Captions go through the same word filter. A post that three pilots report is hidden until the operator runs `npm run moderate -- remove-post <id>` or `restore-post <id>`.
   - Blocked pilots are listed in Profile, where they can be unblocked.
   - The operator handles reports with `npm run moderate -- reports`, then `rename-pilot`, `rename-club` or `suspend`.
   - Published contact info comes from brand.json, which still needs filling in.

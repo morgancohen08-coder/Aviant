@@ -31,6 +31,9 @@ try {
   const bucket = await one<{ public: boolean }>(`select public from storage.buckets where id = 'tracks'`);
   check(!!bucket && !bucket.public, 'Track storage', !bucket ? 'bucket "tracks" missing' : bucket.public ? 'bucket "tracks" is PUBLIC: make it private' : 'private bucket "tracks"');
 
+  const photos = await one<{ public: boolean }>(`select public from storage.buckets where id = 'post-photos'`);
+  check(!!photos && !photos.public, 'Post photo storage', !photos ? 'bucket "post-photos" missing' : photos.public ? 'bucket "post-photos" is PUBLIC: make it private' : 'private bucket "post-photos"');
+
   const airports = await one<{ n: number }>('select count(*)::int as n from public.airports');
   check((airports?.n ?? 0) > 10_000, 'Airports', `${airports?.n ?? 0} loaded${(airports?.n ?? 0) > 10_000 ? '' : ' (run: npm run airports)'}`);
 

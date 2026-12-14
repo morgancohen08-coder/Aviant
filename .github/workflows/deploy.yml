@@ -79,6 +79,8 @@ jobs:
           curl -fsS -o /dev/null -H "apikey: $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/settings" \
             || { echo "::error::$EXPO_PUBLIC_SUPABASE_URL refused SUPABASE_PUBLISHABLE_KEY. Copy the Publishable key again."; exit 1; }
           npm ci
+          # Runway diagrams for today's map area from OurAirports; if that fails, the committed file ships.
+          npm run runways || echo "::warning::Couldn't refresh the runways, so the committed apps/mobile/public/runways.json was used."
           npm --workspace @airspace/mobile run export:web
         env: { EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' }
       - name: Publish to Cloudflare Pages

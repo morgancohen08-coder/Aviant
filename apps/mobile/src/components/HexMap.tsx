@@ -5,6 +5,7 @@ import { colors } from '../theme';
 import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { useTunedStyle } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
+import RunwayLayer from './RunwayLayer';
 
 /**
  * Native map: MapLibre React Native (needs a development build, not Expo Go).
@@ -46,6 +47,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
           <Layer type="line" id="hex-line" filter={SOLID_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-opacity': HEX_LINE_OPACITY as never }} />
           <Layer type="line" id="hex-line-rival" filter={DASHED_FILTER as never} paint={{ 'line-color': hexLine() as never, 'line-width': HEX_LINE_WIDTH as never, 'line-opacity': HEX_LINE_OPACITY as never, 'line-dasharray': [2, 1.5] }} />
         </GeoJSONSource>
+        <RunwayLayer />
         {overlay ? (
           <GeoJSONSource id="overlay" data={overlayGeoJSON(overlay) as GeoJSON.FeatureCollection}>
             <Layer type="line" id="route" filter={['==', ['get', 'role'], 'route'] as never} paint={{ 'line-color': colors.text, 'line-width': 3 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />

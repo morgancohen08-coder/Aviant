@@ -1,0 +1,64 @@
+import { colors, scheme } from '../theme';
+
+/**
+ * Cartoon airport diagrams: every runway in the map's coverage as a thick
+ * rounded stroke at its real place and heading, on a halo so it reads over
+ * the hexes. One GeoJSON source (public/runways.json, written by
+ * `npm run runways`), six style layers, no per-airport components, so
+ * MapLibre tiles and draws them off the main thread. Hidden zoomed out.
+ */
+export const RUNWAY_MIN_ZOOM = 7.5;
+
+/** Friendly surface colours (fill and a darker cartoon outline) that hold up on the light and dark basemaps. */
+const SURFACE = {
+  light: { paved: ['#7D8AA3', '#3E4960'], grass: ['#7CC66C', '#3B7D33'], gravel: ['#DDB57A', '#93703C'] },
+  dark: { paved: ['#B9C4D9', '#5B6680'], grass: ['#86D376', '#3F7F37'], gravel: ['#E2BE86', '#8E6B39'] },
+} as const;
+
+/**
+ * Pixel width of a 100 ft runway by zoom (`w` scales it 0.7 to 1.5).
+ * Chunky, like a sticker: much wider than life zoomed out so a strip still
+ * reads as a strip from the regional view, a little fuller than life zoomed in.
+ */
+const UNIT: [number, number][] = [[7, 3], [8, 4], [10, 6.5], [12, 11], [13, 14], [14, 19], [16, 46], [18, 160]];
+const byZoom = (k: number, pad = 0) => ['interpolate', ['exponential', 2], ['zoom'],
+  ...UNIT.flatMap(([z, u]) => [z, ['+', ['*', ['get', 'w'], u * k], pad * Math.min(1, u / 6)]])] as unknown;
+/** A zoom-only value that grows with the runway (for paint properties that can't read the feature). */
+const zoomOnly = (k: number, min = 0) => ['interpolate', ['exponential', 2], ['zoom'], ...UNIT.flatMap(([z, u]) => [z, Math.max(min, u * k)])] as unknown;
+const fadeIn = (to = 1) => ['interpolate', ['linear'], ['zoom'], RUNWAY_MIN_ZOOM, 0, RUNWAY_MIN_ZOOM + 0.8, to] as unknown;
+const bySurface = (i: 0 | 1, c: (typeof SURFACE)['light' | 'dark']) => ['match', ['get', 's'], 'paved', c.paved[i], 'grass', c.grass[i], c.gravel[i]] as unknown;
+
+export interface RunwayLayer { id: string; type: 'line'; minzoom: number; filter?: unknown; layout: Record<string, unknown>; paint: Record<string, unknown> }
+
+/**
+ * Layer specs (built when a map is made, so they follow light or dark mode).
+ * Lit like the pilot's aircraft: a soft shadow on the ground below and to the
+ * right, a white rim, a darker outline, the surface, and a highlight along
+ * the upper-left edge, so each strip reads as a raised 3D piece.
+ */
+export function runwayLayers(): RunwayLayer[] {
+  const dark = scheme === 'dark';
+  const c = SURFACE[dark ? 'dark' : 'light'];
+  const halo = dark ? colors.bg : colors.card;
+  const round = { 'line-cap': 'round', 'line-join': 'round' };
+  return [
+    { id: 'runway-shadow', type: 'line', minzoom: RUNWAY_MIN_ZOOM, layout: round,
+      paint: { 'line-color': dark ? '#000000' : '#0E1526', 'line-width': byZoom(1, 5), 'line-opacity': fadeIn(dark ? 0.6 : 0.32),
+        'line-translate': ['interpolate', ['exponential', 2], ['zoom'], ...UNIT.flatMap(([z, u]) => [z, ['literal', [Math.max(1.5, u * 0.4), Math.max(2, u * 0.6)]]])],
+        'line-blur': zoomOnly(0.35, 1.5) } },
+    { id: 'runway-halo', type: 'line', minzoom: RUNWAY_MIN_ZOOM, layout: round,
+      paint: { 'line-color': halo, 'line-width': byZoom(1, 5), 'line-opacity': fadeIn() } },
+    { id: 'runway-edge', type: 'line', minzoom: RUNWAY_MIN_ZOOM, layout: round,
+      paint: { 'line-color': bySurface(1, c), 'line-width': byZoom(1, 2.5), 'line-opacity': fadeIn() } },
+    { id: 'runway', type: 'line', minzoom: RUNWAY_MIN_ZOOM, layout: round,
+      paint: { 'line-color': bySurface(0, c), 'line-width': byZoom(1), 'line-opacity': fadeIn() } },
+    // Light catching the upper-left edge.
+    { id: 'runway-shine', type: 'line', minzoom: 9, layout: round,
+      paint: { 'line-color': '#FFFFFF', 'line-width': byZoom(0.28), 'line-blur': zoomOnly(0.12, 0.5),
+        'line-translate': ['interpolate', ['exponential', 2], ['zoom'], ...UNIT.flatMap(([z, u]) => [z, ['literal', [-u * 0.16, -u * 0.2]]])],
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0, 10, dark ? 0.3 : 0.4] } },
+    // Dashed centreline on paved runways once they're wide enough to carry one.
+    { id: 'runway-centre', type: 'line', minzoom: 11, filter: ['==', ['get', 's'], 'paved'], layout: { 'line-cap': 'butt' },
+      paint: { 'line-color': dark ? c.paved[1] : '#FFFFFF', 'line-width': byZoom(0.09), 'line-dasharray': [4, 3], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 0.95] } },
+  ];
+}

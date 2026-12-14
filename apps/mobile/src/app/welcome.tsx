@@ -15,13 +15,14 @@ import { Button, Card, Column, ErrorText, Field, H, Icon, P, Screen } from '../c
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { syncHomeSpot } from '../lib/daylight';
+import AirportPicker, { type AirportChoice } from '../components/AirportPicker';
 
 export default function Welcome() {
   const { markOnboarded } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [name, setName] = useState(() => randomPilotName());
-  const [home, setHome] = useState('');
+  const [home, setHome] = useState<AirportChoice | null>(null);
   const [optIn, setOptIn] = useState(false);
   const [findable, setFindable] = useState(false);
 
@@ -30,10 +31,8 @@ export default function Welcome() {
     const fail = (m: string) => { setError(m); setBusy(false); };
     try {
       if (name.trim().length < 2) return fail('Display names need at least 2 characters.');
-      const ident = home.trim().toUpperCase();
-      if (!ident) return fail('Add your home airport.');
-      const { data: airport } = await supabase.from('airports').select('ident').eq('ident', ident).maybeSingle();
-      if (!airport) return fail(`We couldn't find ${ident}. Check the code.`);
+      if (!home) return fail('Pick your home airport.');
+      const ident = home.ident;
       const { data: u } = await supabase.auth.getUser();
       const patch = { competitive_opt_in: optIn, discoverable: findable, home_airport: ident, display_name: name.trim() };
       const { error: e } = await supabase.from('profiles').update(patch).eq('id', u.user!.id);
@@ -82,14 +81,14 @@ export default function Welcome() {
               <Icon name="dice" color={colors.accent} />
             </Pressable>
           </View>
-          <Field testID="welcome-home" label="Home airport (e.g. CYBW)" value={home} onChangeText={setHome} autoCapitalize="characters" autoCorrect={false} maxLength={8} />
+          <AirportPicker testID="welcome-home" label="Home airport" value={home} onChange={setHome} />
           {toggle('Show me on the competitive map and boards', optIn, setOptIn, 'welcome-opt-in')}
           {toggle('Let other pilots find my profile', findable, setFindable, 'welcome-findable')}
           <P muted>You can change all of these later: your name on Profile, the rest in Settings.</P>
         </Card>
         <Card>
           <ErrorText>{error}</ErrorText>
-          <Button testID="welcome-accept" title="I understand. Let's go" icon="arrow-forward" onPress={accept} disabled={busy || !home.trim() || name.trim().length < 2} />
+          <Button testID="welcome-accept" title="I understand. Let's go" icon="arrow-forward" onPress={accept} disabled={busy || !home || name.trim().length < 2} />
         </Card>
         </Column>
       </ScrollView>
