@@ -1,7 +1,8 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
-import { Card, ErrorText, H, Icon, Screen, Title, TopBar } from '../components/ui';
+import { Card, ErrorText, H, Icon, Title } from '../components/ui';
+import Sheet from '../components/Sheet';
 import { supabase } from '../lib/supabase';
 import Stamp from '../components/Stamp';
 import { colors, space } from '../theme';
@@ -20,8 +21,7 @@ export default function Airports() {
       .then(({ data, error: e }) => { if (e) setError(e.message); else setStamps(data as unknown as Stamp[]); });
   }, []));
   return (
-    <Screen>
-      <TopBar title="Your passport" onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
+    <Sheet title="Your passport" testID="passport-sheet">
       <FlatList
         key={cols}
         data={stamps}
@@ -45,6 +45,6 @@ export default function Airports() {
           </View>
         )}
       />
-    </Screen>
+    </Sheet>
   );
 }

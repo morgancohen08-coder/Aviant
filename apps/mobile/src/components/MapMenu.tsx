@@ -7,25 +7,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Modal, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { colors, scheme } from '../theme';
+import { Animated, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { colors } from '../theme';
 import { SPRING, useStill } from '../lib/motion';
 import { useGiftReady } from '../lib/gift';
 import Logo from './Logo';
+import { Veil } from './Sheet';
 import type { IconName } from './ui';
 
 export interface MenuItem { label: string; icon: IconName; href: Href; testID: string; dot?: boolean }
 
 /**
  * What the fan holds, left to right. To add a page (the shop's "My hexes" is
- * next), add a line here; up to seven fit.
+ * next), add a line here; up to seven fit. Each page opens as a Sheet over the blurred map.
  */
 export const MENU_ITEMS: Omit<MenuItem, 'dot'>[] = [
   { label: 'Challenges', icon: 'trophy', href: '/challenges', testID: 'menu-challenges' },
   { label: 'Shop', icon: 'bag-handle', href: '/shop', testID: 'menu-shop' },
   { label: 'Passport', icon: 'ribbon', href: '/airports', testID: 'menu-passport' },
   { label: 'Pilots', icon: 'people', href: '/pilots', testID: 'menu-pilots' },
-  { label: 'Add flights', icon: 'cloud-upload', href: '/get-flights-in', testID: 'menu-add-flights' },
 ];
 
 const BUTTON = 64;
@@ -43,10 +43,14 @@ export default function MapMenu() {
   const t = useRef(new Animated.Value(0)).current;
   const items: MenuItem[] = MENU_ITEMS.map((m) => ({ ...m, dot: m.href === '/challenges' && giftReady }));
 
+  // The fan stays mounted until it has folded away; whatever the spring's fate
+  // (finished, cut short by leaving the screen), a closed menu never leaves the veil up.
+  const openRef = useRef(open);
+  openRef.current = open;
   useEffect(() => {
     if (open) setShown(true);
     if (still) { t.setValue(open ? 1 : 0); if (!open) setShown(false); return; }
-    Animated.spring(t, { ...SPRING, toValue: open ? 1 : 0 }).start(({ finished }) => { if (finished && !open) setShown(false); });
+    Animated.spring(t, { ...SPRING, toValue: open ? 1 : 0 }).start(() => { if (!openRef.current) setShown(false); });
   }, [open, still]);
 
   // An arc above the button, from lower left round to lower right.
@@ -67,11 +71,12 @@ export default function MapMenu() {
   // is left over to swallow the next tap when you come back.
   useFocusEffect(useCallback(() => () => { t.stopAnimation(); t.setValue(0); setOpen(false); setShown(false); }, [t]));
   const go = (href: Href) => { setOpen(false); router.navigate(href as never); };
-  const dark = scheme === 'dark';
 
   const hub = (inModal: boolean) => (
     <Pressable testID={inModal ? 'map-menu-close' : 'map-menu'} accessibilityRole="button" accessibilityLabel={open ? 'Close menu' : 'Menu'} accessibilityState={{ expanded: open }}
       onPress={toggle}
+      // Keep the press even if the map slid a little under the finger (a tab change still settling).
+      pressRetentionOffset={{ top: 120, bottom: 120, left: 120, right: 120 }}
       style={({ pressed }) => ({
         width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: colors.accent, borderWidth: 3, borderColor: colors.card,
@@ -92,10 +97,7 @@ export default function MapMenu() {
     <>
       <View ref={hubRef} style={{ alignSelf: 'center', opacity: shown ? 0 : 1 }} collapsable={false}>{hub(false)}</View>
       <Modal transparent visible={shown} animationType="none" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-        <Pressable testID="map-menu-veil" accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => setOpen(false)} style={{ flex: 1 }}>
-          <Animated.View style={{ position: 'absolute', inset: 0, opacity: t, backgroundColor: dark ? 'rgba(6,10,22,0.55)' : 'rgba(14,21,38,0.28)',
-            ...(Platform.OS === 'web' ? { backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } : {}) } as never} />
-        </Pressable>
+        <Veil testID="map-menu-veil" onPress={() => setOpen(false)} opacity={t} />
         <View pointerEvents="box-none" style={{ position: 'absolute', left: at.x - BUTTON / 2, top: at.y - BUTTON / 2, width: BUTTON, height: BUTTON }}>
           {items.map((m, i) => {
             const p = spot(i);

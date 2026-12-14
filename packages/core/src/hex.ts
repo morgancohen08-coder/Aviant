@@ -63,3 +63,25 @@ export function cellsInBox(b: [number, number, number, number], resolution: numb
   const [w, s, e, n] = b;
   return polygonToCells([[s, w], [s, e], [n, e], [n, w]], resolution);
 }
+
+/**
+ * The edges of every hex in a box as one list of two-point lines, each shared
+ * edge once (half the drawing of outlining every hex), for the background grid.
+ */
+export function gridEdges(b: [number, number, number, number], resolution: number = gameConfig.hex.resolution): [number, number][][] {
+  const seen = new Set<string>();
+  const lines: [number, number][][] = [];
+  const key = (p: number[]) => `${p[0]!.toFixed(6)},${p[1]!.toFixed(6)}`;
+  for (const cell of cellsInBox(b, resolution)) {
+    const ring = cellToBoundary(cell, true) as [number, number][];
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, z = ring[(i + 1) % ring.length]!;
+      const ka = key(a), kz = key(z);
+      const k = ka < kz ? ka + '|' + kz : kz + '|' + ka;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      lines.push([a, z]);
+    }
+  }
+  return lines;
+}

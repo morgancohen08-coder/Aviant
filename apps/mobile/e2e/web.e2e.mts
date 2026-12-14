@@ -65,6 +65,29 @@ const checkNames = async (where: string) => {
 const shot = async (name: string) => { await checkNames(name); if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
 const step = (s: string) => console.log(`✓ ${s}`);
 // A tab in the glass bar; from a pushed screen (Settings, Find pilots…) go back to the tabs first.
+// Pages from the map's menu (Challenges, Shop, Passport, Pilots) are cards on a blur; close any that are open
+// and wait until each has faded out.
+const SHEETS = page.locator('[data-testid="challenges-sheet"], [data-testid="shop-sheet"], [data-testid="passport-sheet"], [data-testid="pilots-sheet"]');
+const closeSheets = async () => {
+  // On the web each page change also moves the browser history, which settles a
+  // moment later; closing a page in that moment can bring it back. Let it settle
+  // first (no person taps that fast), then check again after closing.
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(350);
+    if ((await SHEETS.count()) === 0) return;
+    await page.getByTestId('sheet-close').last().click({ timeout: 5000 }).catch(() => {});
+    await SHEETS.last().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  }
+  if ((await SHEETS.count()) > 0) throw new Error('a page from the map menu would not close');
+};
+// The menu button on My map. A press while the map is still sliding in can be
+// lost (the press is measured against where the button was), so press again if the fan isn't out.
+const openMenu = async () => {
+  for (let i = 0; ; i++) {
+    await page.getByTestId('map-menu').click();
+    try { await page.getByTestId('menu-shop').waitFor({ timeout: 3000 }); return; } catch (e) { if (i === 2) throw e; }
+  }
+};
 // Challenges and Shop are in the menu on My map, not in the bar.
 const MENU: Record<string, string> = { Challenges: 'menu-challenges', Shop: 'menu-shop' };
 const tab = async (name: string): Promise<void> => {
@@ -72,17 +95,13 @@ const tab = async (name: string): Promise<void> => {
     // The map can still be settling after the tab switch (CI has missed the
     // first tap on the menu): open it again until its items are up.
     await tab('My map');
-    for (let i = 0; ; i++) {
-      await page.getByTestId('map-menu').filter({ visible: true }).first().click();
-      if (await page.getByTestId(MENU[name]).waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
-      if (i === 2) throw new Error(`the map menu did not open for ${name}`);
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(500);
-    }
+    await openMenu();
     await page.getByTestId(MENU[name]).click();
     return;
   }
   const t = page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).first();
+  // Pages from the map's menu sit over the bar on a blur: close them first.
+  await closeSheets();
   for (let i = 0; i < 3 && !(await t.isVisible()); i++) {
     await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
     await page.waitForTimeout(300);
@@ -268,13 +287,16 @@ try {
   step('replay from the flights list plays to the end, with a stamp drop at each new airport');
 
   await tab('My map');
-  await page.getByText('72 hexes flown').waitFor();
+  // Just the map on My map: the explorer level moved to Profile.
+  await page.locator('[data-hex-count="72"]').first().waitFor({ state: 'attached' });
+  if (await page.getByTestId('hex-total').count()) throw new Error('no card on the personal map once it has hexes');
   await page.waitForTimeout(1500);
   if (process.env.DEBUG_MAP) console.log(await page.evaluate(() => { const d = document.querySelector('[data-hex-count]') as HTMLElement; const c = d?.querySelector('canvas'); return JSON.stringify({ count: d?.dataset.hexCount, w: d?.clientWidth, h: d?.clientHeight, cw: c?.width, ch: c?.height }); }));
   await shot('3-map');
   step('personal map shows 72 hexes');
   const labels = await page.getByTestId('region-label').count();
-  if (labels !== gameConfig.regions.areas.length) throw new Error(`expected ${gameConfig.regions.areas.length} region labels: ${labels}`);
+  // Only regions in or near the view get a name, so hundreds of regions stay quick.
+  if (labels < 1 || labels > 151 || labels >= gameConfig.regions.areas.length) throw new Error(`expected some region labels near the view, not all ${gameConfig.regions.areas.length}: ${labels}`);
   await page.getByRole('button', { name: 'Crossfield region', exact: true }).click();
   await page.getByTestId('region-name').filter({ hasText: 'Crossfield' }).waitFor();
   const mineText = (await page.getByTestId('region-mine').textContent()) ?? '';
@@ -283,11 +305,16 @@ try {
   await page.waitForTimeout(1000);
   await shot('3b-region');
   await page.getByRole('button', { name: 'Close region', exact: true }).click();
-  await page.getByTestId('hex-total').waitFor();
+  await page.getByTestId('region-card').waitFor({ state: 'detached' });
+  // Zoomed in, the faint hex grid fades in under the flown hexes.
+  for (let i = 0; i < 4; i++) { await page.mouse.move(200, 420); await page.mouse.wheel(0, -500); await page.waitForTimeout(250); }
+  await page.waitForTimeout(1500);
+  await shot('3c-grid');
   step(`regions: ${labels} separate areas with borders; tapped Crossfield: flown ${m[1]} of its ${m[2]} hexes`);
 
   await tab('Profile');
   await page.getByTestId('lifetime-stats').getByText('72', { exact: true }).waitFor();
+  await page.getByTestId('explorer-level').getByText('18 new hexes to level 4').waitFor();
   // A short bio, filtered like names.
   await page.getByTestId('bio').click();
   await page.getByTestId('bio-input').fill('Sh1t landings only');
@@ -333,7 +360,8 @@ try {
   if ((await page.getByTestId('stamp').count()) !== 2) throw new Error('passport should show 2 stamps');
   await page.getByText('Red Deer Regional Airport').last().waitFor();
   await shot('4-airports');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('sheet-veil').click({ position: { x: 200, y: 20 } }); // tapping the blur goes back
+  await SHEETS.first().waitFor({ state: 'detached' });
   await page.getByTestId('lifetime-stats').waitFor();
   step('airport stamps (passport, from Profile): CYBW and CYQF');
 
@@ -342,8 +370,7 @@ try {
   const meId = (await db.query<{ id: string }>('select id from auth.users where email = $1', [email])).rows[0]!.id;
   await tab('My map');
   await page.getByTestId('map-menu-dot').waitFor();
-  await page.getByTestId('map-menu').click();
-  await page.getByTestId('menu-shop').waitFor();
+  await openMenu();
   await page.waitForTimeout(600);
   await shot('12c-map-menu');
   await page.getByTestId('menu-challenges').click();
@@ -480,7 +507,7 @@ try {
   await page.getByTestId('map-mode').getByRole('button', { name: 'Club', exact: true }).click();
   await page.getByText(/club hexes|No club hexes/).first().waitFor();
   await page.getByTestId('map-mode').getByRole('button', { name: 'Personal', exact: true }).click();
-  await page.getByText('72 hexes flown').waitFor();
+  await page.getByTestId('hex-total').waitFor({ state: 'detached' });
   step('map toggle: ranked shows our 72 hexes owned, club and personal switch');
 
   // My hexes (from Profile): this month is empty; November holds the 72 from the flight.
@@ -602,7 +629,7 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByTestId('following').getByText('Bee Instructor').waitFor();
   await shot('17-find-pilots');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await closeSheets();
   await pickFilter('board-scope', 'Following');
   await page.getByText('Bee Instructor', { exact: true }).waitFor({ timeout: 10000 });
   step('find pilots: hidden until they opt in; searched, opened the public profile (no private details), followed; Following board');

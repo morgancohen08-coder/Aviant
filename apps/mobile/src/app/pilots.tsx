@@ -7,7 +7,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Emblem from '../components/Emblem';
-import { Card, Column, ErrorText, Icon, P, Screen, Section, TopBar } from '../components/ui';
+import { Card, Column, ErrorText, Icon, P, Section } from '../components/ui';
+import Sheet from '../components/Sheet';
 import { supabase } from '../lib/supabase';
 import { colors, radius, space, type } from '../theme';
 
@@ -31,8 +32,7 @@ export default function Pilots() {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <Screen>
-      <TopBar title="Find pilots" onBack={() => (router.canGoBack() ? router.back() : router.replace('/boards'))} />
+    <Sheet title="Find pilots" testID="pilots-sheet">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, margin: space.lg, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line }}>
@@ -55,7 +55,7 @@ export default function Pilots() {
           </Section>
         </Column>
       </ScrollView>
-    </Screen>
+    </Sheet>
   );
 }
 
