@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   schedule: [{ cron: '0 12 * * 1' }]
   push:
-    paths: ['packages/core/src/registry.ts', 'packages/core/src/airports.ts', 'packages/core/src/csv.ts', 'scripts/import-*.ts', '.github/workflows/reference-data.yml']
+    paths: ['packages/core/src/registry.ts', 'packages/core/src/airports.ts', 'packages/core/src/runways.ts', 'scripts/make-runways.ts', 'packages/core/src/csv.ts', 'scripts/import-*.ts', '.github/workflows/reference-data.yml']
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -18,6 +18,8 @@ jobs:
         run: |
           curl -fsSL -o /tmp/airports.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv
           npx tsx -e "import {readFileSync} from 'node:fs'; import {parseOurAirports} from './packages/core/src/index.ts'; const a = parseOurAirports(readFileSync('/tmp/airports.csv','utf8')); console.log(a.length, 'airports'); if (a.length < 10000 || !a.find(x => x.ident === 'CYBW')) process.exit(1);"
+      - name: OurAirports runways
+        run: npm run runways
       - name: FAA register
         run: |
           curl -fsSL -A "Mozilla/5.0" -o /tmp/faa.zip https://registry.faa.gov/database/ReleasableAircraft.zip

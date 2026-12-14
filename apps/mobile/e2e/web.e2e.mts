@@ -69,13 +69,18 @@ const step = (s: string) => console.log(`✓ ${s}`);
 const MENU: Record<string, string> = { Challenges: 'menu-challenges', Shop: 'menu-shop' };
 const tab = async (name: string): Promise<void> => {
   if (MENU[name]) {
+    // The map can still be settling after the tab switch (CI has missed the
+    // first tap on the menu): open it again until its items are up.
     await tab('My map');
-    // The menu can still be settling from a screen change: open it again if the items don't fan out.
     for (let i = 0; ; i++) {
-      await page.getByTestId('map-menu').click();
-      try { await page.getByTestId(MENU[name]).click({ timeout: 5000 }); return; } catch (e) { if (i >= 2) throw e; }
+      await page.getByTestId('map-menu').filter({ visible: true }).first().click();
+      if (await page.getByTestId(MENU[name]).waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+      if (i === 2) throw new Error(`the map menu did not open for ${name}`);
+      await page.keyboard.press('Escape');
       await page.waitForTimeout(500);
     }
+    await page.getByTestId(MENU[name]).click();
+    return;
   }
   const t = page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).first();
   for (let i = 0; i < 3 && !(await t.isVisible()); i++) {
@@ -119,19 +124,29 @@ try {
   if (!NAME_RE.test(pickedName) || pickedName === firstName) throw new Error(`the dice should make a new name: ${pickedName}`);
   if (!(await page.getByTestId('welcome-accept').isDisabled())) throw new Error('home airport is required');
   await shot('1b-welcome');
-  // Setup on the welcome screen: an unknown home airport is refused, then a
-  // real one is saved; both public switches stay off (private by default).
-  await page.getByTestId('welcome-home').fill('ZZZZ9');
-  await page.getByTestId('welcome-accept').click();
-  await page.getByText("We couldn't find ZZZZ9").waitFor({ timeout: 10000 });
-  await page.getByTestId('welcome-home').fill('cybw');
+  // Setup on the welcome screen: the home airport is picked from a list
+  // (nothing for a made-up code; bigger, nearer airports first), then saved;
+  // both public switches stay off (private by default).
+  await page.getByTestId('welcome-home-input').fill('ZZZZ9');
+  await page.waitForTimeout(800);
+  if (await page.getByTestId('welcome-home-results').count()) throw new Error('a made-up code should match nothing');
+  if (!(await page.getByTestId('welcome-accept').isDisabled())) throw new Error('typed text alone is not a home airport');
+  await page.getByTestId('welcome-home-input').fill('c');
+  await page.getByTestId('welcome-home-option-CYYC').waitFor({ timeout: 10000 });
+  const firstOption = await page.getByTestId('welcome-home-results').locator('[data-testid^="welcome-home-option-"]').first().getAttribute('data-testid');
+  if (firstOption !== 'welcome-home-option-CYYC') throw new Error(`"C" should list Calgary International first, got ${firstOption}`);
+  await page.getByTestId('welcome-home-input').fill('cyb');
+  await page.getByTestId('welcome-home-option-CYBW').waitFor();
+  await shot('1c-welcome-airport');
+  await page.getByTestId('welcome-home-option-CYBW').click();
+  await page.getByTestId('welcome-home-picked').filter({ hasText: 'CYBW' }).waitFor();
   await page.getByTestId('welcome-accept').click();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
   {
     const { rows: [p] } = await db.query("select p.home_airport, p.competitive_opt_in, p.discoverable, p.display_name from public.profiles p join auth.users u on u.id = p.id where u.email = $1", [email]);
     if (p?.home_airport !== 'CYBW' || p.competitive_opt_in || p.discoverable || p.display_name !== pickedName) throw new Error(`welcome setup saved ${JSON.stringify(p)}`);
   }
-  step(`signed up: random name ${pickedName}, home airport required (unknown code refused), still private; landed on an empty personal map`);
+  step(`signed up: random name ${pickedName}, home airport picked from the list (C lists CYYC first; made-up codes match nothing), still private; landed on an empty personal map`);
 
   // Before opting in, the ranked map says why it's empty and offers the switch.
   await page.getByTestId('map-mode').getByRole('button', { name: 'Ranked', exact: true }).click();
@@ -146,8 +161,13 @@ try {
 
   await openSettings();
   await page.getByLabel('Display name', { exact: true }).fill('E2E Pilot');
+  // A home airport only this run uses, so the home boards show only us.
   const apt = `E${Date.now() % 100000}`;
-  await page.getByLabel('Home airport (e.g. CYBW)').fill(apt);
+  await db.query(`insert into public.airports (ident, name, type, country, lat, lon) values ($1, 'E2E Field', 'small_airport', 'CA', 51.1, -114.37) on conflict (ident) do nothing`, [apt]);
+  await page.getByTestId('settings-home-picked').filter({ hasText: 'CYBW' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('settings-home-clear').click();
+  await page.getByTestId('settings-home-input').fill(apt);
+  await page.getByTestId(`settings-home-option-${apt}`).click();
   // Already on from the map: Profile shows it (and Save keeps it).
   if (!(await page.getByRole('switch', { name: 'Show me on the competitive map and boards' }).isChecked())) throw new Error('opt-in from the map not shown in Settings');
   await page.getByTestId('save-profile').click();

@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre runs its web worker from a separate file that the bundler can't
 // inline; scripts/copy-map-worker.mjs copies it into public/.
-import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike } from 'maplibre-gl';
+import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type LayerSpecification, type LngLatBoundsLike } from 'maplibre-gl';
 
 setWorkerUrl('/maplibre-gl-worker.mjs');
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,6 +10,8 @@ import { View } from 'react-native';
 import { colors } from '../theme';
 import { bounds, DASHED_FILTER, gridGeoJSON, HEX_LINE_OPACITY, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import RegionLabel from './RegionLabel';
+import { RUNWAY_DATA } from '../lib/runwayData';
+import { runwayLayers } from '../lib/runways';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
 
@@ -84,6 +86,9 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': expr(hexFill()), 'fill-opacity': expr(HEX_OPACITY) } });
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY) } });
         m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY), 'line-dasharray': [2, 1.5] } });
+        // Cartoon airport diagrams: runways above the hexes, under the reveal's route.
+        m.addSource('runways', { type: 'geojson', data: RUNWAY_DATA, maxzoom: 14 });
+        for (const l of runwayLayers()) m.addLayer({ ...l, source: 'runways' } as LayerSpecification);
         m.addSource('overlay', { type: 'geojson', data: over });
         m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': colors.text, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
         m.addLayer({ id: 'airports', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'airport'], paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'isNew'], colors.fresh, colors.card], 'circle-stroke-color': colors.text, 'circle-stroke-width': 2.5 } });
