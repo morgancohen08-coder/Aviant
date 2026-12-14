@@ -454,6 +454,15 @@ try {
   await shot('5b-board-sheet');
   if (await page.getByTestId('board-category-sheet').getByRole('button', { name: /hours/i }).count()) throw new Error('there must be no hours board');
   await page.getByTestId('board-category-sheet').getByRole('button', { name: 'Days flown', exact: true }).click();
+  await page.getByTestId('board-category-sheet').waitFor({ state: 'detached' });
+  // A wide window (tablet, desktop web): the same pills and sheet.
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.waitForTimeout(500);
+  await shot('5c-boards-wide');
+  await pickFilter('board-time', 'This month');
+  await page.getByTestId('board-time').filter({ hasText: 'This month' }).waitFor();
+  await page.setViewportSize({ width: 400, height: 820 });
+  await page.waitForTimeout(500);
   await page.getByTestId('board-kind').getByRole('button', { name: 'Club', exact: true }).click();
   await pickFilter('board-category', 'Hexes held');
   await page.getByTestId('board-category').filter({ hasText: 'Hexes held' }).waitFor();
