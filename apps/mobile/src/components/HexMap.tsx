@@ -1,8 +1,8 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, useTunedStyle } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import RunwayLayer from './RunwayLayer';
@@ -25,6 +25,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const keeper = useRef(gridKeeper()).current;
   const [view, setView] = useState<[number, number, number, number] | null>(null);
   const shown = new Set(labelsInView(regions, view, selectedRegion));
+  // Borders only for regions in or near the view.
+  const outlines = useMemo(() => outlinesInView(regions, view, selectedRegion).data, [regions, view?.join(), selectedRegion]);
   const [grid, setGrid] = useState<object>({ type: 'FeatureCollection', features: [] });
   // Fly to a region when asked.
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         </GeoJSONSource>
         <Camera ref={camera} initialViewState={b ? { bounds: b, padding: pad } : { center: [HOME_VIEW.lon, HOME_VIEW.lat], zoom: HOME_VIEW.zoom }} />
         {regions?.length ? (
-          <GeoJSONSource id="regions" data={regionsGeoJSON(regions) as GeoJSON.FeatureCollection}>
+          <GeoJSONSource id="regions" data={outlines as GeoJSON.FeatureCollection}>
             <Layer type="fill" id="region-fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRegion ?? ''], 0.08, 0] as never }} />
             <Layer type="line" id="region-casing" paint={{ 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH as never }} />
             <Layer type="line" id="region-line" paint={{ 'line-color': colors.accent, 'line-opacity': REGION_LINE_OPACITY, 'line-width': REGION_LINE_WIDTH as never, 'line-dasharray': [3, 2] }} />

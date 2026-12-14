@@ -1,6 +1,8 @@
 import type { Airport } from './airports.ts';
 import { parseCsvObjects } from './csv.ts';
 import { distanceKm, FT_PER_M } from './geo.ts';
+import { gameConfig } from './config.ts';
+import { nearAnyRegion } from './regions.ts';
 
 /**
  * Runways for the map's cartoon airport diagrams, from the OurAirports
@@ -149,5 +151,5 @@ export function runwaysGeoJSON(runways: Runway[]) {
  */
 export function inMapCoverage(a: { lat: number; lon: number }, reach: { lat: number; lon: number; nm: number }, regions: readonly { lat: number; lon: number }[], marginKm = 40): boolean {
   if (distanceKm(a, reach) <= reach.nm * 1.852) return true;
-  return regions.some((r) => distanceKm(a, r) <= marginKm);
+  return regions === gameConfig.regions.areas ? nearAnyRegion(a, marginKm) : regions.some((r) => distanceKm(a, r) <= marginKm);
 }

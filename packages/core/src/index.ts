@@ -23,7 +23,7 @@ export { parseCsv, parseCsvObjects } from './csv.ts';
 export { parseRunways, runwaysGeoJSON, runwaySurface, identHeading, inMapCoverage, type Runway, type RunwaySurface } from './runways.ts';
 export { parseOurAirports, groundStops, nearestAirport, airportClimbCheck, type Airport, type GroundStop } from './airports.ts';
 export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMaster, parseCcar, type RegistryAircraft, type FaaRef } from './registry.ts';
-export { regionCells, regionOutline, regionBounds, weekStart, type Region } from './regions.ts';
+export { regionCells, regionOutline, regionBounds, regionOfCell, regionsInBox, nearAnyRegion, weekStart, type Region } from './regions.ts';
 export { planReveal, revealFrame, ROUTE_SHARE, type RevealInput, type RevealPlan, type RevealFrame, type RevealCell, type RevealAirport } from './reveal.ts';
 export { rankedReplay, clubReplay, type Touch, type RankedChange, type ClubCell } from './territory.ts';
 export * from './chat.ts';

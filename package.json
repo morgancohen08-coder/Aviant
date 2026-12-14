@@ -37,7 +37,8 @@
     "moderate": "tsx scripts/moderate.ts",
     "load": "tsx scripts/load-test.ts",
     "deploy:worker": "tsx scripts/deploy-worker.ts",
-    "cloud:app": "tsx scripts/cloud-app.ts"
+    "cloud:app": "tsx scripts/cloud-app.ts",
+    "regions:na": "tsx scripts/make-regions-na.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

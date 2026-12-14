@@ -1,4 +1,4 @@
-import { cellsToGeoJSON, gridEdges, gameConfig, regionCells, regionOutline } from '@airspace/core';
+import { cellsToGeoJSON, gridEdges, gameConfig, regionOfCell, regionOutline, type Region } from '@airspace/core';
 
 /** Postgres stores H3 cells as bigint; we always select them as text (bigint overflows JS numbers). */
 export const textToH3 = (t: string) => BigInt(t).toString(16);
@@ -123,13 +123,13 @@ export const REGION_CASING_WIDTH = ['interpolate', ['linear'], ['zoom'], 6, 3.4,
 /** Most region names drawn at once; the nearest to the centre of the view win. */
 export const LABEL_MAX = 150;
 /** Regions whose names are worth drawing: in the view or a quarter of it beyond, nearest the centre first, plus the selected one. */
-export function labelsInView(regions: readonly MapRegion[] | undefined, view: Box | null, selected?: string | null): string[] {
+export function labelsInView(regions: readonly MapRegion[] | undefined, view: Box | null, selected?: string | null, max = LABEL_MAX): string[] {
   if (!regions?.length || !view) return selected ? [selected] : [];
   const [w, s, e, n] = view;
   const dx = (e - w) / 4, dy = (n - s) / 4, cx = (w + e) / 2, cy = (s + n) / 2;
   const near = regions.filter((r) => r.lon > w - dx && r.lon < e + dx && r.lat > s - dy && r.lat < n + dy);
   near.sort((a, z) => ((a.lon - cx) ** 2 + (a.lat - cy) ** 2) - ((z.lon - cx) ** 2 + (z.lat - cy) ** 2));
-  const ids = near.slice(0, LABEL_MAX).map((r) => r.id);
+  const ids = near.slice(0, max).map((r) => r.id);
   if (selected && !ids.includes(selected) && regions.some((r) => r.id === selected)) ids.push(selected);
   return ids;
 }
@@ -164,42 +164,63 @@ export function routeBounds(lines: [number, number][][]): [number, number, numbe
   return [w - pad, s - pad, e + pad, n + pad];
 }
 
-/** A named region drawn on the map: its border and where its label sits. */
-export interface MapRegion { id: string; name: string; lat: number; lon: number; outline: [number, number][][][] }
+/** A named region drawn on the map: where its label sits (its border is worked out when it comes into view). */
+export interface MapRegion { id: string; name: string; lat: number; lon: number }
 
-export function regionsGeoJSON(regions: MapRegion[]) {
+const outlines = new Map<string, [number, number][][][]>();
+const byId = new Map<string, Region>();
+/** A region's border, worked out the first time it's drawn and kept. */
+function outlineOf(id: string): [number, number][][][] {
+  let o = outlines.get(id);
+  if (!o) {
+    if (!byId.size) for (const r of gameConfig.regions.areas) byId.set(r.id, r);
+    const r = byId.get(id);
+    o = r ? regionOutline(r) : [];
+    outlines.set(id, o);
+  }
+  return o;
+}
+
+/** Borders of the given regions (callers pass only the ones in or near the view). */
+export function regionsGeoJSON(regions: readonly MapRegion[]) {
   return {
     type: 'FeatureCollection' as const,
-    features: regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id }, geometry: { type: 'MultiPolygon' as const, coordinates: r.outline } })),
+    features: regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id }, geometry: { type: 'MultiPolygon' as const, coordinates: outlineOf(r.id) } })),
   };
 }
 
-let regionList: MapRegion[] | null = null;
-/** Every region's border and label, worked out once. */
-export function mapRegions(): MapRegion[] {
-  regionList ??= gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lon: r.lon, outline: regionOutline(r) }));
-  return regionList;
+/** Most region borders drawn at once (nearest the centre of the view first). */
+export const OUTLINE_MAX = 500;
+/** Borders for the regions in or near a view [west, south, east, north], plus the selected one. */
+export function outlinesInView(regions: readonly MapRegion[] | undefined, view: Box | null, selected?: string | null) {
+  const ids = new Set(labelsInView(regions, view, selected, OUTLINE_MAX));
+  return { key: [...ids].sort().join(','), data: regionsGeoJSON((regions ?? []).filter((r) => ids.has(r.id))) };
 }
 
-let regionSet: Set<string> | null = null;
-/** All region hexes (H3 strings). */
-export function regionCellSet(): Set<string> {
-  regionSet ??= new Set(gameConfig.regions.areas.flatMap((r) => regionCells(r)));
-  return regionSet;
+let regionList: MapRegion[] | null = null;
+/** Every region's name and centre. */
+export function mapRegions(): MapRegion[] {
+  regionList ??= gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lon: r.lon }));
+  return regionList;
 }
 
 /**
  * Mark which hexes lie in a region, so the map can dim the rest. The reveal's
  * highlights (new to you, taken from someone) stay bright everywhere.
  */
+const inRegionMemo = new Map<string, boolean>();
+const inRegion = (cell: string) => {
+  let v = inRegionMemo.get(cell);
+  if (v === undefined) inRegionMemo.set(cell, (v = regionOfCell(cell) !== null));
+  return v;
+};
 export function markRegions(fc: HexFeatures): HexFeatures {
-  const inside = regionCellSet();
   return {
     ...fc,
     features: fc.features.map((f) => {
       const props = (f.properties ?? {}) as { cell?: string; kind?: string };
       if (props.kind === 'new' || props.kind === 'taken' || !props.cell) return f;
-      return { ...f, properties: { ...props, inRegion: inside.has(props.cell) } };
+      return { ...f, properties: { ...props, inRegion: inRegion(props.cell) } };
     }),
   } as HexFeatures;
 }

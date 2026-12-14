@@ -4,6 +4,23 @@ import { cellsInBox, gridEdges, distanceKm, gameConfig, regionBounds, regionCell
 import { ALBERTA, NO_REGIONS, insidePolygon } from '../src/alberta.ts';
 import { WEST_AREAS } from '../src/regions-west.ts';
 import { WEST_NO_REGIONS, WEST_OF_LON } from '../src/west.ts';
+import { CANADA_AREAS, CANADA_KEEP_OUT } from '../src/regions-canada.ts';
+import { CANADA_EAST_NO_REGIONS, US_NO_REGIONS } from '../src/north-america.ts';
+import { regionOfCell, regionsInBox } from '../src/regions.ts';
+
+/** Pairs of regions whose centres are within `km`, found through a coarse grid (thousands of regions). */
+function closePairs<T extends { lat: number; lon: number }>(items: readonly T[], km: number): [T, T][] {
+  const grid = new Map<string, T[]>();
+  for (const it of items) { const k = `${Math.floor(it.lat)}:${Math.floor(it.lon)}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(it); }
+  const out: [T, T][] = [];
+  for (const a of items) {
+    const span = Math.abs(a.lat) > 70 ? 6 : Math.abs(a.lat) > 60 ? 3 : 2;
+    for (let i = Math.floor(a.lat) - 1; i <= Math.floor(a.lat) + 1; i++) for (let j = Math.floor(a.lon) - span; j <= Math.floor(a.lon) + span; j++) {
+      for (const b of grid.get(`${i}:${j}`) ?? []) if (a !== b && distanceKm(a, b) < km) out.push([a, b]);
+    }
+  }
+  return out;
+}
 
 describe('regions', () => {
   const areas = gameConfig.regions.areas;
@@ -12,7 +29,15 @@ describe('regions', () => {
     expect(areas.find((a) => a.id === 'bragg-creek')!.name).toBe('Elbow Springs');
     expect(new Set(areas.map((a) => a.id)).size).toBe(areas.length);
     expect(new Set(areas.map((a) => a.name)).size).toBe(areas.length);
+    const generated = new Set<string>(CANADA_AREAS.map((a) => a.id));
     for (const a of areas) {
+      if (generated.has(a.id)) {
+        // French and Indigenous names keep their accents, hyphens and apostrophes ("Rivière-au-Tonnerre", "Lutselk'e").
+        expect(a.name).toMatch(/^\p{Lu}[\p{L}'.-]*( [\p{L}'.-]+)*$/u);
+        expect(a.name).not.toMatch(/[/&,]| and /);
+        expect(a.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+        continue;
+      }
       // One place: capitalised words ("Fort Macleod", "Lac La Biche", "St. Paul", "Fort McPherson"), never two names joined.
       expect(a.name).toMatch(/^(Mc)?[A-Z][a-z]*\.?( (Mc)?[A-Z][a-z]+\.?)*$/);
       expect(a.name).not.toMatch(/[-/&,]| and /);
@@ -30,10 +55,10 @@ describe('regions', () => {
         expect(a.lon, a.name).toBeLessThan(WEST_OF_LON);
         expect(a.lon < -123.25 || a.lat - a.km / 111 >= 49, a.name).toBe(true);
         for (const z of WEST_NO_REGIONS) expect(distanceKm(a, z), `${a.name} in ${z.name}`).toBeGreaterThan(z.km);
-      } else if (!insidePolygon(a, ALBERTA)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
-      for (const o of areas) if (o !== a) expect(distanceKm(a, o) - a.km - o.km, `${a.name} / ${o.name}`).toBeGreaterThan(3);
+      } else if (!insidePolygon(a, ALBERTA) && !CANADA_AREAS.includes(a)) expect(distanceKm(reach, a) + a.km, a.name).toBeLessThanOrEqual(reach.nm * 1.852);
       for (const z of NO_REGIONS) expect(insidePolygon(a, z.polygon), `${a.name} in ${z.name}`).toBe(false);
     }
+    for (const [a, o] of closePairs(areas, 60)) expect(distanceKm(a, o) - a.km - o.km, `${a.name} / ${o.name}`).toBeGreaterThan(3);
     // From the border to the Northwest Territories.
     for (let lat = 49; lat < 59; lat++) {
       expect(areas.some((a) => insidePolygon(a, ALBERTA) && a.lat >= lat && a.lat < lat + 1), `${lat}°N`).toBe(true);
@@ -44,6 +69,42 @@ describe('regions', () => {
     }
     expect(WEST_AREAS.some((a) => a.lat > 60 && a.lon < -124)).toBe(true); // Yukon
     expect(WEST_AREAS.some((a) => a.lat > 68)).toBe(true); // Arctic coast
+  });
+
+  it('covers the rest of Canada the same way, clear of parks, ranges and the US', () => {
+    expect(CANADA_AREAS.length).toBeGreaterThan(300);
+    const west = new Set<string>(WEST_AREAS.map((a) => a.id));
+    for (const a of CANADA_AREAS) {
+      expect(west.has(a.id)).toBe(false);
+      expect(insidePolygon(a, ALBERTA), a.name).toBe(false);
+      for (const z of [...WEST_NO_REGIONS, ...CANADA_EAST_NO_REGIONS, ...US_NO_REGIONS]) expect(distanceKm(a, z), `${a.name} in ${z.name}`).toBeGreaterThan(z.km);
+    }
+    // Every province east of Winnipeg, from the border to the north.
+    const has = (s: number, w: number, n: number, e: number) => CANADA_AREAS.some((a) => a.lat >= s && a.lat < n && a.lon >= w && a.lon < e);
+    expect(has(49, -97, 52, -95), 'Manitoba east of Winnipeg').toBe(true);
+    expect(has(42, -83, 45, -76), 'southern Ontario').toBe(true);
+    expect(has(48, -92, 51, -80), 'northern Ontario').toBe(true);
+    expect(has(45, -75, 48, -70), 'southern Quebec').toBe(true);
+    expect(has(48, -80, 56, -60), 'northern Quebec').toBe(true);
+    expect(has(45, -68, 48, -64), 'New Brunswick').toBe(true);
+    expect(has(43.5, -66.5, 47, -60), 'Nova Scotia').toBe(true);
+    expect(has(46, -64.5, 47.1, -62), 'Prince Edward Island').toBe(true);
+    expect(has(46.5, -60, 52, -52), 'Newfoundland').toBe(true);
+    expect(has(52, -68, 60, -55), 'Labrador').toBe(true);
+    expect(has(62, -95, 75, -60), 'Nunavut east').toBe(true);
+    // Cities and their airports stay out.
+    for (const [name, lat, lon] of [['Toronto', 43.65, -79.38], ['Montréal', 45.5, -73.57], ['Ottawa', 45.42, -75.7], ['Québec', 46.81, -71.21], ['Halifax', 44.65, -63.57]] as const) {
+      expect(regionOfCell(latLngToCell(lat, lon, gameConfig.hex.resolution)), name).toBeNull();
+      expect(CANADA_KEEP_OUT.some((k) => distanceKm(k, { lat, lon }) < k.km), name).toBe(true);
+    }
+  });
+
+  it('finds the region of a hex and the regions in a box without looking at every region', () => {
+    for (const r of areas.filter((_, i) => i % 25 === 0)) {
+      for (const c of regionCells(r).slice(0, 5)) expect(regionOfCell(c)?.id).toBe(r.id);
+      expect(regionsInBox([r.lon - 0.01, r.lat - 0.01, r.lon + 0.01, r.lat + 0.01]).map((x) => x.id)).toContain(r.id);
+    }
+    expect(regionOfCell(latLngToCell(51.4, -113.8, gameConfig.hex.resolution))).toBeNull(); // between Crossfield and Beiseker
   });
 
   it('keeps each region a disc around its centre at the game resolution, never overlapping another', () => {
