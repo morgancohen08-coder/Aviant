@@ -300,12 +300,6 @@ export const gameConfig = {
      * nobody farms empty strips or quiet corners.
      */
     minContenders: 2,
-    /** Titles for 1st, 2nd and 3rd; each pilot picks a form. */
-    titles: {
-      king: ['King', 'Prince', 'Duke'],
-      queen: ['Queen', 'Princess', 'Duchess'],
-      neutral: ['Monarch', 'Heir', 'Noble'],
-    },
   },
 } as const;
 

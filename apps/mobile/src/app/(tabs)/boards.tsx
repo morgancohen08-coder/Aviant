@@ -6,7 +6,7 @@
  * Zulu day and "Distance" is the tapered, class-weighted distance, so long days
  * never pull ahead.
  */
-import { crownTitle, emblemOrDefault, gameConfig, type TitleStyle } from '@airspace/core';
+import { emblemOrDefault, gameConfig } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -38,7 +38,7 @@ const PERIODS: { value: Period; label: string }[] = [
 ];
 
 interface Row { rank: number; name: string; value: number; is_me: boolean; emblem: unknown; seed: string | null; members: number | null }
-interface Standing { place: number; display_name: string; title_style: TitleStyle; score: number; is_me: boolean; emblem?: unknown; seed?: string }
+interface Standing { place: number; display_name: string; score: number; is_me: boolean; emblem?: unknown; seed?: string }
 
 const MEDAL = ['#E8B10A', '#A7B0BE', '#C7834A'];
 
@@ -162,7 +162,7 @@ export default function Leaderboards() {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
                     <Emblem emblem={emblemOrDefault(s.emblem, s.seed ?? s.display_name)} name={s.display_name} size={38} ring={colors.card} />
                     <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
-                      {crownTitle(s.place, s.title_style)} {s.display_name}{s.is_me ? ' (you)' : ''}
+                      #{s.place} {s.display_name}{s.is_me ? ' (you)' : ''}
                     </Text>
                     <Text style={{ color: colors.muted, fontWeight: '700' }}>{Number(s.score).toFixed(1)} hex-days</Text>
                   </Pressable>
