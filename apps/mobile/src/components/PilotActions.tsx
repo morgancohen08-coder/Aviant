@@ -32,7 +32,7 @@ export default function PilotActions({ target, onClose, onBlocked }: { target: T
     setBusy(true); setError('');
     const e = await setBlocked(target.seed, true);
     setBusy(false);
-    if (e) setError(e); else { onBlocked?.(); setDone(`${target.name} is hidden from your boards. Undo it in Profile › Blocked pilots.`); }
+    if (e) setError(e); else { onBlocked?.(); setDone(`${target.name} is blocked: you won't see each other on boards, in posts or in messages. Undo it in Settings › Blocked pilots.`); }
   };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
@@ -55,7 +55,7 @@ export default function PilotActions({ target, onClose, onBlocked }: { target: T
               <Field label="Anything we should know? (optional)" value={note} onChangeText={setNote} maxLength={500} />
               <Button testID="report-name" icon="flag-outline" kind="plain" title={target.kind === 'club' ? 'Report club name' : 'Report name or bio'} onPress={() => report('name')} disabled={busy} />
               {target.kind === 'pilot' ? <Button testID="report-cheating" icon="alert-circle-outline" kind="plain" title="Report suspected cheating" onPress={() => report('cheating')} disabled={busy} /> : null}
-              {target.kind === 'pilot' ? <Button testID="block-pilot" icon="eye-off-outline" kind="plain" title="Block (hide from my boards)" onPress={block} disabled={busy} /> : null}
+              {target.kind === 'pilot' ? <Button testID="block-pilot" icon="eye-off-outline" kind="plain" title="Block" onPress={block} disabled={busy} /> : null}
               <Button title="Cancel" kind="plain" onPress={close} />
               <ErrorText>{error}</ErrorText>
             </>

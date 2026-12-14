@@ -31,7 +31,7 @@ describe.runIf(cfg)('flight posts (local Supabase)', () => {
 
   async function pilotWithFlight(registration = 'C-GPST') {
     const p = await env.newPilot();
-    await p.client.from('profiles').update({ discoverable: true }).eq('id', p.id);
+    await p.client.from('profiles').update({ discoverable: true, private_account: false }).eq('id', p.id);
     const { flightId } = await env.upload(p, 'cybw-cyqf.gpx', registration);
     await runUntilEmpty(deps);
     return { ...p, flightId, seed: await md5(p.id) };
