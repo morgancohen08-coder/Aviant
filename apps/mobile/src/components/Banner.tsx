@@ -4,27 +4,49 @@
  * banner colour replaces the gradient. Original simple shapes, drawn as SVG.
  */
 import { colourStops, frameLook, type FrameLook } from '@airspace/core';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Svg } from 'react-native-svg';
 import { colors, radius } from '../theme';
 
 const W = 360, H = 170;
 
-function Trim({ look }: { look: FrameLook }) {
+/** Metal for the wings designs: a shine from light to dark, and a dark edge so they read on any colour. */
+const METALS = {
+  bronze: { light: '#F3C08A', mid: '#C9803F', dark: '#8A4E1E', edge: '#5A2F0E' },
+  silver: { light: '#FFFFFF', mid: '#C9D1DC', dark: '#8D98A8', edge: '#4A5462' },
+  gold: { light: '#FFF4B0', mid: '#F2C230', dark: '#B07F00', edge: '#6B4A00' },
+} as const;
+
+function Trim({ look, id }: { look: FrameLook; id: string }) {
   const ink = 'rgba(255,255,255,0.85)';
   const cx = W / 2, cy = H / 2;
   switch (look.trim) {
     case 'wings': {
-      // Two swept wings either side of the emblem, three feathers each.
+      // Two swept wings either side of the emblem, drawn in their own metal (bronze, silver or gold)
+      // with a dark edge, so they keep their rank under any banner colour. Higher ranks add feathers,
+      // and gold adds a star above, so the three differ in shape too, not only in colour.
+      const m = METALS[look.metal ?? 'silver'];
+      const feathers = look.metal === 'gold' ? 5 : look.metal === 'silver' ? 4 : 3;
       const wing = (dir: 1 | -1) => (
         <G key={dir}>
-          {[0, 1, 2].map((i) => (
-            <Path key={i} d={`M ${cx + dir * 66} ${cy - 6 + i * 13} q ${dir * 46} ${-18 + i * 4} ${dir * (92 - i * 18)} ${-26 + i * 10} q ${dir * -30} ${22 - i * 3} ${dir * -(92 - i * 18)} ${34 - i * 8} z`} fill={ink} opacity={0.9 - i * 0.2} />
-          ))}
+          {Array.from({ length: feathers }, (_, i) => {
+            const k = (i * 3) / Math.max(1, feathers - 1);
+            return <Path key={i} d={`M ${cx + dir * 66} ${cy - 10 + k * 13} q ${dir * 46} ${-18 + k * 4} ${dir * (96 - k * 18)} ${-26 + k * 10} q ${dir * -30} ${22 - k * 3} ${dir * -(96 - k * 18)} ${34 - k * 8} z`}
+              fill={`url(#${id}-metal)`} stroke={m.edge} strokeWidth={1.4} strokeLinejoin="round" />;
+          })}
         </G>
       );
-      return <>{wing(1)}{wing(-1)}</>;
+      const star = (r: number) => Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + (k * Math.PI) / 5; const rr = k % 2 ? r * 0.45 : r; return `${cx + rr * Math.cos(a)},${22 + rr * Math.sin(a)}`; }).join(' ');
+      return <>
+        <Defs>
+          <LinearGradient id={`${id}-metal`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={m.light} /><Stop offset="0.5" stopColor={m.mid} /><Stop offset="1" stopColor={m.dark} />
+          </LinearGradient>
+        </Defs>
+        {wing(1)}{wing(-1)}
+        {look.metal === 'gold' ? <Polygon points={star(13)} fill={`url(#${id}-metal)`} stroke={m.edge} strokeWidth={1.4} strokeLinejoin="round" /> : null}
+      </>;
     }
     case 'stamps':
       return <>{[[40, 34, 22], [96, 128, 16], [300, 40, 18], [262, 130, 24], [330, 112, 12], [24, 120, 12]].map(([x, y, r], i) => (
@@ -122,24 +144,27 @@ function Trim({ look }: { look: FrameLook }) {
   }
 }
 
-export default function Banner({ frame, colour, children, testID }: { frame: string | null | undefined; colour?: string | null; children: ReactNode; testID?: string }) {
+export default function Banner({ frame, colour, children, testID, height = H }: { frame: string | null | undefined; colour?: string | null; children: ReactNode; testID?: string; height?: number }) {
+  // Each banner its own gradient id: several on one screen (the editor) would otherwise all share the first one's colours.
+  const id = `banner-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const look = frameLook(frame);
   const stops = colourStops(colour);
   const [a, b] = stops ?? look?.colors ?? [colors.accentSoft, colors.raised];
   const plain = !look && !stops;
   return (
-    <View testID={testID} style={{ borderRadius: radius.card, overflow: 'hidden', height: H, alignItems: 'center', justifyContent: 'center', borderWidth: plain ? 1 : 0, borderColor: colors.line }}>
+    <View testID={testID} style={{ borderRadius: radius.card, overflow: 'hidden', height, alignItems: 'center', justifyContent: 'center', borderWidth: plain ? 1 : 0, borderColor: colors.line }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute' }}>
         <Defs>
-          <LinearGradient id="banner" x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={a} />
             <Stop offset="1" stopColor={b} />
           </LinearGradient>
         </Defs>
-        <Rect x={0} y={0} width={W} height={H} fill="url(#banner)" />
-        {look ? <Trim look={look} /> : null}
+        <Rect x={0} y={0} width={W} height={H} fill={`url(#${id})`} />
+        {look ? <Trim look={look} id={id} /> : null}
       </Svg>
-      {children}
+      {/* Above the drawing: the svg is absolutely placed, so on web it would paint over plain children. */}
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 1 }}>{children}</View>
     </View>
   );
 }

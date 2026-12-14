@@ -6,12 +6,13 @@
 import FollowCounts from '../../components/FollowCounts';
 import { followCounts } from '../../lib/social';
 import { refreshBell } from '../../lib/notifications';
-import { COLOURS, explorerLevel, FRAMES, milestones, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
+import { explorerLevel, milestones, nextTitle, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { colors, radius, space, type } from '../../theme';
 import Banner from '../../components/Banner';
+import BannerEditor, { type BannerChoice } from '../../components/BannerEditor';
 import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import Emblem from '../../components/Emblem';
 import ShareStory from '../../components/ShareStory';
@@ -45,6 +46,7 @@ export default function Profile() {
   const [clubCode, setClubCode] = useState('');
   const [clubError, setClubError] = useState('');
   const [wearError, setWearError] = useState('');
+  const [editingBanner, setEditingBanner] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [stats, setStats] = useState<ProgressStats | null>(null);
   const [stamps, setStamps] = useState<StampRow[]>([]);
@@ -74,12 +76,19 @@ export default function Profile() {
     const { error: e } = await supabase.rpc('equip_reward', { p_title: next.title, p_frame: next.frame });
     if (e) { setWear(before); setWearError(e.message); }
   };
-  const wearColour = async (next: string | null) => {
-    setWearError('');
-    const before = colour;
-    setColour(next);
-    const { error: e } = await supabase.rpc('equip_banner_colour', { p_colour: next });
-    if (e) { setColour(before); setWearError(e.message); }
+  // The banner editor saves design and colour together; on any refusal nothing on screen changes.
+  const saveBanner = async (next: BannerChoice): Promise<string | null> => {
+    if (next.frame !== wear.frame) {
+      const { error: e } = await supabase.rpc('equip_reward', { p_title: wear.title, p_frame: next.frame });
+      if (e) return e.message;
+      setWear({ ...wear, frame: next.frame });
+    }
+    if (next.colour !== colour) {
+      const { error: e } = await supabase.rpc('equip_banner_colour', { p_colour: next.colour });
+      if (e) return e.message;
+      setColour(next.colour);
+    }
+    return null;
   };
 
   // Reloaded each time the tab opens.
@@ -134,7 +143,14 @@ export default function Profile() {
               </Pressable>
             ) : null}
             </View>
+            <Pressable testID="edit-banner" accessibilityRole="button" accessibilityLabel="Edit banner" onPress={() => setEditingBanner(true)} hitSlop={8}
+              style={{ position: 'absolute', top: space.sm, right: space.sm, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card }}>
+              <Icon name="pencil" size={15} color={colors.accentText} />
+            </Pressable>
           </Banner>
+          <BannerEditor open={editingBanner} value={{ frame: wear.frame, colour }} unlocked={unlocked} hint={lockHint}
+            onClose={() => setEditingBanner(false)} onSave={saveBanner}
+            preview={pilot ? <Emblem emblem={pilot.emblem} name={name || pilot.name} size={104} ring={colors.card} /> : null} />
         </View>
         <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
           {editingName ? (
@@ -223,24 +239,11 @@ export default function Profile() {
         ) : null}
 
         {stats ? (
-          <Section title="Wear">
+          <Section title="Title">
             <Card testID="wear">
-              <H>Title</H>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                 <Pick label="None" on={!wear.title} onPress={() => equip({ ...wear, title: null })} />
-                {TITLES.map((t) => <Pick key={t.id} testID={`title-${t.id}`} label={t.label} on={wear.title === t.id} locked={!unlocked.has(t.id)} onPress={() => equip({ ...wear, title: t.id })} />)}
-              </View>
-              <View style={{ height: space.lg }} />
-              <H>Banner design</H>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
-                <Pick label="Plain" on={!wear.frame} onPress={() => equip({ ...wear, frame: null })} />
-                {[...FRAMES].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id))).map((f) => <Pick key={f.id} testID={`frame-${f.id}`} label={f.label} swatch={f.look.colors} on={wear.frame === f.id} locked={!unlocked.has(f.id)} hint={lockHint(f.milestone)} onPress={() => equip({ ...wear, frame: f.id })} />)}
-              </View>
-              <View style={{ height: space.lg }} />
-              <H>Banner colour</H>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
-                <Pick label={wear.frame ? 'Design\'s own' : 'Default'} on={!colour} onPress={() => wearColour(null)} />
-                {[...COLOURS].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id))).map((c) => <Pick key={c.id} testID={c.id} label={c.label} swatch={c.colors} on={colour === c.id} locked={!unlocked.has(c.id)} hint={lockHint(c.milestone)} onPress={() => wearColour(c.id)} />)}
+                {TITLES.map((t) => <Pick key={t.id} testID={`title-${t.id}`} label={t.label} level={t.level} on={wear.title === t.id} locked={!unlocked.has(t.id)} hint={`explorer level ${t.level}`} onPress={() => equip({ ...wear, title: t.id })} />)}
               </View>
               <ErrorText>{wearError}</ErrorText>
             </Card>
@@ -333,7 +336,7 @@ function Achievement({ m, share }: { m: Milestone; share: Story | null }) {
 const MILESTONE_TITLES = new Map(milestones({ flights: 0, hexes: 0, airports: 0, months_flown: 0, km: 0, takeovers: 0, regions: 0, crew_flights: 0, in_club: false }).map((m) => [m.id, m.title]));
 const lockHint = (milestone: string) => MILESTONE_TITLES.get(milestone);
 
-function Pick({ label, on, locked, onPress, testID, swatch, hint }: { label: string; on: boolean; locked?: boolean; onPress: () => void; testID?: string; swatch?: [string, string]; hint?: string }) {
+function Pick({ label, on, locked, onPress, testID, swatch, hint, level }: { label: string; on: boolean; locked?: boolean; onPress: () => void; testID?: string; swatch?: [string, string]; hint?: string; level?: number }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={locked ? `${label} (locked${hint ? `, unlocks with ${hint}` : ''})` : label} accessibilityState={{ selected: on, disabled: !!locked }} aria-selected={on} disabled={locked} onPress={onPress}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1.5,
@@ -341,6 +344,7 @@ function Pick({ label, on, locked, onPress, testID, swatch, hint }: { label: str
       {swatch ? <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: swatch[0], borderWidth: 3, borderColor: swatch[1] }} /> : null}
       {locked ? <Icon name="lock-closed" size={12} color={colors.muted} /> : null}
       <Text style={{ fontWeight: '700', color: on ? colors.accent : colors.text }}>{label}</Text>
+      {level ? <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted }}>Lv {level}</Text> : null}
     </Pressable>
   );
 }
@@ -348,6 +352,7 @@ function Pick({ label, on, locked, onPress, testID, swatch, hint }: { label: str
 /** Progress to the next explorer level: a small badge and bar (it used to sit on the map; Morgan moved it here). */
 function ExplorerLevel({ hexes }: { hexes: number }) {
   const lvl = explorerLevel(hexes);
+  const upcoming = nextTitle(lvl.level);
   return (
     <View testID="explorer-level" accessible accessibilityLabel={`Explorer level ${lvl.level}, ${lvl.next - hexes} new hexes to level ${lvl.level + 1}`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.md }}>
@@ -356,6 +361,7 @@ function ExplorerLevel({ hexes }: { hexes: number }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{lvl.next - hexes} new hexes to level {lvl.level + 1}</Text>
+        {upcoming ? <Text testID="next-title" style={{ fontSize: 13, fontWeight: '700', color: colors.accent, marginTop: 2 }}>{upcoming.label} at level {upcoming.level}</Text> : null}
         <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 5 }}>
           <View style={{ height: 4, borderRadius: 2, width: `${Math.round(lvl.progress * 100)}%`, backgroundColor: colors.accent }} />
         </View>

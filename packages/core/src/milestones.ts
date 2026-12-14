@@ -66,6 +66,9 @@ export function nextUp(all: Milestone[]): Milestone[] {
  * 10·n² hexes in total, so early levels come quickly and later ones take
  * new country, not more hours over the same ground.
  */
+/** Hexes needed to reach a level. */
+export const levelHexes = (level: number) => 10 * (Math.max(1, level) - 1) ** 2;
+
 export function explorerLevel(hexes: number): { level: number; current: number; next: number; progress: number } {
   const level = Math.floor(Math.sqrt(Math.max(0, hexes) / 10)) + 1;
   const current = 10 * (level - 1) ** 2, next = 10 * level ** 2;
