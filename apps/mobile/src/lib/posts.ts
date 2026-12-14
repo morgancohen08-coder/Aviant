@@ -79,9 +79,12 @@ export async function publishPost(flightId: string, caption: string, showMap: bo
   }
 }
 
+/** Feed filters: everything you may see, routes near your home airport, or yours. */
+export type FeedScope = 'all' | 'near' | 'mine';
+
 /** A page of posts: the feed (no seed), one pilot's posts (seed), or one post (post). */
-export async function loadPosts(opts: { seed?: string; before?: string; post?: string } = {}): Promise<Post[]> {
-  const { data, error } = await supabase.rpc('feed', { p_seed: opts.seed ?? null, p_before: opts.before ?? null, p_limit: 20, p_post: opts.post ?? null });
+export async function loadPosts(opts: { seed?: string; before?: string; post?: string; scope?: FeedScope } = {}): Promise<Post[]> {
+  const { data, error } = await supabase.rpc('feed', { p_seed: opts.seed ?? null, p_before: opts.before ?? null, p_limit: 20, p_post: opts.post ?? null, p_scope: opts.scope ?? 'all' });
   if (error) throw new Error(error.message);
   return (data as Post[] | null) ?? [];
 }
