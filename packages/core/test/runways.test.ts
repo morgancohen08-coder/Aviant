@@ -59,15 +59,31 @@ describe('Runways for the map', () => {
     expect(inMapCoverage({ lat: 49.2, lon: -123.2 }, reach, [{ lat: 49.25, lon: -123.1 }])).toBe(true);
   });
 
-  it('writes one short line feature per runway', () => {
+  it('writes one short line per runway and its name just inside each end', () => {
     const fc = runwaysGeoJSON(at('CYBW'));
-    expect(fc.features[0]).toMatchObject({ properties: { a: 'CYBW', s: 'paved', w: 1 }, geometry: { type: 'LineString' } });
+    const lines = fc.features.filter((f) => f.geometry.type === 'LineString');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ properties: { a: 'CYBW', s: 'paved', w: 1 } });
+    const num = (n: string) => fc.features.find((f) => f.properties.n === n)!;
+    // 17 is landed on heading south, so it sits at the north end; 35 at the south end; 08 at the west end of 08/26.
+    const lat = (n: string) => (num(n).geometry.coordinates as [number, number])[1];
+    expect(lat('17')).toBeGreaterThan(lat('35'));
+    expect(lat('17')).toBeLessThan(51.11217); // inside the runway, not past its end
+    const lon = (n: string) => (num(n).geometry.coordinates as [number, number])[0];
+    expect(lon('08')).toBeLessThan(lon('26'));
+  });
+
+  it('names a runway end only when the data has a name for it', () => {
+    const r = { ...at('CYBW')[0]!, idents: ['', 'S'] as [string, string] };
+    expect(runwaysGeoJSON([r]).features.filter((f) => f.geometry.type === 'Point').map((f) => f.properties.n)).toEqual(['S']);
   });
 
   it('ships a map file for the whole coverage', () => {
     const shipped = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'apps', 'mobile', 'public', 'runways.json'), 'utf8'));
     const idents = new Set(shipped.features.map((f: { properties: { a: string } }) => f.properties.a));
     for (const a of ['CYBW', 'CYYC', 'CEN3', 'CYQF', 'CYXC', 'KGTF']) expect(idents.has(a)).toBe(true);
-    expect(shipped.features.length).toBeGreaterThan(400);
+    const lines = shipped.features.filter((f: { geometry: { type: string } }) => f.geometry.type === 'LineString');
+    expect(lines.length).toBeGreaterThan(400);
+    expect(shipped.features.filter((f: { properties: { n?: string } }) => f.properties.n).length).toBeGreaterThan(lines.length); // most runways have two named ends
   });
 });
