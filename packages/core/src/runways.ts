@@ -17,6 +17,8 @@ export interface Runway {
   ends: [[number, number], [number, number]];
   /** Drawn width factor: 1 for a 100 ft runway, between 0.7 and 1.5. */
   w: number;
+  /** Runway names at each end, as painted ("16", "34"; either may be empty). */
+  idents: [string, string];
   /** True when the ends were worked out from the airport point, heading and length (no surveyed ends). */
   approx: boolean;
 }
@@ -93,7 +95,7 @@ export function parseRunways(csv: string, airports: Map<string, Airport>): Runwa
   };
   const out: Runway[] = [];
   for (const x of raws) {
-    if (x.ends) { out.push({ airport: x.a.ident, surface: x.surface, ends: x.ends, w: round(x.w), approx: false }); continue; }
+    if (x.ends) { out.push({ airport: x.a.ident, surface: x.surface, ends: x.ends, w: round(x.w), idents: [x.le, x.he], approx: false }); continue; }
     let hdg = x.trueHdg;
     if (hdg === null) {
       const mag = identHeading(x.le) ?? (identHeading(x.he) !== null ? (identHeading(x.he)! + 180) % 360 : null);
@@ -102,7 +104,7 @@ export function parseRunways(csv: string, airports: Map<string, Airport>): Runwa
     }
     const km = ((Number.isFinite(x.lengthFt) && x.lengthFt > 0 ? x.lengthFt : 2000) / FT_PER_M) / 1000;
     const p1 = offset(x.a, hdg + 180, km / 2), p2 = offset(x.a, hdg, km / 2);
-    out.push({ airport: x.a.ident, surface: x.surface, ends: [[round(p1[0]), round(p1[1])], [round(p2[0]), round(p2[1])]], w: round(x.w), approx: true });
+    out.push({ airport: x.a.ident, surface: x.surface, ends: [[round(p1[0]), round(p1[1])], [round(p2[0]), round(p2[1])]], w: round(x.w), idents: [x.le, x.he], approx: true });
   }
   return out;
 }
@@ -114,16 +116,30 @@ function bearing(a: [number, number], b: [number, number]): number {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
-/** The map's runway layer data: one line per runway, properties kept short. */
+/** Where a runway's name sits: this share of the runway in from its end. */
+const NUMBER_INSET = 0.1;
+
+/**
+ * The map's runway layer data, properties kept short: one line per runway
+ * (`a` airport, `s` surface, `w` width factor), and a point just inside each
+ * end carrying the name painted there (`n`, e.g. 17 at the end you land on
+ * heading 170).
+ */
 export function runwaysGeoJSON(runways: Runway[]) {
-  return {
-    type: 'FeatureCollection' as const,
-    features: runways.map((r) => ({
-      type: 'Feature' as const,
-      properties: { a: r.airport, s: r.surface, w: r.w },
-      geometry: { type: 'LineString' as const, coordinates: r.ends },
-    })),
-  };
+  type F = { type: 'Feature'; properties: Record<string, string | number>; geometry: { type: 'LineString'; coordinates: [number, number][] } | { type: 'Point'; coordinates: [number, number] } };
+  const features: F[] = [];
+  for (const r of runways) {
+    features.push({ type: 'Feature', properties: { a: r.airport, s: r.surface, w: r.w }, geometry: { type: 'LineString', coordinates: r.ends } });
+    const [p, q] = r.ends;
+    const along = (from: [number, number], to: [number, number]): [number, number] =>
+      [round(from[0] + (to[0] - from[0]) * NUMBER_INSET), round(from[1] + (to[1] - from[1]) * NUMBER_INSET)];
+    r.idents.forEach((n, i) => {
+      if (!n.trim()) return;
+      features.push({ type: 'Feature', properties: { s: r.surface, n: n.trim() },
+        geometry: { type: 'Point', coordinates: i === 0 ? along(p, q) : along(q, p) } });
+    });
+  }
+  return { type: 'FeatureCollection' as const, features };
 }
 
 /**
