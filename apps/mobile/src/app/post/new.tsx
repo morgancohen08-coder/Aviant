@@ -5,9 +5,10 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { Button, Card, Column, ErrorText, Field, Icon, Loading, P, Screen, Section, TopBar } from '../../components/ui';
-import { aloft, loadPosts, MAX_CAPTION, MAX_PHOTOS, pickPhotos, publishPost, shrinkPhoto, type ReadyPhoto } from '../../lib/posts';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { CaptionBox, PhotoTiles, usePostPhotos } from '../../components/PostCompose';
+import { Button, Card, Column, ErrorText, Icon, Loading, P, Screen, Section, TopBar } from '../../components/ui';
+import { aloft, loadPosts, MAX_PHOTOS, publishPost } from '../../lib/posts';
 import { supabase } from '../../lib/supabase';
 import { colors, space, type } from '../../theme';
 
@@ -17,12 +18,11 @@ export default function NewPost() {
   const params = useLocalSearchParams<{ flight?: string; edit?: string }>();
   const [flight, setFlight] = useState<string | null>(params.flight ?? null);
   const [choices, setChoices] = useState<Postable[] | null>(null);
-  const [photos, setPhotos] = useState<ReadyPhoto[]>([]);
   const [caption, setCaption] = useState('');
   const [showMap, setShowMap] = useState(true);
-  const [preparing, setPreparing] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const { photos, preparing, add: addPhotos, remove: removePhoto } = usePostPhotos(setError);
   const [loaded, setLoaded] = useState(!params.edit);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
 
@@ -36,19 +36,6 @@ export default function NewPost() {
       supabase.rpc('postable_flights').then(({ data, error: e }) => { if (e) setError(e.message); setChoices((data as Postable[] | null) ?? []); });
     }
   }, [params.edit, params.flight]);
-
-  const addPhotos = async () => {
-    setError('');
-    const picked = await pickPhotos(MAX_PHOTOS - photos.length).catch((e) => { setError((e as Error).message); return null; });
-    if (!picked?.length) return;
-    setPreparing(true);
-    try {
-      const ready: ReadyPhoto[] = [];
-      for (const a of picked) ready.push(await shrinkPhoto(a));
-      setPhotos((p) => [...p, ...ready].slice(0, MAX_PHOTOS));
-    } catch (e) { setError((e as Error).message); }
-    setPreparing(false);
-  };
 
   const post = async () => {
     if (!flight) return;
@@ -97,7 +84,6 @@ export default function NewPost() {
     );
   }
 
-  const tile = { width: 76, height: 76, borderRadius: 14 };
   return (
     <Screen>
       <TopBar title={params.edit ? 'Edit post' : 'New post'} onBack={back} />
@@ -106,29 +92,11 @@ export default function NewPost() {
           {!params.edit ? (
             <Card>
               <Text style={[type.small, { color: colors.muted, fontWeight: '600', marginBottom: space.sm }]}>Photos ({photos.length}/{MAX_PHOTOS})</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                {photos.map((p, i) => (
-                  <View key={p.uri + i}>
-                    <Image testID="compose-photo" source={{ uri: p.uri }} style={tile} />
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`} hitSlop={8} onPress={() => setPhotos((x) => x.filter((_, j) => j !== i))}
-                      style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon name="close" size={16} color={colors.card} />
-                    </Pressable>
-                  </View>
-                ))}
-                {photos.length < MAX_PHOTOS ? (
-                  <Pressable testID="add-photos" accessibilityRole="button" accessibilityLabel="Add photos" onPress={addPhotos} disabled={preparing}
-                    style={[tile, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}>
-                    {preparing ? <ActivityIndicator color={colors.accent} /> : <Icon name="add" size={28} color={colors.accent} />}
-                  </Pressable>
-                ) : null}
-              </View>
+              <PhotoTiles photos={photos} preparing={preparing} onAdd={addPhotos} onRemove={removePhoto} />
             </Card>
           ) : null}
           <Card>
-            <Field testID="caption" label="Caption" value={caption} onChangeText={setCaption} maxLength={MAX_CAPTION} multiline
-              style={{ minHeight: 96, textAlignVertical: 'top', borderWidth: 1.5, borderColor: colors.line, borderRadius: 14, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.raised }} />
-            <Text style={[type.small, { color: colors.muted, textAlign: 'right', marginTop: -space.sm }]}>{caption.length}/{MAX_CAPTION}</Text>
+            <CaptionBox value={caption} onChange={setCaption} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md, gap: space.md }}>
               <Text style={{ fontSize: 16, color: colors.text, flex: 1 }}>Show route and airports</Text>
               <Switch testID="show-map" accessibilityLabel="Show route and airports" value={showMap} onValueChange={setShowMap} />

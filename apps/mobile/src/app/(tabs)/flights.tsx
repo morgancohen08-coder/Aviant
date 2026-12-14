@@ -213,9 +213,6 @@ export default function Flights() {
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <Button testID="watch-flight" title="Watch flight" icon="play-circle" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
               ) : null}
-              {f.status === 'scored' ? (
-                <Button testID="post-flight" title="Post with photos" icon="images-outline" kind="plain" onPress={() => router.push(`/post/new?flight=${f.id}`)} />
-              ) : null}
               {(f.status === 'scored' || f.status === 'flagged') && crewOf[f.id] ? (
                 <View>
                   <P muted>Crew: {crewOf[f.id]}</P>
