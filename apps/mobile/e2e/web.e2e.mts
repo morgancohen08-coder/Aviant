@@ -423,6 +423,22 @@ try {
   await page.getByText('72 hexes flown').waitFor();
   step('map toggle: ranked shows our 72 hexes owned, club and personal switch');
 
+  // My hexes (from Profile): this month is empty; November holds the 72 from the flight.
+  await tab('Profile');
+  await page.getByTestId('open-my-hexes').click();
+  await page.getByTestId('stat-held').waitFor({ timeout: 10000 });
+  await page.getByTestId('month-prev').click();
+  await page.getByTestId('month-name').filter({ hasText: 'November 2026' }).waitFor();
+  await page.getByTestId('stat-held').filter({ hasText: '72' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('stat-place').filter({ hasText: '#' }).waitFor();
+  if (!(await page.getByTestId('recent-gained').count())) throw new Error('My hexes should list hexes gained');
+  await page.getByRole('button', { name: /^Nov \d+: [1-9]/ }).first().click();
+  await page.getByTestId('day-readout').filter({ hasText: /hex-days, \d+ held at day end/ }).waitFor();
+  await shot('11b-my-hexes');
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  await page.getByTestId('lifetime-stats').filter({ visible: true }).first().waitFor();
+  step('my hexes: 72 held in November, place on the board, gains listed, tap a day to read it');
+
   // Start a club: we get a code, and membership counts from next Monday.
   await tab('Profile');
   const clubName = `E2E Club ${Date.now() % 100000}`;

@@ -193,7 +193,8 @@ export default function Profile() {
                 <Total icon="map" value={nf(stats.regions)} label={stats.regions === 1 ? 'region' : 'regions'} />
                 <Total icon="people" value={nf(stats.crew_flights)} label="as crew" />
               </View>
-                          </Card>
+              <Button testID="open-my-hexes" title="My hexes this month" icon="stats-chart" kind="plain" onPress={() => router.push('/my-hexes')} />
+            </Card>
           </Section>
         ) : null}
 

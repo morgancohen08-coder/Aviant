@@ -23,6 +23,7 @@ function Gate() {
         <Stack.Screen name="emblem" options={{ presentation: 'modal' }} />
         <Stack.Screen name="get-flights-in" />
         <Stack.Screen name="airports" />
+        <Stack.Screen name="my-hexes" />
         <Stack.Screen name="pilots" />
         <Stack.Screen name="pilot/[seed]" />
         <Stack.Screen name="settings" />
