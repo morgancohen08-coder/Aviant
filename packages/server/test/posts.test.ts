@@ -81,7 +81,11 @@ describe.runIf(cfg)('flight posts (local Supabase)', () => {
     const signed = await fan.client.storage.from('post-photos').createSignedUrl(seen[0]!.photos[0]!.path, 60);
     expect(signed.error).toBeNull();
     const text = JSON.stringify(seen);
-    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at', 'T1', 'T2']) expect(text).not.toContain(secret);
+    for (const secret of ['C-GPST', ann.id, 'registration', 'home_airport', 'started_at']) expect(text).not.toContain(secret);
+    // Never the flight's time of day: only its Zulu day. (The post's own published time is shown, like any post.)
+    const flown = (await env.db.query<{ t: string; e: string }>(`select to_char(started_at at time zone 'UTC', 'HH24:MI') as t, to_char(ended_at at time zone 'UTC', 'HH24:MI') as e from public.flights where id = $1`, [ann.flightId])).rows[0]!;
+    expect(JSON.stringify(seen[0]!.flight)).not.toMatch(/T\d\d:/);
+    for (const hhmm of [flown.t, flown.e]) expect(text).not.toContain(`T${hhmm}`);
     expect(await feed(fan.client, { p_post: id })).toHaveLength(1);
 
     // The same rule as profiles: undiscoverable or blocked hides the posts.
