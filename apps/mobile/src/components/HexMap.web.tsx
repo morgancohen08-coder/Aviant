@@ -8,8 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
-import { tuneLiveMap } from '../lib/basemap';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { gridBeforeId, gridInk, tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import { RUNWAY_DATA } from '../lib/runwayData';
 import { runwayLayers } from '../lib/runways';
@@ -76,17 +76,19 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         (m.getSource('overlay') as GeoJSONSource).setData(over);
         if (regionsChanged) (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs());
       } else {
-        // The whole hex grid, very light, under everything once zoomed in: one line
-        // layer, rebuilt only when the view leaves the area already drawn.
+        // The whole hex grid, barely there, drawn into the basemap under its roads and
+        // names: one line layer, rebuilt only when the view leaves the area already drawn.
         const view = (): [number, number, number, number] => { const v = m.getBounds(); return [v.getWest(), v.getSouth(), v.getEast(), v.getNorth()]; };
         const grid = gridKeeper();
         m.addSource('grid', { type: 'geojson', data: (grid(view(), m.getZoom()) ?? { type: 'FeatureCollection', features: [] }) as GeoJSON.FeatureCollection, tolerance: 0, buffer: 0 });
-        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', minzoom: GRID_MIN_ZOOM, paint: { 'line-color': colors.faint, 'line-opacity': expr(GRID_OPACITY), 'line-width': GRID_WIDTH } });
+        m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', minzoom: GRID_MIN_ZOOM, paint: { 'line-color': gridInk(), 'line-opacity': expr(GRID_OPACITY), 'line-width': GRID_WIDTH } }, gridBeforeId(m.getStyle()?.layers as never));
         m.on('moveend', () => { const d = grid(view(), m.getZoom()); if (d) (m.getSource('grid') as GeoJSONSource | undefined)?.setData(d as GeoJSON.FeatureCollection); });
         // Region borders sit under the hexes: thin dashed separation lines.
         m.addSource('regions', { type: 'geojson', data: regs() });
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
-        m.addLayer({ id: 'region-line', type: 'line', source: 'regions', paint: { 'line-color': colors.accent, 'line-opacity': 0.55, 'line-width': 1.6, 'line-dasharray': [3, 2] } });
+        // A soft light edge under the dashes so borders stand out on any basemap (Morgan).
+        m.addLayer({ id: 'region-casing', type: 'line', source: 'regions', paint: { 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH } });
+        m.addLayer({ id: 'region-line', type: 'line', source: 'regions', paint: { 'line-color': colors.accent, 'line-opacity': REGION_LINE_OPACITY, 'line-width': REGION_LINE_WIDTH, 'line-dasharray': [3, 2] } });
         m.addSource('hexes', { type: 'geojson', data: markRegions(hexes) as GeoJSON.FeatureCollection });
         m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': expr(hexFill()), 'fill-opacity': expr(HEX_OPACITY) } });
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY) } });
