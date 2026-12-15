@@ -1,7 +1,7 @@
 import { gameConfig, regionBounds, regionCells } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
@@ -11,6 +11,10 @@ import { hexGeoJSON, mapRegions, ownedGeoJSON, textToH3, type HexFeatures, type 
 import { today } from '../../lib/time';
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason } from '../../lib/time';
+import { useStill } from '../../lib/motion';
+
+/** How long the ranked and club count shows before it fades (Morgan: no bar over the map). */
+const TOAST_MS = 3500;
 
 type Mode = 'personal' | 'ranked' | 'club';
 const MODES: { value: Mode; label: string; icon: IconName }[] = [
@@ -31,6 +35,10 @@ export default function MyMap() {
   const [season, setSeason] = useState(currentSeason());
   const [hexes, setHexes] = useState<HexFeatures>(hexGeoJSON([]));
   const [summary, setSummary] = useState('');
+  // The ranked and club count: a short pill under the month that fades on its own.
+  const [toast, setToast] = useState('');
+  const [toastKey, setToastKey] = useState(0);
+  const showToast = (t: string) => { setToast(t); setToastKey((k) => k + 1); };
   const [error, setError] = useState('');
   // Why a ranked or club map might be empty: not opted in, no club, or club membership not started yet.
   const [optIn, setOptIn] = useState<boolean | null>(null);
@@ -54,7 +62,7 @@ export default function MyMap() {
   const latest = useRef(0);
   const load = useCallback(async (m: Mode, s: string) => {
     const req = ++latest.current;
-    setError(''); setHint('');
+    setError(''); setHint(''); setToast('');
     let heldNote = '';
     if (m !== 'personal') {
       const from = `${s}-01T00:00:00Z`, to = `${shiftSeason(s, 1)}-01T00:00:00Z`;
@@ -86,7 +94,7 @@ export default function MyMap() {
       const mine = rows.filter((r) => r.is_me).length;
       setMyCells(new Set(rows.filter((r) => r.is_me).map((r) => textToH3(r.cell))));
       setHexes(ownedGeoJSON(rows.map((r) => ({ cell: r.cell, mine: r.is_me }))));
-      setSummary(rows.length === 0 ? 'Nobody owns a hex this month yet.' : `You own ${mine} of ${rows.length} hexes · last pilot to fly a hex owns it`);
+      showToast(rows.length === 0 ? 'Nobody owns a hex this month yet.' : `You own ${mine} of ${rows.length} hexes`);
       setHintWithHeld(mine === 0 && !heldNote ? 'None of your flights this month own a hex. Flights from earlier months are under ‹.' : '');
       return;
     }
@@ -105,12 +113,25 @@ export default function MyMap() {
     else if (Date.parse(me.counts_from) > Date.now()) setHintWithHeld(`Your ${me.team_name} membership counts from ${me.counts_from.slice(0, 10)} 00:00Z (the next Monday), so earlier flights aren't on the club map.`);
     else setHintWithHeld(mine.length === 0 && !heldNote ? 'None of your club\'s flights this month hold a hex. Flights from earlier months are under ‹.' : '');
     const myClub = mine[0]?.team_name;
-    setSummary(rows.length === 0 ? 'No club hexes this month yet. Start or join a club in Profile.'
-      : myClub ? `${myClub} holds ${mine.length} of ${rows.length} club hexes · darker = more armor`
-      : `${rows.length} club hexes · join a club in Profile to add armor`);
+    showToast(rows.length === 0 ? 'No club hexes this month yet.'
+      : myClub ? `${myClub} holds ${mine.length} of ${rows.length} club hexes`
+      : `${rows.length} club hexes`);
   }, []);
 
   useFocusEffect(useCallback(() => { load(mode, season); }, [mode, season, load]));
+
+  const still = useStill();
+  const toastFade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!toast) return;
+    toastFade.setValue(still ? 1 : 0);
+    if (!still) Animated.timing(toastFade, { toValue: 1, duration: 180, useNativeDriver: false }).start();
+    const t = setTimeout(() => {
+      if (still) { setToast(''); return; }
+      Animated.timing(toastFade, { toValue: 0, duration: 400, useNativeDriver: false }).start(({ finished }) => { if (finished) setToast(''); });
+    }, TOAST_MS);
+    return () => clearTimeout(t);
+  }, [toastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opting in is the pilot's choice (private by default); the worker then replays the months, so look again shortly after.
   const joinMaps = async () => {
@@ -121,17 +142,14 @@ export default function MyMap() {
     for (const wait of [1500, 4000, 8000]) setTimeout(() => load(mode, season), wait);
   };
 
-  const legend = (solid: boolean, color: string, label: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 18, height: 14, borderRadius: 3, backgroundColor: color + '55', borderWidth: 2, borderColor: color, borderStyle: solid ? 'solid' : 'dashed' }} />
-      <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>{label}</Text>
-    </View>
-  );
+  // A card over the map only when there's something to do: an empty personal map, the opt-in, a hint or an error.
+  const showCard = !sel && (mode === 'personal' ? hexes.features.length === 0 || !!error
+    : !!error || optIn === false || (!!hint && !!optIn));
 
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} padding={{ top: 120, bottom: (mode === 'personal' && !sel ? 110 : 294) + barRoom, left: 40, right: 40 }}
+        <HexMap hexes={hexes} padding={{ top: 120, bottom: (sel || showCard ? 294 : 110) + barRoom, left: 40, right: 40 }}
           regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
         {/* Floating controls over the map. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
@@ -143,8 +161,13 @@ export default function MyMap() {
               <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={season >= currentSeason()} onPress={() => setSeason(shiftSeason(season, 1))} style={{ padding: 6 }}><Icon name="chevron-forward" color={season >= currentSeason() ? colors.line : colors.accent} /></Pressable>
             </View>
           ) : null}
+          {toast && mode !== 'personal' ? (
+            <Animated.View testID="map-toast" pointerEvents="none" accessibilityLiveRegion="polite" style={{ opacity: toastFade, alignSelf: 'center', marginTop: 8, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{toast}</Text>
+            </Animated.View>
+          ) : null}
         </View>
-        {/* The card at the bottom: what you're looking at, a legend, and what to do next. */}
+        {/* The card at the bottom: only when there's something to do. */}
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom }}>
           <Column>
             {/* The hub: pages that aren't in the tab bar fan out from here. */}
@@ -170,25 +193,18 @@ export default function MyMap() {
               </Card>
             ) : null}
             {/* Personal map: just the map (Morgan). The explorer level lives on Profile; a card only while the map is empty. */}
-            {sel || (mode === 'personal' && hexes.features.length > 0 && !error) ? null : <Card style={{ marginBottom: 12 }}>
-              <Text testID="hex-total" style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{summary}</Text>
+            {!showCard ? null : <Card style={{ marginBottom: 12 }}>
+              {mode === 'personal' ? <Text testID="hex-total" style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{summary}</Text> : null}
               {mode === 'personal' && hexes.features.length === 0 ? (
                 <Button testID="get-flights-in" title="How to get your flights in" icon="cloud-upload" onPress={() => router.push('/get-flights-in')} />
               ) : null}
-              {mode !== 'personal' ? (
-                <View style={{ flexDirection: 'row', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
-                  {legend(true, colors.you, mode === 'club' ? 'Your club' : 'Yours')}
-                  {legend(false, colors.rival, mode === 'club' ? 'Other clubs' : 'Other pilots')}
-                  {mode === 'club' ? <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '600' }}>Darker = more armor</Text> : null}
-                </View>
-              ) : null}
               {mode !== 'personal' && optIn === false ? (
-                <View testID="opt-in-prompt" style={{ marginTop: 8 }}>
+                <View testID="opt-in-prompt">
                   <P>You're not on the ranked and club maps yet.</P>
                   <Button testID="join-maps" title="Put me on the ranked and club maps" icon="flag" onPress={joinMaps} />
                 </View>
               ) : null}
-              {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text, marginTop: 8 }}>{hint}</Text> : null}
+              {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text }}>{hint}</Text> : null}
               <ErrorText>{error}</ErrorText>
             </Card>}
           </Column>
