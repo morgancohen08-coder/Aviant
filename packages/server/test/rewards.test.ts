@@ -36,8 +36,13 @@ describe.runIf(cfg)('milestone rewards (local Supabase)', () => {
     expect(p.hours).toBeGreaterThan(0);
     expect(p.days_flown).toBe(1);
 
+    // Titles come with explorer levels: one flight isn't level 5 yet.
+    expect((await pilot.client.rpc('equip_reward', { p_title: 'aviator', p_frame: null })).error?.message).toMatch(/locked/);
+    // Level 5 is 160 distinct hexes (filled in here rather than flown).
+    await env.db.query(`insert into public.personal_cells (owner, cell, first_time) select $1, 600000000000000000 + g, now() from generate_series(1, 160) g on conflict do nothing`, [pilot.id]);
+    expect((await pilot.client.rpc('my_progress')).data.hexes).toBeGreaterThanOrEqual(160);
     expect((await pilot.client.rpc('equip_reward', { p_title: 'aviator', p_frame: null })).error).toBeNull();
-    expect((await pilot.client.rpc('equip_reward', { p_title: 'captain', p_frame: null })).error?.message).toMatch(/locked/);
+    expect((await pilot.client.rpc('equip_reward', { p_title: 'navigator', p_frame: null })).error?.message).toMatch(/locked/); // level 10
     expect((await pilot.client.rpc('equip_reward', { p_title: 'bronze-wings', p_frame: null })).error?.message).toMatch(/locked/);
     const { data: me } = await pilot.client.from('profiles').select('title_id, frame_id').eq('id', pilot.id).single();
     expect(me).toEqual({ title_id: 'aviator', frame_id: null });

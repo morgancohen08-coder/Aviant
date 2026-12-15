@@ -8,36 +8,40 @@
  * server keeps the same list in `public.rewards` and checks it before a pilot
  * can wear a reward; a test keeps the two in step.
  */
-import { milestones, type Milestone, type ProgressStats } from './milestones.ts';
+import { explorerLevel, levelHexes, milestones, type Milestone, type ProgressStats } from './milestones.ts';
 
 export type RewardKind = 'title' | 'frame' | 'colour';
 export interface Reward { id: string; kind: RewardKind; label: string; milestone: string }
 
-export const TITLES: Reward[] = [
-  { id: 'aviator', kind: 'title', label: 'Aviator', milestone: 'logbook-1' },
-  { id: 'navigator', kind: 'title', label: 'Navigator', milestone: 'explorer-100' },
-  { id: 'globetrotter', kind: 'title', label: 'Globetrotter', milestone: 'stamps-10' },
-  { id: 'first-officer', kind: 'title', label: 'First Officer', milestone: 'logbook-10' },
-  { id: 'pathfinder', kind: 'title', label: 'Pathfinder', milestone: 'explorer-500' },
-  { id: 'old-hand', kind: 'title', label: 'Old Hand', milestone: 'seasons-12' },
-  { id: 'captain', kind: 'title', label: 'Captain', milestone: 'logbook-50' },
-  { id: 'cartographer', kind: 'title', label: 'Cartographer', milestone: 'explorer-1000' },
-  { id: 'trusted-crew', kind: 'title', label: 'Trusted Crew', milestone: 'crew-10' },
-  { id: 'map-maker', kind: 'title', label: 'Map Maker', milestone: 'rival-100' },
-  { id: 'senior-captain', kind: 'title', label: 'Senior Captain', milestone: 'logbook-100' },
-  { id: 'ambassador', kind: 'title', label: 'Ambassador', milestone: 'stamps-50' },
+/**
+ * Titles come with explorer levels (Morgan): a new one every `TITLE_EVERY`
+ * levels, in this order. Their milestone id is "level-N".
+ */
+export const TITLE_EVERY = 5;
+const TITLE_LADDER: [string, string][] = [
+  ['aviator', 'Aviator'], ['navigator', 'Navigator'], ['pathfinder', 'Pathfinder'], ['trusted-crew', 'Trusted Crew'],
+  ['globetrotter', 'Globetrotter'], ['first-officer', 'First Officer'], ['cartographer', 'Cartographer'], ['map-maker', 'Map Maker'],
+  ['captain', 'Captain'], ['old-hand', 'Old Hand'], ['ambassador', 'Ambassador'], ['senior-captain', 'Senior Captain'],
 ];
+export const TITLES: (Reward & { level: number })[] = TITLE_LADDER.map(([id, label], i) => {
+  const level = TITLE_EVERY * (i + 1);
+  return { id, kind: 'title', label, milestone: `level-${level}`, level };
+});
+/** The next title this pilot can earn, and the level it comes with. */
+export const nextTitle = (level: number) => TITLES.find((t) => t.level > level) ?? null;
 
 /** Banner frames: two colours and a trim. Original designs, drawn by the app. */
 export type Trim = 'plain' | 'wings' | 'stamps' | 'stars' | 'hex' | 'runway' | 'clouds' | 'contours' | 'compass' | 'contrails' | 'graticule' | 'laurels';
-export interface FrameLook { colors: [string, string]; trim: Trim }
+export type Metal = 'bronze' | 'silver' | 'gold';
+/** `metal`: the wings are drawn in it, so they stay bronze, silver or gold under any banner colour. */
+export interface FrameLook { colors: [string, string]; trim: Trim; metal?: Metal }
 export const FRAMES: (Reward & { look: FrameLook })[] = [
-  { id: 'bronze-wings', kind: 'frame', label: 'Bronze wings', milestone: 'explorer-25', look: { colors: ['#B87333', '#E3A66B'], trim: 'wings' } },
+  { id: 'bronze-wings', kind: 'frame', label: 'Bronze wings', milestone: 'explorer-25', look: { colors: ['#B87333', '#E3A66B'], trim: 'wings', metal: 'bronze' } },
   { id: 'passport', kind: 'frame', label: 'Passport', milestone: 'stamps-10', look: { colors: ['#1F4E8C', '#6FA3E0'], trim: 'stamps' } },
   { id: 'club-colours', kind: 'frame', label: 'Club colours', milestone: 'club-1', look: { colors: ['#4E9A1C', '#A6DB6E'], trim: 'hex' } },
-  { id: 'silver-wings', kind: 'frame', label: 'Silver wings', milestone: 'explorer-250', look: { colors: ['#8E9AAF', '#E4E9F2'], trim: 'wings' } },
+  { id: 'silver-wings', kind: 'frame', label: 'Silver wings', milestone: 'explorer-250', look: { colors: ['#8E9AAF', '#E4E9F2'], trim: 'wings', metal: 'silver' } },
   { id: 'four-seasons', kind: 'frame', label: 'Four seasons', milestone: 'seasons-12', look: { colors: ['#E0561F', '#5B3FF0'], trim: 'stars' } },
-  { id: 'gold-wings', kind: 'frame', label: 'Gold wings', milestone: 'explorer-1000', look: { colors: ['#C99700', '#FFE27A'], trim: 'wings' } },
+  { id: 'gold-wings', kind: 'frame', label: 'Gold wings', milestone: 'explorer-1000', look: { colors: ['#C99700', '#FFE27A'], trim: 'wings', metal: 'gold' } },
   { id: 'runway', kind: 'frame', label: 'Runway', milestone: 'logbook-1', look: { colors: ['#3A4352', '#6B7689'], trim: 'runway' } },
   { id: 'cloud-nine', kind: 'frame', label: 'Cloud nine', milestone: 'logbook-10', look: { colors: ['#4F8FE8', '#B9D8FF'], trim: 'clouds' } },
   { id: 'contours', kind: 'frame', label: 'Contours', milestone: 'explorer-100', look: { colors: ['#5E7D3A', '#C8D99A'], trim: 'contours' } },
@@ -69,6 +73,8 @@ export const REWARDS: Reward[] = [...TITLES, ...FRAMES.map(({ look: _look, ...r 
 /** Stat and threshold behind a milestone id, for the server's copy of the list. */
 export function rewardRule(milestoneId: string): { stat: keyof ProgressStats; threshold: number } {
   if (milestoneId === 'free') return { stat: 'flights', threshold: 0 };
+  const level = /^level-(\d+)$/.exec(milestoneId);
+  if (level) return { stat: 'hexes', threshold: levelHexes(Number(level[1])) };
   const zero: ProgressStats = { flights: 0, hexes: 0, airports: 0, months_flown: 0, km: 0, takeovers: 0, regions: 0, crew_flights: 0, in_club: false };
   const m = milestones(zero).find((x) => x.id === milestoneId);
   if (!m) throw new Error(`Unknown milestone ${milestoneId}`);
@@ -83,6 +89,8 @@ export const rewardsFor = (m: Milestone) => REWARDS.filter((r) => r.milestone ==
 /** Rewards this pilot has unlocked. */
 export function unlockedRewards(stats: ProgressStats): Set<string> {
   const earned = new Set(milestones(stats).filter((m) => m.earned).map((m) => m.id));
+  const level = explorerLevel(stats.hexes).level;
+  for (const t of TITLES) if (level >= t.level) earned.add(t.milestone);
   return new Set(REWARDS.filter((r) => r.milestone === 'free' || earned.has(r.milestone)).map((r) => r.id));
 }
 
