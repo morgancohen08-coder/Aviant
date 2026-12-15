@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import PostCard from '../../components/PostCard';
+import PushPrompt from '../../components/PushPrompt';
 import { Button, Card, Column, ErrorText, Loading, P, Segmented } from '../../components/ui';
 import { refreshBell } from '../../lib/notifications';
 import { loadPosts, type FeedScope, type Post } from '../../lib/posts';
@@ -62,6 +63,7 @@ export default function Feed() {
             ]} />
           </View>
           {error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : null}
+          <PushPrompt />
         </Column>
       }
       ListEmptyComponent={shown !== scope ? <Loading /> : (

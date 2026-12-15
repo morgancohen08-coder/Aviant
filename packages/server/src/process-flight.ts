@@ -17,6 +17,7 @@ import {
   type ValidatedTrack,
 } from '@airspace/core';
 import type pg from 'pg';
+import type { PushSenders } from './push.ts';
 import { scoreFlightCompetitive } from './competitive.ts';
 import type { Storage } from './storage.ts';
 
@@ -52,6 +53,8 @@ export interface ProcessDeps {
   db: pg.Pool;
   storage: Storage;
   adsb?: AdsbProvider;
+  /** Push senders by device kind (worker.ts; tests pass fakes). None: push jobs send nothing. */
+  push?: PushSenders;
   now?: () => number;
   /**
    * Local testing only (`npm run try`): never close a season, so older flights

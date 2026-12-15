@@ -1,7 +1,7 @@
 /**
  * Settings (opened from Profile): how the app looks (appearance, home-screen
  * icon colour, motion), your public details
- * and privacy, blocked pilots, and the account itself.
+ * and privacy, notifications, blocked pilots, and the account itself.
  */
 import { emblemOrDefault } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
@@ -19,6 +19,8 @@ import { APP_ICONS, canChangeIcon, currentIcon, setIcon } from '../lib/appIcon';
 import { ICON_PREVIEWS } from '../lib/appIconPreviews';
 import { syncHomeSpot, useHomeSpot } from '../lib/daylight';
 import AirportPicker, { type AirportChoice } from '../components/AirportPicker';
+import PushSettings from '../components/PushSettings';
+import { disablePush } from '../lib/push';
 
 // A new home airport can switch Auto between light and dark, which re-renders
 // the app from the root and remounts this screen: "Saved." survives that here.
@@ -159,6 +161,8 @@ export default function Settings() {
             </Card>
           </Section>
 
+          <PushSettings />
+
           {blocks.list.length || reviewer ? (
             <Section title="Safety">
               {blocks.list.length ? (
@@ -197,7 +201,11 @@ export default function Settings() {
 
           <Section title="Account">
             <Card>
-              <Button title="Sign out" kind="plain" icon="log-out-outline" onPress={() => supabase.auth.signOut()} />
+              <Button title="Sign out" kind="plain" icon="log-out-outline" onPress={async () => {
+                // This device stops getting the account's notifications first (it needs to be signed in to do that).
+                await disablePush().catch(() => {});
+                await supabase.auth.signOut();
+              }} />
               {confirmDelete
                 ? <Button title="Yes, delete my account and every flight" kind="danger" onPress={deleteAccount} />
                 : <Button title="Delete account" kind="danger" icon="trash-outline" onPress={() => setConfirmDelete(true)} />}

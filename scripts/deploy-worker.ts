@@ -152,6 +152,20 @@ if (ask) {
   if (set.status !== 0) stop(`Couldn't store the secrets on Fly: ${set.stderr.trim()}`);
   console.log('  ✓ Stored as Fly secrets.');
 }
+// 3b. Push notifications (messages and follow requests on the installed website):
+// a VAPID key pair made here and stored only on Fly. The worker hands the public
+// half to the app; the private half never leaves Fly. Changing keys later makes
+// every phone subscribe again on its next open, so keep them once set.
+if (!have.has('VAPID_PUBLIC_KEY') || !have.has('VAPID_PRIVATE_KEY')) {
+  if (await yes('\nTurn on push notifications for messages and follow requests? This makes a key pair and stores it on Fly. (y/N) ')) {
+    const { generateVAPIDKeys } = await import('../packages/server/src/push.ts');
+    const k = generateVAPIDKeys();
+    const set = run(['secrets', 'import', '--app', app, '--stage'], `VAPID_PUBLIC_KEY=${k.publicKey}\nVAPID_PRIVATE_KEY=${k.privateKey}\nVAPID_SUBJECT=mailto:support@aviant.fly\n`);
+    if (set.status !== 0) stop(`Couldn't store the push keys on Fly: ${set.stderr.trim()}`);
+    console.log('  ✓ Push keys stored as Fly secrets.');
+  }
+}
+
 // 4. Deploy: one always-on machine, built on Fly's servers from the Dockerfile.
 say('Deploying the worker (the first build takes a few minutes)…');
 if (!live(['deploy', '--app', app, '--config', 'fly.toml', '--ha=false', '--yes'])) stop('The deploy failed. Scroll up for Fly\'s message, fix it and run `npm run deploy:worker` again.');

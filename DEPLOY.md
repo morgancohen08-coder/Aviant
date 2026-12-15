@@ -94,6 +94,7 @@ docker build -t aviant-worker .
 docker run -d --restart unless-stopped \
   -e DATABASE_URL=... -e SUPABASE_URL=... -e SUPABASE_SERVICE_ROLE_KEY=... \
   -e FR24_API_TOKEN=...   # optional
+  -e VAPID_PUBLIC_KEY=... -e VAPID_PRIVATE_KEY=... -e VAPID_SUBJECT=mailto:support@aviant.fly   # optional, push
   aviant-worker
 ```
 
@@ -110,6 +111,14 @@ The adapter is `packages/server/src/fr24.ts`. Its endpoints and headers come fro
 Two things are unverified: the registration format FR24 expects, and the altitude unit. Altitude isn't used, because the comparison is horizontal only.
 
 Each check uses API credits: one flight-summary call, plus one track call for each matching flight, up to 5. Check your plan's credit cost in the FR24 portal. We store only pass, fail or no data and the reason, never their positions.
+
+## 3b. Push notifications (optional)
+
+New messages and follow requests can be pushed to the website installed on a phone's Home Screen (pilots turn it on in the app; steps for pilots in [ADD-TO-HOME-SCREEN.md](ADD-TO-HOME-SCREEN.md)). The worker needs a VAPID key pair. `npm run deploy:worker` offers to make one and stores it on Fly as `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (mailto:support@aviant.fly). On another host, make a pair with `npx web-push generate-vapid-keys` and set the same three variables.
+
+On start-up the worker writes the public key to `game_settings.web_push_public_key`, where the app reads it; without keys it removes it and the app shows no notification switch. Keep the keys once set: new keys make every phone subscribe again the next time the app opens. Pushes wait `game_settings.push_delay_seconds` (15) so a pilot reading the chat isn't pushed. The website files (`manifest.webmanifest`, `sw.js`, icons and launch screens in `apps/mobile/public`) deploy with the web app; `_headers` keeps `sw.js` uncached.
+
+Tested here: the web sender against a stand-in push service (encrypted, VAPID-signed), the queue and message text against the local database, and the service worker showing a push in Chromium. Not yet tested: a real push to an iPhone, which needs the keys on Fly and the site on a Home Screen.
 
 ## 4. The app
 

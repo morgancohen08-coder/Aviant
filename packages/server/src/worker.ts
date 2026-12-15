@@ -7,6 +7,7 @@ import { daysBetween, recomputeSeason, rescoreDays, scoreFlightCompetitive, seas
 import { processFlight, retryAdsb, seasonClock, type ProcessDeps } from './process-flight.ts';
 import { POST_PHOTOS_BUCKET, supabaseStorage, TRACKS_BUCKET } from './storage.ts';
 import { syncRegions } from './regions.ts';
+import { publishWebPushKey, pushSendersFromEnv, sendPush, vapidFromEnv } from './push.ts';
 
 /** Replay the ranked and club maps for the months a day range touches (open months only). */
 async function recomputeDays(deps: ProcessDeps, days: string[]) {
@@ -79,6 +80,9 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
       await scoreFlightCompetitive(deps.db, job.payload.flight_id!, seasonClock(deps));
       return 'scored after review';
     }
+    case 'push':
+      // A message or follow request for a pilot who turned on notifications.
+      return sendPush(deps.db, deps.push ?? {}, job.payload.notification_id!, job.payload.at!);
     case 'recompute_season':
       await recomputeDays(deps, [`${job.payload.season}-01`]);
       return 'recomputed';
@@ -99,13 +103,18 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
   }
 }
 
-/** Long-running worker. Env: DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional FR24_API_TOKEN. */
+/**
+ * Long-running worker. Env: DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional FR24_API_TOKEN,
+ * optional VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY (+ VAPID_SUBJECT) for web push.
+ */
 export async function main(adsb?: AdsbProvider) {
   const need = (k: string) => process.env[k] ?? (() => { throw new Error(`Missing env ${k}`); })();
   const db = new pg.Pool({ connectionString: need('DATABASE_URL') });
-  const deps: ProcessDeps = { db, storage: supabaseStorage(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')), adsb };
+  const push = pushSendersFromEnv();
+  const deps: ProcessDeps = { db, storage: supabaseStorage(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')), adsb, push };
   await syncRegions(db);
-  console.log(`Worker started${adsb ? ` with ADS-B provider ${adsb.name}` : ' (no ADS-B provider configured)'}`);
+  await publishWebPushKey(db, vapidFromEnv());
+  console.log(`Worker started${adsb ? ` with ADS-B provider ${adsb.name}` : ' (no ADS-B provider configured)'}; push: ${Object.keys(push).join(', ') || 'off'}`);
   for (;;) {
     const r = await runOnce(deps);
     if (r) console.log(`${r.job.kind} #${r.job.id}: ${r.outcome}`);

@@ -7,6 +7,7 @@ import GlassTabBar, { barSpace } from '../../components/GlassTabBar';
 import MessagesButton from '../../components/MessagesButton';
 import NotificationBell from '../../components/NotificationBell';
 import { useBellCount, useBellPolling } from '../../lib/notifications';
+import { useSyncPush } from '../../lib/push';
 import { useStill } from '../../lib/motion';
 import { Pressable, View } from 'react-native';
 import { syncHomeSpot } from '../../lib/daylight';
@@ -25,6 +26,8 @@ export default function TabsLayout() {
   const room = barSpace(insets.bottom);
   // The bell's count, kept fresh while the app is open; the Feed tab gets a dot too.
   useBellPolling();
+  // Push notifications on this device: keep its registration current and route taps.
+  useSyncPush();
   const bell = useBellCount();
   // Where home is, for the Auto light/dark switch at sunrise and sunset.
   useEffect(() => { syncHomeSpot(); }, []);
