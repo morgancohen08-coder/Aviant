@@ -19,3 +19,6 @@ export function currentIcon(): AppIconId {
 export async function setIcon(id: AppIconId) {
   await setAlternateAppIcon(id === APP_ICONS[0]!.id ? null : nativeName(id));
 }
+/** Nothing to restore: the phone remembers the icon itself. */
+export function restoreIcon() { /* native keeps it */ }
+export const iconNote = (): string | null => (canChangeIcon() ? null : 'Works in the installed app only.');

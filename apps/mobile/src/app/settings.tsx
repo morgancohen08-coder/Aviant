@@ -15,7 +15,7 @@ import { setReturnTab, takeReturnTab } from '../lib/returnTab';
 import { updateSettings, useSettings, type Appearance } from '../lib/settings';
 import { supabase } from '../lib/supabase';
 import { colors, space, type } from '../theme';
-import { APP_ICONS, canChangeIcon, currentIcon, setIcon } from '../lib/appIcon';
+import { APP_ICONS, canChangeIcon, currentIcon, iconNote, setIcon } from '../lib/appIcon';
 import { ICON_PREVIEWS } from '../lib/appIconPreviews';
 import { syncHomeSpot, useHomeSpot } from '../lib/daylight';
 import AirportPicker, { type AirportChoice } from '../components/AirportPicker';
@@ -125,7 +125,7 @@ export default function Settings() {
                   );
                 })}
               </View>
-              {!iconsWork ? <Text testID="icon-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>Works in the installed app only.</Text> : null}
+              {iconNote() ? <Text testID="icon-note" style={[type.small, { color: colors.muted, marginTop: space.sm }]}>{iconNote()}</Text> : null}
               <ErrorText>{iconError}</ErrorText>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.lg }}>
                 <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Reduce motion</Text>
