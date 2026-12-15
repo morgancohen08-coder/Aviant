@@ -882,7 +882,11 @@ try {
   await cam.client.rpc('follow_pilot', { p_seed: meSeed, p_follow: false });
   await db.query('delete from public.follows where follower = $1 and followee = $2', [meId, cam.id]);
   const camSeed = createHash('md5').update(cam.id).digest('hex');
-  await page.goto(`http://127.0.0.1:${PORT}/pilot/${camSeed}`);
+  // The Back above can still be navigating in the app, which aborts a page load: wait, and try again if it does.
+  await page.getByTestId('conversation').first().waitFor({ timeout: 10000 });
+  for (let i = 0; ; i++) {
+    try { await page.goto(`http://127.0.0.1:${PORT}/pilot/${camSeed}`); break; } catch (e) { if (i === 2) throw e; await page.waitForTimeout(500); }
+  }
   await page.getByTestId('follow').waitFor({ timeout: 20000 });
   await page.getByTestId('message-pilot').click();
   await page.getByTestId('cannot-message').filter({ hasText: 'Follow Cam Mechanic, and once you follow each other' }).waitFor({ timeout: 15000 });
