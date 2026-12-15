@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapMarker, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import { allRunways, runwayKeeper, runwayLayers } from '../lib/runways';
@@ -21,8 +21,10 @@ const expr = (e: unknown) => e as ExpressionSpecification;
  * the reveal's route, head and airports when given. `headMarker` replaces the
  * head dot with any element (the pilot's emblem on the reveal).
  */
-export default function HexMap({ hexes, overlay, padding = 40, headMarker, regions, selectedRegion, onRegionPress, focus }: {
+export default function HexMap({ hexes, overlay, padding = 40, headMarker, markers, regions, selectedRegion, onRegionPress, focus }: {
   hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode;
+  /** More elements pinned to the map (the login replay's aircraft). */
+  markers?: MapMarker[];
   /** Region borders and tappable names (the map tab). */
   regions?: MapRegion[]; selectedRegion?: string | null; onRegionPress?: (id: string) => void;
   /** Fly here when it changes: [west, south, east, north]. */
@@ -216,12 +218,37 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   }, [head?.[0], head?.[1], markerEl]);
   useEffect(() => () => { marker.current?.remove(); }, []);
 
+  // Extra pinned elements, by id: moved, added and removed as the list changes.
+  const pins = useRef(new Map<string, { el: HTMLDivElement; marker: Marker }>());
+  const [pinsReady, setPinsReady] = useState(0);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || typeof document === 'undefined') return;
+    const want = new Map((markers ?? []).map((x) => [x.id, x]));
+    let added = false;
+    for (const [id, x] of pins.current) if (!want.has(id)) { x.marker.remove(); pins.current.delete(id); }
+    for (const x of want.values()) {
+      const have = pins.current.get(x.id);
+      if (have) { have.marker.setLngLat(x.lngLat); continue; }
+      const el = document.createElement('div');
+      el.style.pointerEvents = 'none';
+      pins.current.set(x.id, { el, marker: new Marker({ element: el }).setLngLat(x.lngLat).addTo(m) });
+      added = true;
+    }
+    if (added) setPinsReady((n) => n + 1);
+  }, [markers]);
+  useEffect(() => () => { for (const x of pins.current.values()) x.marker.remove(); }, []);
+
   return (
     <View style={{ flex: 1 }} testID="hex-map">
       <div ref={el} style={{ position: 'absolute', inset: 0 }} data-hex-count={hexes.features.length} />
       {labelsReady >= 0 ? (regions ?? []).filter((r) => labelEls.current.has(r.id)).map((r) => {
         const x = labelEls.current.get(r.id);
         return x ? createPortal(<RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />, x.el, r.id) : null;
+      }) : null}
+      {pinsReady >= 0 ? (markers ?? []).map((x) => {
+        const pin = pins.current.get(x.id);
+        return pin ? createPortal(x.node, pin.el, x.id) : null;
       }) : null}
       {markerEl && headMarker ? createPortal(<div data-testid="head-marker" style={{ pointerEvents: 'none' }}>{headMarker}</div>, markerEl) : null}
     </View>

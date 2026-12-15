@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@mapl
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapMarker, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, useTunedStyle } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import RunwayLayer from './RunwayLayer';
@@ -11,8 +11,10 @@ import RunwayLayer from './RunwayLayer';
  * Native map: MapLibre React Native (needs a development build, not Expo Go).
  * Not yet run on a device; the web version is the one under test.
  */
-export default function HexMap({ hexes, overlay, padding = 40, headMarker, regions, selectedRegion, onRegionPress, focus }: {
+export default function HexMap({ hexes, overlay, padding = 40, headMarker, markers, regions, selectedRegion, onRegionPress, focus }: {
   hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode;
+  /** More elements pinned to the map (the login replay's aircraft). */
+  markers?: MapMarker[];
   regions?: MapRegion[]; selectedRegion?: string | null; onRegionPress?: (id: string) => void;
   focus?: [number, number, number, number] | null;
   padding?: number | { top: number; bottom: number; left: number; right: number } }) {
@@ -66,6 +68,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
             <RegionLabel name={r.name} selected={selectedRegion === r.id} onPress={onRegionPress ? () => onRegionPress(r.id) : undefined} />
           </Marker>
         ))}
+        {(markers ?? []).map((x) => <Marker key={x.id} id={`pin-${x.id}`} lngLat={x.lngLat}>{x.node as never}</Marker>)}
         {headMarker && overlay?.head ? <Marker id="head-marker" lngLat={overlay.head}>{headMarker as never}</Marker> : null}
       </Map>}
     </View>

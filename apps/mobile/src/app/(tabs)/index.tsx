@@ -11,6 +11,7 @@ import { hexGeoJSON, mapRegions, ownedGeoJSON, textToH3, type HexFeatures, type 
 import { today } from '../../lib/time';
 import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason } from '../../lib/time';
+import { useLoginReplay } from '../../lib/mapReplay';
 
 type Mode = 'personal' | 'ranked' | 'club';
 const MODES: { value: Mode; label: string; icon: IconName }[] = [
@@ -50,6 +51,9 @@ export default function MyMap() {
   const focus = useMemo(() => (sel ? regionBounds(sel) : null), [sel]);
   const selCells = useMemo(() => (sel ? regionCells(sel) : []), [sel]);
 
+
+  // Login replay: the ranked map since your last visit, played once when the map first opens.
+  const { replay, skip } = useLoginReplay(true);
 
   const latest = useRef(0);
   const load = useCallback(async (m: Mode, s: string) => {
@@ -131,10 +135,22 @@ export default function MyMap() {
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={hexes} padding={{ top: 120, bottom: (mode === 'personal' && !sel ? 110 : 294) + barRoom, left: 40, right: 40 }}
-          regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={focus} />
-        {/* Floating controls over the map. */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+        <HexMap hexes={replay?.hexes ?? hexes} padding={{ top: 120, bottom: (mode === 'personal' && !sel ? 110 : 294) + barRoom, left: 40, right: 40 }}
+          overlay={replay?.overlay} markers={replay?.markers}
+          regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={replay?.fitTo ?? focus} />
+        {replay ? (
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' }}>
+            <View testID="map-replay" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>Since your last visit</Text>
+              <Pressable testID="skip-replay" accessibilityRole="button" accessibilityLabel="Skip" onPress={skip}
+                style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.accent }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: colors.accentText }}>Skip</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+        {/* Floating controls over the map (out of the way while the replay plays). */}
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, display: replay ? 'none' : 'flex' }}>
           <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES} floating />
           {mode !== 'personal' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 10, marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
@@ -145,7 +161,7 @@ export default function MyMap() {
           ) : null}
         </View>
         {/* The card at the bottom: what you're looking at, a legend, and what to do next. */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: barRoom, display: replay ? 'none' : 'flex' }}>
           <Column>
             {/* The hub: pages that aren't in the tab bar fan out from here. */}
             <View pointerEvents="box-none" style={{ marginBottom: 10 }}><MapMenu /></View>
