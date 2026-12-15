@@ -22,7 +22,7 @@ The app side is ready for review. What's left needs Morgan's accounts and money.
    - iPad rotation
 
    Apple rejects apps that crash, so test them on a phone first.
-6. **Message banners and push (Morgan, for the app switch).** The website can only show messages while it's open (the bell and the unread dots). In the store app, add a drop-down banner when a message arrives while the app is open, and phone push notifications for messages (Expo Notifications with APNs and Firebase keys, a `push_tokens` table, sent by the worker). Push must stay off in flight (principle 2): let pilots turn it off, and decide with Morgan whether to hold pushes while a recording is running. Push also needs a line in the privacy answers below.
+6. **Push on the store app (Morgan, for the app switch).** The website already pushes new messages and follow requests once it's on the Home Screen (Web Push, see [ADD-TO-HOME-SCREEN.md](ADD-TO-HOME-SCREEN.md)), and that replaces the in-app message banner that was parked here. The store app adds native push beside it without changing the server's design: implement `apps/mobile/src/lib/push.ts` with `expo-notifications` (ask permission, get the Expo push token, call `register_push_device('expo', token)`; the Feed prompt and Settings › Notifications then appear on their own), add an `expo` sender next to the `web` one in `packages/server/src/push.ts` (Expo's push API; APNs key and Firebase set up in EAS), and route a tapped notification's `url` with Expo Router. `push_devices`, the queue and the message text (`push_payload`) already handle both kinds. Pilots who installed the website keep their web subscription until they turn it off. Push stays opt-in, social only (never about flights or scores) and off with one switch (principle 2); decide with Morgan whether to hold pushes while a recording is running. Native push needs its line in the privacy answers below (already in the privacy policy).
 
 ## Build and submit (iOS)
 
@@ -58,6 +58,8 @@ None of these are used for tracking, and nothing is shared with data brokers. Th
 | User Content › Photos or Videos | photos the pilot adds to a flight post (shrunk, camera data removed; seen only by followers) | Yes | App Functionality |
 | User Content › Other User Content | track files, optional registration, post captions, messages between pilots (text, stickers, photos; direct and group chats; private nicknames), reports the user sends | Yes | App Functionality |
 | Identifiers › User ID | account ID | Yes | App Functionality |
+
+Push notification tokens (Settings › Notifications, off by default) aren't one of Apple's data types; the privacy policy names them and the push services that deliver them.
 
 The app never reads the phone's GPS. Location comes only from files the pilot chooses to upload, so iOS never asks for location permission. That said, those uploads are still precise location data, so declare it.
 

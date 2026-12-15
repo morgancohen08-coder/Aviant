@@ -7,6 +7,10 @@
   "main": "src/index.ts",
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/web-push": "^3.6.4"
   }
 }

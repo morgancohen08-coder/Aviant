@@ -38,9 +38,33 @@ const files = {
   'android-icon-monochrome.png': [512, mark({ top: '#000', bottom: '#000', cell: '#000', scale: 0.6 })],
   'favicon.png': [48, full(LIGHT)],
 };
+// Website installed with Add to Home Screen (a PWA): manifest icons, the Apple
+// touch icon (opaque: iOS fills transparency with black) and iPhone launch screens.
+// They live in the web build's public folder, beside the static pages.
+const web = '../public/icons';
+mkdirSync(`${out}/${web}`, { recursive: true });
+Object.assign(files, {
+  [`${web}/icon-192.png`]: [192, full(LIGHT)],
+  [`${web}/icon-512.png`]: [512, full(LIGHT)],
+  // Maskable: Android crops to a circle or squircle, so the mark keeps to the middle 80 %.
+  [`${web}/maskable-512.png`]: [512, `<rect width="1024" height="1024" fill="${LIGHT.bg}"/>${grid(...LIGHT.grid)}${mark({ ...LIGHT, scale: 0.72 })}`],
+  [`${web}/apple-touch-icon.png`]: [180, full(LIGHT)],
+});
+const webOpaque = ['icon-192', 'icon-512', 'maskable-512', 'apple-touch-icon'].map((n) => `${web}/${n}.png`);
+// Launch screens (iOS shows one only if its size matches the phone exactly): portrait,
+// the mark centred on white. Sizes come from web-splash.json, which public/index.html must match
+// (web-pwa.test.ts checks).
+const WEB_SPLASH = JSON.parse(readFileSync(new URL('../apps/mobile/web-splash.json', import.meta.url), 'utf8'));
+const splashFiles = [];
+for (const { w, h, dpr } of WEB_SPLASH) {
+  const W = w * dpr, H = h * dpr, s = Math.min(W, H) * 0.32;
+  const name = `${web}/splash-${W}x${H}.png`;
+  splashFiles.push([name, W, H, `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${LIGHT.bg}"/><svg x="${(W - s) / 2}" y="${(H - s) / 2}" width="${s}" height="${s}" viewBox="0 0 1024 1024">${mark(LIGHT)}</svg></svg>`]);
+}
+
 // Icon colours a pilot can choose in Settings (expo-alternate-app-icons), plus small previews for the app.
 mkdirSync(`${out}/app-icons`, { recursive: true });
-const opaque = new Set(['icon.png', 'ios-dark.png', 'ios-tinted.png', 'favicon.png']);
+const opaque = new Set(['icon.png', 'ios-dark.png', 'ios-tinted.png', 'favicon.png', ...webOpaque]);
 for (const c of choices) {
   const t = { bg: c.bg, grid: [c.grid, c.bg === '#FFFFFF' || c.bg.startsWith('#F') ? 0.06 : 0.08], top: c.top, bottom: c.bottom, cell: c.cell };
   files[`app-icons/${c.id}.png`] = [1024, full(t)];
@@ -54,6 +78,12 @@ for (const [name, [px, body]] of Object.entries(files)) {
   const p = await b.newPage({ viewport: { width: px, height: px }, deviceScaleFactor: 1 });
   await p.setContent(`<html><body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 1024 1024">${body}</svg></body></html>`);
   await p.screenshot({ path: `${out}/${name}`, omitBackground: !opaque.has(name) });
+  await p.close();
+}
+for (const [name, W, H, svg] of splashFiles) {
+  const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  await p.setContent(`<html><body style="margin:0">${svg}</body></html>`);
+  await p.screenshot({ path: `${out}/${name}` });
   await p.close();
 }
 await b.close();

@@ -2,9 +2,11 @@
  * The bell's unread count and the unread-messages count (the dot on Feed's
  * Messages button and the map wheel), from one light check (`bell_status`):
  * when the app opens, every minute while it's open, and whenever a screen asks
- * (refreshBell). In the app only: nothing is ever pushed (principle 2).
+ * (refreshBell). Pushes for messages and follow requests are separate and
+ * opt-in (lib/push.ts); this check never sends anything.
  */
 import { useEffect, useState } from 'react';
+import { showBadge } from './push';
 import { supabase } from './supabase';
 
 interface Status { notifications: number; messages: number }
@@ -17,6 +19,8 @@ export async function refreshBell(): Promise<void> {
   const s = data as Status;
   if (s.notifications === status.notifications && s.messages === status.messages) return;
   status = { notifications: s.notifications, messages: s.messages };
+  // The Home Screen icon's badge matches the bell (where the device allows it).
+  showBadge(status.notifications);
   for (const l of listeners) l(status);
 }
 
