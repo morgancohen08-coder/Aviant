@@ -759,8 +759,15 @@ try {
   await page.getByTestId('notification-done').filter({ hasText: 'Approved' }).waitFor({ timeout: 10000 });
   if ((await db.query<{ n: number }>('select count(*)::int as n from public.follows where follower = $1 and followee = $2', [bee.id, meId])).rows[0]!.n !== 1) throw new Error('approving from the bell should add the follow');
   if (await page.getByTestId('bell-count').count()) throw new Error('opening the bell should read it');
+  // Bee shows their map on their profile; we follow Bee, so we see it.
+  await db.query('update public.profiles set share_map = true where id = $1', [bee.id]);
   await page.getByRole('button', { name: 'Bee Instructor asked to follow you.', exact: true }).click();
   await page.getByTestId('count-following').filter({ hasText: '1following' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('pilot-map').waitFor({ timeout: 15000 });
+  await page.getByTestId('pilot-map-count').filter({ hasText: /\d+ hexes · 1 airport/ }).waitFor();
+  await page.getByTestId('pilot-map').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  await shot('26-profile-map');
   await page.getByTestId('message-pilot').click();
   await page.getByTestId('message-input').fill('Nice crosswind work! Flying to Olds on Saturday?');
   await page.getByTestId('send-message').click();
@@ -838,7 +845,14 @@ try {
   await page.getByTestId('open-notifications').click();
   await page.getByTestId('notification-message').filter({ hasText: 'See you at the pumps.' }).waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
-  await page.getByTestId('open-messages').click();
+  // Messages are on the map wheel too, with the unread dot.
+  await tab('My map');
+  await page.getByTestId('map-menu-dot').waitFor({ timeout: 15000 });
+  await openMenu();
+  await page.getByTestId('menu-messages').waitFor();
+  const wheelLabel = await page.getByTestId('menu-messages').getAttribute('aria-label');
+  if (!/unread/.test(wheelLabel ?? '')) throw new Error(`Messages on the wheel should show unread: ${wheelLabel}`);
+  await page.getByTestId('menu-messages').click();
   await page.getByTestId('conversation').filter({ hasText: 'See you at the pumps.' }).getByTestId('unread-badge').waitFor({ timeout: 10000 });
   await page.getByTestId('conversation').filter({ hasText: 'Captain Bee' }).waitFor();
   await page.getByTestId('conversation').first().click();
@@ -859,8 +873,7 @@ try {
   await page.getByTestId('message-input').fill('Saturday 16Z at the pumps?');
   await page.getByTestId('send-message').click();
   await page.getByTestId('my-message').filter({ hasText: 'Saturday 16Z' }).waitFor({ timeout: 10000 });
-  // This run's group (a local database keeps the groups of earlier runs).
-  const group = (await db.query<{ id: string }>(`select id from public.conversations where kind = 'group' and title = 'Olds fly-out' and created_by = $1 order by created_at desc limit 1`, [meId])).rows[0]!.id;
+  const group = (await db.query<{ id: string }>(`select id from public.conversations where kind = 'group' and title = 'Olds fly-out' and created_by = $1`, [meId])).rows[0]!.id;
   await cam.client.rpc('conversation', { p_conv: group });
   await page.getByTestId('receipt').filter({ hasText: 'Seen by 1' }).waitFor({ timeout: 15000 });
   const camSay = await cam.client.rpc('send_message', { p_conv: group, p_body: 'In! I\'ll top up the tanks.' });
@@ -875,7 +888,7 @@ try {
   await page.getByTestId('conversation').filter({ hasText: 'Captain Bee' }).click();
   await page.getByTestId('cannot-message').waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
-  step('private accounts and chat: request approved from the bell; sent, delivered and seen; reaction, stickers, emoji, a shrunk photo; reported a message; a private nickname; unread dot; a group chat with seen by; unfollowing stops writing');
+  step('private accounts and chat: request approved from the bell; sent, delivered and seen; reaction, stickers, emoji, a shrunk photo; reported a message; a private nickname; unread dot; a group chat with seen by; Messages on the map wheel; a followed pilot\'s map on their profile; unfollowing stops writing');
 
   // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
   // the app icon picker explains it needs the installed app.

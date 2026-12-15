@@ -7,13 +7,15 @@
 import FollowCounts from '../../components/FollowCounts';
 import { emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { AircraftAvatar, avatarKind } from '../../components/Aircraft';
 import Banner from '../../components/Banner';
 import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
+import HexMap from '../../components/HexMap';
 import PostCard from '../../components/PostCard';
+import { hexGeoJSON } from '../../lib/hexes';
 import { loadPosts, type Post } from '../../lib/posts';
 import { Button, Card, Chip, Column, ErrorText, Icon, Loading, P, Screen, Section, TopBar, type IconName } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
@@ -33,9 +35,14 @@ export default function PilotProfile() {
   const [target, setTarget] = useState<Target | null>(null);
   // Their posts: only once you follow them (or your own).
   const [posts, setPosts] = useState<Post[]>([]);
+  // Their personal map: only when they show it on their profile and you may see their posts.
+  const [map, setMap] = useState<{ cells: string[]; airports: { ident: string; lat: number; lon: number }[] } | null>(null);
+  const hexes = useMemo(() => hexGeoJSON(map?.cells ?? []), [map]);
+  const overlay = useMemo(() => ({ route: [], head: null, airports: (map?.airports ?? []).map((a) => ({ lon: a.lon, lat: a.lat, isNew: false })) }), [map]);
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('pilot_profile', { p_seed: seed });
     if (e) setError(e.message); else setP(data as PublicProfile);
+    supabase.rpc('pilot_map', { p_seed: seed }).then(({ data: m }) => setMap(m?.shared ? m : null));
     setPosts(await loadPosts({ seed }).catch(() => []));
   }, [seed]);
   useEffect(() => { load(); }, [load]);
@@ -99,6 +106,16 @@ export default function PilotProfile() {
               </View>
             </Card>
           </Section>
+          {map && map.cells.length ? (
+            <Section title="Map">
+              <View testID="pilot-map" style={{ height: 300, marginHorizontal: space.lg, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.line }}>
+                <HexMap hexes={hexes} overlay={overlay} padding={30} />
+              </View>
+              <Text testID="pilot-map-count" style={{ color: colors.muted, fontSize: 13, marginHorizontal: space.lg, marginTop: space.sm }}>
+                {map.cells.length.toLocaleString('en')} {map.cells.length === 1 ? 'hex' : 'hexes'} · {map.airports.length} {map.airports.length === 1 ? 'airport' : 'airports'}
+              </Text>
+            </Section>
+          ) : null}
           {posts.length ? (
             <Section title="Posts">
               {posts.map((post) => <PostCard key={post.id} post={post} onChanged={load} />)}

@@ -84,3 +84,13 @@ export function msgTime(iso: string, now = new Date()): string {
   return iso.slice(0, 10) === now.toISOString().slice(0, 10) ? `${iso.slice(11, 16)}Z`
     : new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
+
+/** "now", "5m", "3h", "2d", "3w": short, like a chat list. */
+export function shortAgo(iso: string, now = Date.now()): string {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86_400) return `${Math.floor(s / 3600)}h`;
+  if (s < 7 * 86_400) return `${Math.floor(s / 86_400)}d`;
+  return `${Math.floor(s / (7 * 86_400))}w`;
+}

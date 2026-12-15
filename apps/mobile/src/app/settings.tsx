@@ -31,6 +31,7 @@ export default function Settings() {
   const [optIn, setOptIn] = useState(false);
   const [findable, setFindable] = useState(false);
   const [privateAccount, setPrivateAccount] = useState(true);
+  const [shareMap, setShareMap] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(() => justSaved);
   const alive = useRef(true);
@@ -45,11 +46,11 @@ export default function Settings() {
   useFocusEffect(useCallback(() => {
     let live = true;
     const load = (tries: number) => {
-      supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, discoverable, private_account').single().then(({ data }) => {
+      supabase.from('profiles').select('display_name, home_airport, competitive_opt_in, discoverable, private_account, share_map').single().then(({ data }) => {
         if (!live) return;
         if (!data) { if (tries > 0) setTimeout(() => live && load(tries - 1), 1000); else setError('Couldn’t load your profile. Check your connection and open Settings again.'); return; }
         setName(data.display_name); setHome(null);
-        if (data.home_airport) supabase.from('airports').select('ident, name, municipality, region').eq('ident', data.home_airport).maybeSingle().then(({ data: a }) => { if (live) setHome(a ? a as AirportChoice : { ident: data.home_airport!, name: '', municipality: '', region: '' }); }); setOptIn(data.competitive_opt_in); setFindable(data.discoverable); setPrivateAccount(data.private_account);
+        if (data.home_airport) supabase.from('airports').select('ident, name, municipality, region').eq('ident', data.home_airport).maybeSingle().then(({ data: a }) => { if (live) setHome(a ? a as AirportChoice : { ident: data.home_airport!, name: '', municipality: '', region: '' }); }); setOptIn(data.competitive_opt_in); setFindable(data.discoverable); setPrivateAccount(data.private_account); setShareMap(data.share_map);
         setLoaded(true); setError('');
       });
     };
@@ -63,7 +64,7 @@ export default function Settings() {
     setError(''); setSaved(false);
     const { data: u } = await supabase.auth.getUser();
     const { error: e } = await supabase.from('profiles')
-      .update({ display_name: name.trim(), home_airport: home?.ident ?? null, competitive_opt_in: optIn, discoverable: findable, private_account: privateAccount })
+      .update({ display_name: name.trim(), home_airport: home?.ident ?? null, competitive_opt_in: optIn, discoverable: findable, private_account: privateAccount, share_map: shareMap })
       .eq('id', u.user!.id);
     if (e) { setError(e.message); return; }
     setSaved(true);
@@ -146,6 +147,10 @@ export default function Settings() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm }}>
                 <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Private account: approve who follows me</Text>
                 <Switch testID="private-account" accessibilityLabel="Private account: approve who follows me" value={privateAccount} onValueChange={setPrivateAccount} />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm }}>
+                <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Show my map on my profile</Text>
+                <Switch testID="share-map" accessibilityLabel="Show my map on my profile" value={shareMap} onValueChange={setShareMap} />
               </View>
               <Button testID="open-followers" title="Followers and requests" kind="plain" icon="people-outline" onPress={() => router.push('/followers')} />
               <ErrorText>{error}</ErrorText>

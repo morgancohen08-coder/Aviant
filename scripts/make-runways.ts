@@ -10,7 +10,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gameConfig, inMapCoverage, parseOurAirports, parseRunways, runwaysGeoJSON } from '../packages/core/src/index.ts';
+import { gameConfig, inMapCoverage, packRunways, parseOurAirports, parseRunways } from '../packages/core/src/index.ts';
 
 const BASE = 'https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/';
 const filesArg = process.argv.indexOf('--files');
@@ -31,6 +31,7 @@ if (airports.size < 100 || runways.length < 100 || !runways.some((r) => r.airpor
 }
 const out = join(import.meta.dirname, '..', 'apps', 'mobile', 'public', 'runways.json');
 mkdirSync(join(out, '..'), { recursive: true });
-writeFileSync(out, JSON.stringify(runwaysGeoJSON(runways)) + '\n');
+// Packed (see packRunways): the app builds features only for the runways in view.
+writeFileSync(out, JSON.stringify({ rows: packRunways(runways) }) + '\n');
 const approx = runways.filter((r) => r.approx).length;
 console.log(`Wrote ${runways.length} runways at ${new Set(runways.map((r) => r.airport)).size} airports (${approx} placed from heading and length) to ${out}`);

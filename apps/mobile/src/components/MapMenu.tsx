@@ -1,6 +1,6 @@
 /**
  * The map's hub button: Aviant's hex mark in a round blue button that fans out
- * into the pages that aren't in the tab bar (Challenges, Shop, the passport…),
+ * into the pages that aren't in the tab bar (Messages, Challenges, Shop, the passport…),
  * so the bar keeps only the everyday tabs. The fan opens over a light veil;
  * tap outside or the button again to close. Under Reduce motion it just appears.
  */
@@ -11,6 +11,7 @@ import { Animated, Modal, Pressable, Text, View, useWindowDimensions } from 'rea
 import { colors } from '../theme';
 import { SPRING, useStill } from '../lib/motion';
 import { useGiftReady } from '../lib/gift';
+import { useUnreadMessages } from '../lib/notifications';
 import Logo from './Logo';
 import { Veil } from './Sheet';
 import type { IconName } from './ui';
@@ -22,6 +23,7 @@ export interface MenuItem { label: string; icon: IconName; href: Href; testID: s
  * next), add a line here; up to seven fit. Each page opens as a Sheet over the blurred map.
  */
 export const MENU_ITEMS: Omit<MenuItem, 'dot'>[] = [
+  { label: 'Messages', icon: 'chatbubbles', href: '/messages', testID: 'menu-messages' },
   { label: 'Challenges', icon: 'trophy', href: '/challenges', testID: 'menu-challenges' },
   { label: 'Shop', icon: 'bag-handle', href: '/shop', testID: 'menu-shop' },
   { label: 'Passport', icon: 'ribbon', href: '/airports', testID: 'menu-passport' },
@@ -41,7 +43,9 @@ export default function MapMenu() {
   const [at, setAt] = useState({ x: 0, y: 0 });
   const hubRef = useRef<ComponentRef<typeof View>>(null);
   const t = useRef(new Animated.Value(0)).current;
-  const items: MenuItem[] = MENU_ITEMS.map((m) => ({ ...m, dot: m.href === '/challenges' && giftReady }));
+  const unread = useUnreadMessages();
+  const items: MenuItem[] = MENU_ITEMS.map((m) => ({ ...m, dot: (m.href === '/challenges' && giftReady) || (m.href === '/messages' && unread > 0) }));
+  const hubDot = giftReady || unread > 0;
 
   // The fan stays mounted until it has folded away; whatever the spring's fate
   // (finished, cut short by leaving the screen), a closed menu never leaves the veil up.
@@ -89,7 +93,7 @@ export default function MapMenu() {
       <Animated.View style={{ position: 'absolute', opacity: t, transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['-90deg', '0deg'] }) }] }}>
         <Ionicons name="close" size={30} color={colors.accentText} />
       </Animated.View>
-      {giftReady && !open ? <View testID="map-menu-dot" style={{ position: 'absolute', top: 2, right: 2, width: 13, height: 13, borderRadius: 7, backgroundColor: colors.rival, borderWidth: 2, borderColor: colors.card }} /> : null}
+      {hubDot && !open ? <View testID="map-menu-dot" style={{ position: 'absolute', top: 2, right: 2, width: 13, height: 13, borderRadius: 7, backgroundColor: colors.rival, borderWidth: 2, borderColor: colors.card }} /> : null}
     </Pressable>
   );
 
@@ -110,7 +114,7 @@ export default function MapMenu() {
                   { scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
                 ],
               }}>
-                <Pressable testID={m.testID} accessibilityRole="button" accessibilityLabel={m.dot ? `${m.label}, daily reward ready` : m.label} onPress={() => go(m.href)}
+                <Pressable testID={m.testID} accessibilityRole="button" accessibilityLabel={m.dot ? `${m.label}, ${m.href === '/messages' ? `${unread} unread` : 'daily reward ready'}` : m.label} onPress={() => go(m.href)}
                   style={({ pressed }) => ({
                     width: ITEM, height: ITEM, borderRadius: ITEM / 2, alignItems: 'center', justifyContent: 'center',
                     backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,

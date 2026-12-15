@@ -1,10 +1,12 @@
+import { runwaysGeoJSON, runwaysInBox, unpackRunways, type Runway } from '@airspace/core';
 import { colors, scheme } from '../theme';
+import { loadRunwayRows } from './runwayData';
 
 /**
  * Cartoon airport diagrams: every runway in the map's coverage as a thick
  * rounded stroke at its real place and heading, on a halo so it reads over
- * the hexes. One GeoJSON source (public/runways.json, written by
- * `npm run runways`), seven style layers (six lines and the runway numbers), no per-airport components, so
+ * the hexes. One GeoJSON source (from public/runways.json, written by
+ * `npm run runways`, with only the runways near the view), seven style layers (six lines and the runway numbers), no per-airport components, so
  * MapLibre tiles and draws them off the main thread. Hidden zoomed out.
  */
 export const RUNWAY_MIN_ZOOM = 7.5;
@@ -74,4 +76,37 @@ export function runwayLayers(): RunwayLayer[] {
       paint: { 'text-color': dark ? '#1A2132' : '#FFFFFF', 'text-halo-color': bySurface(0, c), 'text-halo-width': 3,
         'text-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.2, 1] } },
   ];
+}
+
+let all: Promise<Runway[]> | null = null;
+/** Every runway in the map's coverage, unpacked once (public/runways.json, see packRunways). */
+export function allRunways(): Promise<Runway[]> {
+  all ??= loadRunwayRows().then(unpackRunways).catch(() => []);
+  return all;
+}
+
+type Box = [number, number, number, number];
+const EMPTY = { type: 'FeatureCollection' as const, features: [] as unknown[] };
+/**
+ * Thousands of airports across Canada and the US: the map gets features only
+ * for the runways in a box a little bigger than the view, rebuilt when the
+ * view leaves it, and none while zoomed out past where runways show.
+ * Returns new data, or null when nothing needs redrawing.
+ */
+export function runwayKeeper() {
+  let box: Box | null = null;
+  let shown = false;
+  return (runways: readonly Runway[], view: Box | null, zoom: number) => {
+    if (!view || zoom < RUNWAY_MIN_ZOOM - 0.5) {
+      if (!shown) return null;
+      shown = false; box = null;
+      return EMPTY;
+    }
+    const [w, s, e, n] = view;
+    if (box && w >= box[0] && s >= box[1] && e <= box[2] && n <= box[3]) return null;
+    const dx = (e - w) / 2, dy = (n - s) / 2;
+    box = [w - dx, s - dy, e + dx, n + dy];
+    shown = true;
+    return runwaysGeoJSON(runwaysInBox(runways, box));
+  };
 }

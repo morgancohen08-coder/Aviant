@@ -22,6 +22,7 @@ The app side is ready for review. What's left needs Morgan's accounts and money.
    - iPad rotation
 
    Apple rejects apps that crash, so test them on a phone first.
+6. **Message banners and push (Morgan, for the app switch).** The website can only show messages while it's open (the bell and the unread dots). In the store app, add a drop-down banner when a message arrives while the app is open, and phone push notifications for messages (Expo Notifications with APNs and Firebase keys, a `push_tokens` table, sent by the worker). Push must stay off in flight (principle 2): let pilots turn it off, and decide with Morgan whether to hold pushes while a recording is running. Push also needs a line in the privacy answers below.
 
 ## Build and submit (iOS)
 
