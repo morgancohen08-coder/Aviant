@@ -6,7 +6,7 @@
 import FollowCounts from '../../components/FollowCounts';
 import { followCounts } from '../../lib/social';
 import { refreshBell } from '../../lib/notifications';
-import { explorerLevel, milestones, nextTitle, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
+import { compactNumber, explorerLevel, milestones, nextTitle, rewardsFor, TITLES, titleLabel, unlockedRewards, type Milestone, type ProgressStats } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -25,7 +25,7 @@ import { supabase } from '../../lib/supabase';
 interface ClubRow { team_name: string; code: string; member_name: string; is_me: boolean; counts_from: string }
 interface StampRow { airport_ident: string; first_time: string; airports: { name: string } | null }
 
-const nf = (n: number) => n.toLocaleString('en');
+const nf = (n: number) => compactNumber(n);
 
 const BIO_MAX = 160;
 
@@ -296,8 +296,8 @@ function Total({ icon, value, label }: { icon: IconName; value: string; label: s
   return (
     <View style={{ width: '30%', flexGrow: 1, minWidth: 96, padding: space.md, borderRadius: 16, backgroundColor: colors.raised }}>
       <Icon name={icon} size={18} color={colors.accent} />
-      <Text style={[type.h, type.number, { color: colors.text, marginTop: space.xs }]}>{value}</Text>
-      <Text style={[type.small, { color: colors.muted }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[type.h, type.number, { color: colors.text, marginTop: space.xs }]}>{value}</Text>
+      <Text numberOfLines={1} style={[type.small, { color: colors.muted }]}>{label}</Text>
     </View>
   );
 }

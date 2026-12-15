@@ -24,7 +24,7 @@ function Gate() {
         <Stack.Screen name="get-flights-in" />
         <Stack.Screen name="my-hexes" />
         {/* Opened from the map's menu: a page over the blurred screen behind it; tap the blur to go back. */}
-        {(['challenges', 'shop', 'airports', 'pilots'] as const).map((name) => (
+        {(['challenges', 'shop', 'airports', 'pilots', 'info'] as const).map((name) => (
           <Stack.Screen key={name} name={name} options={SHEET} />
         ))}
         <Stack.Screen name="pilot/[seed]" />

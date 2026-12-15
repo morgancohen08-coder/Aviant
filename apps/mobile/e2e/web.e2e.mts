@@ -68,7 +68,7 @@ const step = (s: string) => console.log(`✓ ${s}`);
 // A tab in the glass bar; from a pushed screen (Settings, Find pilots…) go back to the tabs first.
 // Pages from the map's menu (Challenges, Shop, Passport, Pilots) are cards on a blur; close any that are open
 // and wait until each has faded out.
-const SHEETS = page.locator('[data-testid="challenges-sheet"], [data-testid="shop-sheet"], [data-testid="passport-sheet"], [data-testid="pilots-sheet"]');
+const SHEETS = page.locator('[data-testid="challenges-sheet"], [data-testid="shop-sheet"], [data-testid="passport-sheet"], [data-testid="pilots-sheet"], [data-testid="info-sheet"]');
 const closeSheets = async () => {
   // On the web each page change also moves the browser history, which settles a
   // moment later; closing a page in that moment can bring it back. Let it settle

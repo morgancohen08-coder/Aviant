@@ -1,6 +1,6 @@
 /**
  * The map's hub button: Aviant's hex mark in a round blue button that fans out
- * into the pages that aren't in the tab bar (Messages, Challenges, Shop, the passport…),
+ * into the pages that aren't in the tab bar (Messages, Challenges, Shop, Info…),
  * so the bar keeps only the everyday tabs. The fan opens over a light veil;
  * tap outside or the button again to close. Under Reduce motion it just appears.
  */
@@ -26,7 +26,7 @@ export const MENU_ITEMS: Omit<MenuItem, 'dot'>[] = [
   { label: 'Messages', icon: 'chatbubbles', href: '/messages', testID: 'menu-messages' },
   { label: 'Challenges', icon: 'trophy', href: '/challenges', testID: 'menu-challenges' },
   { label: 'Shop', icon: 'bag-handle', href: '/shop', testID: 'menu-shop' },
-  { label: 'Passport', icon: 'ribbon', href: '/airports', testID: 'menu-passport' },
+  { label: 'Info', icon: 'information-circle', href: '/info', testID: 'menu-info' },
   { label: 'Pilots', icon: 'people', href: '/pilots', testID: 'menu-pilots' },
 ];
 
