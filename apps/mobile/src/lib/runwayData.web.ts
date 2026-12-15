@@ -1,2 +1,2 @@
-/** Web: MapLibre fetches and parses the runways in its own worker. */
-export const RUNWAY_DATA: string = '/runways.json';
+/** Web: fetched once from the site (packed small, see packRunways). */
+export const loadRunwayRows = (): Promise<string> => fetch('/runways.json').then((r) => r.json()).then((j: { rows: string }) => j.rows);

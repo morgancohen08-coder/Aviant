@@ -6,7 +6,7 @@
  * Zulu day and "Distance" is the tapered, class-weighted distance, so long days
  * never pull ahead.
  */
-import { emblemOrDefault, gameConfig } from '@airspace/core';
+import { distanceKm, emblemOrDefault, gameConfig } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -16,6 +16,8 @@ import ShareStory from '../../components/ShareStory';
 import { Button, Card, Column, ErrorText, H, Icon, P, Screen, Segmented, type IconName } from '../../components/ui';
 import FilterPicker from '../../components/FilterPicker';
 import { useBlocks } from '../../lib/blocks';
+import { useHomeSpot } from '../../lib/daylight';
+import { HOME_VIEW } from '../../lib/hexes';
 import { useMyPilot } from '../../lib/pilot';
 import { supabase } from '../../lib/supabase';
 import { today } from '../../lib/time';
@@ -43,6 +45,9 @@ interface Standing { place: number; display_name: string; score: number; is_me: 
 
 const MEDAL = ['#E8B10A', '#A7B0BE', '#C7834A'];
 
+/** How many unclaimed region names to list, nearest first. */
+const UNCLAIMED_NAMES = 60;
+
 export default function Leaderboards() {
   const pilot = useMyPilot();
   const blocks = useBlocks();
@@ -58,7 +63,10 @@ export default function Leaderboards() {
   // Rows remember which board they belong to, so a stale list never shows under a new heading.
   const [result, setResult] = useState<{ key: string; rows: Row[] }>({ key: '', rows: [] });
   const [showUnclaimed, setShowUnclaimed] = useState(false);
-  const [regions, setRegions] = useState<{ id: string; name: string; week: Standing[] }[]>([]);
+  const [regions, setRegions] = useState<{ id: string; name: string; lat: number; lon: number; week: Standing[] }[]>([]);
+  // Unclaimed names: the nearest to the pilot's home airport (Springbank without one).
+  const homeSpot = useHomeSpot();
+  const near = homeSpot ?? { lat: HOME_VIEW.lat, lon: HOME_VIEW.lon };
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
@@ -83,7 +91,9 @@ export default function Leaderboards() {
       if (req !== latest.current) return;
       if (e) setError(e.message);
       const rows = (data ?? []) as (Standing & { region_id: string })[];
-      const out = gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, week: rows.filter((x) => x.region_id === r.id) }));
+      const byRegion = new Map<string, typeof rows>();
+      for (const x of rows) byRegion.set(x.region_id, [...(byRegion.get(x.region_id) ?? []), x]);
+      const out = gameConfig.regions.areas.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lon: r.lon, week: byRegion.get(r.id) ?? [] }));
       out.sort((a, b) => Number(b.week.length > 0) - Number(a.week.length > 0) || a.name.localeCompare(b.name));
       if (req === latest.current) { setRegions(out); setLoading(false); }
       return;
@@ -179,8 +189,8 @@ export default function Leaderboards() {
               <Card testID="unclaimed-regions">
                 <H>{`Unclaimed this week · ${regions.filter((r) => r.week.length === 0).length}`}</H>
                 {showUnclaimed
-                  ? <P muted>{regions.filter((r) => r.week.length === 0).map((r) => r.name).join(', ')}</P>
-                  : <Button title="Show names" kind="plain" icon="list" onPress={() => setShowUnclaimed(true)} />}
+                  ? <P muted>{regions.filter((r) => r.week.length === 0).sort((a, b) => distanceKm(near, a) - distanceKm(near, b)).slice(0, UNCLAIMED_NAMES).map((r) => r.name).join(', ')}</P>
+                  : <Button title="Show names near you" kind="plain" icon="list" onPress={() => setShowUnclaimed(true)} />}
               </Card>
             ) : null}
             </>

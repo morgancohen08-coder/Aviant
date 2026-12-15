@@ -8,11 +8,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, regionsGeoJSON, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
-import { RUNWAY_DATA } from '../lib/runwayData';
-import { runwayLayers } from '../lib/runways';
+import { allRunways, runwayKeeper, runwayLayers } from '../lib/runways';
+import type { Runway } from '@airspace/core';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
 
@@ -35,6 +35,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   const lastFit = useRef<{ b: LngLatBoundsLike; padding: number | { top: number; bottom: number; left: number; right: number }; maxZoom: number } | null>(null);
   const latest = useRef<() => void>(() => {});
   const drawnRegions = useRef<MapRegion[] | undefined>(undefined);
+  const outlineKey = useRef('');
+  const outlinesRef = useRef<(force?: boolean) => void>(() => {});
   const marker = useRef<Marker | null>(null);
   const [markerEl] = useState(() => (typeof document === 'undefined' ? null : document.createElement('div')));
 
@@ -70,11 +72,19 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
       // Region borders change rarely; the reveal changes hexes every frame.
       const regionsChanged = drawnRegions.current !== regions;
       drawnRegions.current = regions;
-      const regs = () => regionsGeoJSON(regions ?? []) as GeoJSON.FeatureCollection;
+      // Borders only for regions in or near the view, redrawn when that set changes.
+      const drawOutlines = (force = false) => {
+        const b = m.getBounds();
+        const { key, data } = outlinesInView(regions, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], selectedRef.current);
+        if (!force && key === outlineKey.current) return;
+        outlineKey.current = key;
+        (m.getSource('regions') as GeoJSONSource | undefined)?.setData(data as GeoJSON.FeatureCollection);
+      };
+      outlinesRef.current = drawOutlines;
       if (src) {
         src.setData(markRegions(hexes) as GeoJSON.FeatureCollection);
         (m.getSource('overlay') as GeoJSONSource).setData(over);
-        if (regionsChanged) (m.getSource('regions') as GeoJSONSource | undefined)?.setData(regs());
+        if (regionsChanged) drawOutlines(true);
       } else {
         // The whole hex grid, barely there, drawn into the basemap under its roads and
         // names: one line layer, rebuilt only when the view leaves the area already drawn.
@@ -84,7 +94,9 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         m.addLayer({ id: 'grid-line', type: 'line', source: 'grid', minzoom: GRID_MIN_ZOOM, paint: { 'line-color': gridInk(), 'line-opacity': expr(GRID_OPACITY), 'line-width': GRID_WIDTH } }, gridBeforeId(m.getStyle()?.layers as never));
         m.on('moveend', () => { const d = grid(view(), m.getZoom()); if (d) (m.getSource('grid') as GeoJSONSource | undefined)?.setData(d as GeoJSON.FeatureCollection); });
         // Region borders sit under the hexes: thin dashed separation lines.
-        m.addSource('regions', { type: 'geojson', data: regs() });
+        m.addSource('regions', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        drawOutlines(true);
+        m.on('moveend', () => outlinesRef.current());
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
         // A soft light edge under the dashes so borders stand out on any basemap (Morgan).
         m.addLayer({ id: 'region-casing', type: 'line', source: 'regions', paint: { 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH } });
@@ -94,7 +106,11 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY) } });
         m.addLayer({ id: 'hex-line-rival', type: 'line', source: 'hexes', filter: DASHED_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY), 'line-dasharray': [2, 1.5] } });
         // Cartoon airport diagrams: runways above the hexes, under the reveal's route.
-        m.addSource('runways', { type: 'geojson', data: RUNWAY_DATA, maxzoom: 14 });
+        m.addSource('runways', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 14 });
+        // Only the runways near the view (thousands of airports across Canada and the US).
+        const runways = runwayKeeper();
+        const drawRunways = (all: Runway[]) => { const d = runways(all, view(), m.getZoom()); if (d) (m.getSource('runways') as GeoJSONSource | undefined)?.setData(d as GeoJSON.FeatureCollection); };
+        allRunways().then((all) => { drawRunways(all); m.on('moveend', () => drawRunways(all)); });
         // Runway numbers need the basemap's fonts; a style without any (tests) gets the strips only.
         for (const l of runwayLayers()) if (l.type !== 'symbol' || m.getStyle().glyphs) m.addLayer({ ...l, source: 'runways' } as LayerSpecification);
         m.addSource('overlay', { type: 'geojson', data: over });
@@ -119,6 +135,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, regio
   useEffect(() => {
     const m = map.current;
     if (!m || !ready.current || !m.getLayer('region-fill')) return;
+    outlinesRef.current();
     m.setPaintProperty('region-fill', 'fill-opacity', ['case', ['==', ['get', 'id'], selectedRegion ?? ''], 0.08, 0]);
   }, [selectedRegion]);
 
