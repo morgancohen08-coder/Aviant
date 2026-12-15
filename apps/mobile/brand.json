@@ -3,7 +3,7 @@
   "slug": "aviant",
   "scheme": "aviant",
   "bundleId": "app.aviant.mobile",
-  "supportEmail": "",
-  "privacyPolicyUrl": "",
-  "termsUrl": ""
+  "supportEmail": "support@aviant.fly",
+  "privacyPolicyUrl": "https://aviant.fly/privacy",
+  "termsUrl": "https://aviant.fly/terms"
 }

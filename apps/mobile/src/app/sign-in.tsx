@@ -7,6 +7,11 @@ import { Button, Card, Column, ErrorText, Field, Icon, Screen } from '../compone
 import { supabase } from '../lib/supabase';
 import { colors, type } from '../theme';
 
+/** Web: the confirmation link returns to the site it was sent from (aviant.fly, aviant.pages.dev or a local copy), which Supabase must list under Redirect URLs. Native: Supabase's Site URL. */
+function confirmRedirect(): string | undefined {
+  return Platform.OS === 'web' && typeof window !== 'undefined' && window.location ? window.location.origin : undefined;
+}
+
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,7 +22,7 @@ export default function SignIn() {
     setBusy(true); setError('');
     const { error: e } = mode === 'in'
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password });
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: confirmRedirect() } });
     if (e) setError(e.message);
     setBusy(false);
   };
