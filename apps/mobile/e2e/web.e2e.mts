@@ -295,7 +295,16 @@ try {
   if (process.env.DEBUG_MAP) console.log(await page.evaluate(() => { const d = document.querySelector('[data-hex-count]') as HTMLElement; const c = d?.querySelector('canvas'); return JSON.stringify({ count: d?.dataset.hexCount, w: d?.clientWidth, h: d?.clientHeight, cw: c?.width, ch: c?.height }); }));
   await shot('3-map');
   step('personal map shows 72 hexes');
+  // Opened at about zoom 7: regions are round dots and names wait until you zoom in.
+  if (await page.getByTestId('region-label').count()) throw new Error('region names should wait until the map is zoomed in');
+  for (let i = 0; i < 4; i++) { await page.mouse.move(200, 420); await page.mouse.wheel(0, -500); await page.waitForTimeout(250); }
+  // Zooming in pushes Crossfield down towards the menu button, so drag the map up a little.
+  await page.mouse.move(200, 520); await page.mouse.down(); await page.mouse.move(200, 420, { steps: 8 }); await page.mouse.move(200, 320, { steps: 8 }); await page.mouse.up();
+  await page.waitForTimeout(1500);
+  await shot('3a-names');
   const labels = await page.getByTestId('region-label').count();
+  const zoomNow = Number(await page.locator('[data-zoom]').first().getAttribute('data-zoom'));
+  if (!(zoomNow >= 8.5)) throw new Error(`zoomed in for names, at ${zoomNow}`);
   // Only regions in or near the view get a name, so hundreds of regions stay quick.
   if (labels < 1 || labels > 151 || labels >= gameConfig.regions.areas.length) throw new Error(`expected some region labels near the view, not all ${gameConfig.regions.areas.length}: ${labels}`);
   await page.getByRole('button', { name: 'Crossfield region', exact: true }).click();
@@ -311,6 +320,12 @@ try {
   for (let i = 0; i < 4; i++) { await page.mouse.move(200, 420); await page.mouse.wheel(0, -500); await page.waitForTimeout(250); }
   await page.waitForTimeout(1500);
   await shot('3c-grid');
+  // Zoomed out, regions are small round dots and no names show (Morgan: names cluttered fast).
+  for (let i = 0; i < 9; i++) { await page.mouse.move(200, 420); await page.mouse.wheel(0, 600); await page.waitForTimeout(250); }
+  await page.waitForTimeout(1500);
+  const farLabels = await page.getByTestId('region-label').count();
+  if (farLabels) throw new Error(`no region names zoomed out, saw ${farLabels}`);
+  await shot('3d-zoomed-out');
   step(`regions: ${labels} separate areas with borders; tapped Crossfield: flown ${m[1]} of its ${m[2]} hexes`);
 
   await tab('Profile');

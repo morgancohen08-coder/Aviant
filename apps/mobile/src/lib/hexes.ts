@@ -123,6 +123,31 @@ export const REGION_LINE_OPACITY = 0.95;
 export const REGION_LINE_WIDTH = ['interpolate', ['linear'], ['zoom'], 6, 1.6, 10, 2.6] as unknown as number;
 export const REGION_CASING_OPACITY = 0.7;
 export const REGION_CASING_WIDTH = ['interpolate', ['linear'], ['zoom'], 6, 3.4, 10, 5] as unknown as number;
+/** Region names show only from this zoom (plus the selected one), so a zoomed-out map stays clear (Morgan). */
+export const REGION_LABEL_MIN_ZOOM = 8.5;
+/** Real region borders show from this zoom; further out each region is a small round dot, drawn everywhere. */
+export const REGION_OUTLINE_MIN_ZOOM = 8;
+/**
+ * A dot's radius roughly matches the region's disc on screen (k = 1/cos(lat)
+ * per feature, since the map's scale changes with latitude), never under 1.2 px.
+ */
+export const REGION_DOT_RADIUS = ['interpolate', ['exponential', 2], ['zoom'], 2, 1.2, 4, ['max', 1.2, ['*', 1.45, ['get', 'k']]], 8, ['*', 23.2, ['get', 'k']]] as unknown as number;
+export const REGION_DOT_OPACITY = 0.14;
+export const REGION_DOT_STROKE_OPACITY = ['interpolate', ['linear'], ['zoom'], 3, 0.45, 7, 0.9] as unknown as number;
+/** Every region's centre as a point, for the zoomed-out dots (cheap: one point each). */
+let dots: GeoJSON.FeatureCollection | null = null;
+export function regionDotsGeoJSON(): GeoJSON.FeatureCollection {
+  dots ??= {
+    type: 'FeatureCollection',
+    features: mapRegions().map((r) => ({ type: 'Feature', properties: { id: r.id, k: Math.round(100 / Math.cos((r.lat * Math.PI) / 180)) / 100 }, geometry: { type: 'Point', coordinates: [r.lon, r.lat] } })),
+  };
+  return dots;
+}
+/** Region names to draw at this zoom: none zoomed out except the selected one. */
+export function namesInView(regions: readonly MapRegion[] | undefined, view: Box | null, zoom: number, selected?: string | null): string[] {
+  if (zoom < REGION_LABEL_MIN_ZOOM) return selected && regions?.some((r) => r.id === selected) ? [selected] : [];
+  return labelsInView(regions, view, selected);
+}
 /** Most region names drawn at once; the nearest to the centre of the view win. */
 export const LABEL_MAX = 150;
 /** Regions whose names are worth drawing: in the view or a quarter of it beyond, nearest the centre first, plus the selected one. */
@@ -195,8 +220,9 @@ export function regionsGeoJSON(regions: readonly MapRegion[]) {
 /** Most region borders drawn at once (nearest the centre of the view first). */
 export const OUTLINE_MAX = 500;
 /** Borders for the regions in or near a view [west, south, east, north], plus the selected one. */
-export function outlinesInView(regions: readonly MapRegion[] | undefined, view: Box | null, selected?: string | null) {
-  const ids = new Set(labelsInView(regions, view, selected, OUTLINE_MAX));
+export function outlinesInView(regions: readonly MapRegion[] | undefined, view: Box | null, selected?: string | null, zoom = Infinity) {
+  // Zoomed out the dots stand in for borders, so only the selected one is worked out.
+  const ids = new Set(zoom < REGION_OUTLINE_MIN_ZOOM - 0.5 ? (selected ? [selected] : []) : labelsInView(regions, view, selected, OUTLINE_MAX));
   return { key: [...ids].sort().join(','), data: regionsGeoJSON((regions ?? []).filter((r) => ids.has(r.id))) };
 }
 
