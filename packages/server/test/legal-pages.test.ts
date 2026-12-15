@@ -17,9 +17,9 @@ describe('privacy policy and terms', () => {
     for (const url of [brand.privacyPolicyUrl, brand.termsUrl]) expect(existsSync(page(url))).toBe(true);
   });
 
-  it('the privacy policy says data leaves Canada and names the support email', () => {
+  it('the privacy policy says where data is stored and processed and names the support email', () => {
     const html = readFileSync(page(brand.privacyPolicyUrl), 'utf8');
-    expect(html).toContain('stored and processed in the United States, outside Canada');
+    expect(html).toContain('stored in Canada and processed in the United States');
     expect(html).toContain(`mailto:${brand.supportEmail}`);
   });
 
