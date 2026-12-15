@@ -1,0 +1,58 @@
+/**
+ * The Info page's words (Morgan and Claude drafted them together). Kept here
+ * as plain data so the text can change without touching the layout. Keep it in
+ * step with the real rules in packages/core/src/config.ts and CLAUDE.md.
+ */
+import type { IconName } from '../components/ui';
+
+export interface InfoSection { title: string; icon: IconName; paragraphs?: string[]; bullets?: string[] }
+
+export const INFO_SECTIONS: InfoSection[] = [
+  {
+    title: 'How Aviant works', icon: 'airplane',
+    paragraphs: [
+      'Fly with your phone or ForeFlight recording, then upload the track (GPX or KML) after you land. Aviant turns where you flew into hexes on the map.',
+      'Start recording before takeoff and stop after landing.',
+    ],
+  },
+  {
+    title: 'Your map', icon: 'map',
+    paragraphs: [
+      'Every hex you fly over stays on your personal map for good. Land at an airport and it goes in your passport. Touch-and-goes and low passes don\'t count, only a full stop.',
+    ],
+  },
+  {
+    title: 'Ranked map', icon: 'trophy',
+    paragraphs: [
+      'The last pilot to fly over a hex holds it. You score hex-days, one for each day you hold a hex, and the map resets each month (Zulu time). Region crowns go to whoever holds the most hex-days in a named region that week.',
+    ],
+  },
+  {
+    title: 'Clubs', icon: 'shield',
+    paragraphs: [
+      'Club members build up armor on a hex (up to 5) and rival pilots wear it down. Anyone can start a club and share a code.',
+    ],
+  },
+  {
+    title: 'Fair for everyone', icon: 'people',
+    paragraphs: [
+      'Faster aircraft earn less distance per mile, so a trainer isn\'t outpaced by a turboprop. Leaderboards count days flown, not hours. Nothing you can buy affects standings; the shop is cosmetic only.',
+    ],
+  },
+  {
+    title: 'Flying safely comes first', icon: 'shield-checkmark',
+    bullets: [
+      'Nothing to do in the cockpit, and you upload once you\'re on the ground.',
+      'Speed and altitude never earn you more points.',
+      'There are no streaks or countdowns, so there\'s no reason to fly in poor weather or when tired.',
+      'Points taper after 4 hours of flying and stop at 5, with a 12 hour reset timer starting at the time of your last landing.',
+      'Aviant is a game, not a navigation tool or official logbook.',
+    ],
+  },
+  {
+    title: 'Private by default', icon: 'lock-closed',
+    paragraphs: [
+      'Your tracks and tail number stay hidden until you choose to share. Your account is private, and you decide whether others can find you.',
+    ],
+  },
+];

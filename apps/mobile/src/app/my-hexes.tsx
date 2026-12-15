@@ -4,6 +4,7 @@
  * the hexes you recently gained and lost (never who took them). Months step
  * back with ‹ ›. From `my_hexes(season)` on the server.
  */
+import { compactNumber } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -27,7 +28,7 @@ const shift = (season: string, by: number) => {
 };
 const monthName = (season: string) => `${MONTHS[Number(season.slice(5)) - 1]} ${season.slice(0, 4)}`;
 const shortDay = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]!.slice(0, 3)} ${Number(iso.slice(8, 10))}`;
-const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-CA');
+const fmt = (n: number) => compactNumber(n);
 
 export default function MyHexesScreen() {
   const [season, setSeason] = useState(thisSeason);
@@ -116,8 +117,8 @@ function Stat({ label, value, note, testID }: { label: string; value: string; no
   return (
     <View testID={testID} style={{ flexGrow: 1, flexBasis: 100, padding: space.md, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center' }}>
       <Text style={[type.small, { color: colors.muted, fontWeight: '700' }]}>{label}</Text>
-      <Text style={{ fontSize: 28, fontWeight: '900', color: colors.text, marginTop: 2 }}>{value}</Text>
-      {note ? <Text style={[type.small, { color: colors.muted }]}>{note}</Text> : <Text style={type.small}> </Text>}
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[type.number, { fontSize: 28, fontWeight: '900', color: colors.text, marginTop: 2 }]}>{value}</Text>
+      {note ? <Text numberOfLines={1} style={[type.small, { color: colors.muted }]}>{note}</Text> : <Text style={type.small}> </Text>}
     </View>
   );
 }

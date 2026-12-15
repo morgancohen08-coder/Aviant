@@ -44,7 +44,7 @@ export default function TabsLayout() {
       headerShadowVisible: false,
       sceneStyle: { backgroundColor: colors.bg, paddingBottom: room },
     }}>
-      <Tabs.Screen name="index" options={{ title: 'My map', tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
+      <Tabs.Screen name="index" options={{ title: 'My map', headerShown: false, tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
       <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
       <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: icon('images'), tabBarBadge: bell ? bell : undefined, headerLeft: () => <MessagesButton />, headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 6 }}>

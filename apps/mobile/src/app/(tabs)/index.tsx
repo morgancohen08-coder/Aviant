@@ -2,6 +2,7 @@ import { gameConfig, regionBounds, regionCells } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 import HexMap from '../../components/HexMap';
 import { useBarRoom } from '../../components/GlassTabBar';
@@ -32,6 +33,8 @@ const MODES: { value: Mode; label: string; icon: IconName }[] = [
  */
 export default function MyMap() {
   const barRoom = useBarRoom();
+  // No header over the map (Morgan): the floating controls sit under the status bar instead.
+  const top = useSafeAreaInsets().top;
   const [mode, setMode] = useState<Mode>('personal');
   const [season, setSeason] = useState(currentSeason());
   const [hexes, setHexes] = useState<HexFeatures>(hexGeoJSON([]));
@@ -153,11 +156,11 @@ export default function MyMap() {
   return (
     <Screen>
       <View style={{ flex: 1 }}>
-        <HexMap hexes={replay?.hexes ?? hexes} padding={{ top: 120, bottom: (sel || showCard ? 294 : 110) + barRoom, left: 40, right: 40 }}
+        <HexMap hexes={replay?.hexes ?? hexes} padding={{ top: 120 + top, bottom: (sel || showCard ? 294 : 110) + barRoom, left: 40, right: 40 }}
           overlay={replay?.overlay} markers={replay?.markers}
           regions={regions} selectedRegion={region} onRegionPress={openRegion} focus={replay?.fitTo ?? focus} />
         {replay ? (
-          <View pointerEvents="box-none" style={{ position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 12, left: 0, right: 0, alignItems: 'center' }}>
             <View testID="map-replay" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
               <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>Since your last visit</Text>
               <Pressable testID="skip-replay" accessibilityRole="button" accessibilityLabel="Skip" onPress={skip}
@@ -168,7 +171,7 @@ export default function MyMap() {
           </View>
         ) : null}
         {/* Floating controls over the map (out of the way while the replay plays). */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, display: replay ? 'none' : 'flex' }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 0, right: 0, display: replay ? 'none' : 'flex' }}>
           <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES} floating />
           {mode !== 'personal' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 10, marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>

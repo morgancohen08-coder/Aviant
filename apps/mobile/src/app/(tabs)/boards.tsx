@@ -6,7 +6,7 @@
  * Zulu day and "Distance" is the tapered, class-weighted distance, so long days
  * never pull ahead.
  */
-import { distanceKm, emblemOrDefault, gameConfig } from '@airspace/core';
+import { compactNumber, distanceKm, emblemOrDefault, gameConfig } from '@airspace/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -117,7 +117,8 @@ export default function Leaderboards() {
   const unit = cat.unit;
   const label = kind === 'clubs' ? cat.clubLabel ?? cat.label : cat.label;
   const periodLabel = PERIODS.find((p) => p.value === per)!.label;
-  const fmt = (v: number) => (Number.isInteger(Number(v)) ? String(Number(v)) : Number(v).toFixed(1));
+  // Short numbers (12.3k) so a big month fits the podium and rows on a phone.
+  const fmt = (v: number) => compactNumber(v);
   const open = (r: Row) => setTarget(kind === 'clubs' ? { kind: 'club', name: r.name } : { kind: 'pilot', seed: String(r.seed), name: r.name });
 
   const avatar = (r: Row, size: number) => kind === 'clubs'
@@ -177,10 +178,10 @@ export default function Leaderboards() {
                     onPress={() => s.seed && setTarget({ kind: 'pilot', seed: s.seed, name: s.display_name })}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
                     <Emblem emblem={emblemOrDefault(s.emblem, s.seed ?? s.display_name)} name={s.display_name} size={38} ring={colors.card} />
-                    <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
+                    <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: 15, color: colors.text, fontWeight: s.is_me ? '800' : '500' }}>
                       #{s.place} {s.display_name}{s.is_me ? ' (you)' : ''}
                     </Text>
-                    <Text style={{ color: colors.muted, fontWeight: '700' }}>{Number(s.score).toFixed(1)} hex-days</Text>
+                    <Text numberOfLines={1} style={{ flexShrink: 0, color: colors.muted, fontWeight: '700' }}>{compactNumber(s.score)} hex-days</Text>
                   </Pressable>
                 ))}
               </Card>
@@ -216,7 +217,10 @@ export default function Leaderboards() {
                         </View>
                         {avatar(r, i === 1 ? 64 : 50)}
                         <Text numberOfLines={2} style={{ textAlign: 'center', fontWeight: '800', color: colors.text, paddingHorizontal: space.xs }}>{r.name}{r.is_me ? ' (you)' : ''}</Text>
-                        <Text style={[type.number, { fontWeight: '900', fontSize: 18, color: colors.accent }]}>{fmt(r.value)} <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '700' }}>{unit}</Text></Text>
+                        <View style={{ alignItems: 'center', alignSelf: 'stretch', paddingHorizontal: space.xs }}>
+                          <Text testID="podium-value" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[type.number, { fontWeight: '900', fontSize: 18, color: colors.accent }]}>{fmt(r.value)}</Text>
+                          <Text numberOfLines={1} style={{ fontSize: 12, color: colors.muted, fontWeight: '700' }}>{unit}</Text>
+                        </View>
                       </Pressable>
                     ) : <View key={`empty-${i}`} style={{ flex: 1 }} />)}
                   </View>
@@ -230,11 +234,14 @@ export default function Leaderboards() {
                       borderRadius: radius.button, backgroundColor: r.is_me ? colors.accentSoft : 'transparent' }}>
                     <Text style={[type.number, { width: 28, textAlign: 'center', fontSize: 16, fontWeight: '800', color: colors.muted }]}>{r.rank}</Text>
                     {avatar(r, 38)}
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontWeight: r.is_me ? '800' : '600', fontSize: 15 }}>{r.name}{r.is_me ? ' (you)' : ''}</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ color: colors.text, fontWeight: r.is_me ? '800' : '600', fontSize: 15 }}>{r.name}{r.is_me ? ' (you)' : ''}</Text>
                       {kind === 'clubs' && r.members != null ? <Text style={{ color: colors.muted, fontSize: 13 }}>{r.members} {r.members === 1 ? 'pilot' : 'pilots'}</Text> : null}
                     </View>
-                    <Text style={[type.number, { color: colors.text, fontWeight: '800', fontSize: 15 }]}>{fmt(r.value)} <Text style={{ color: colors.muted, fontWeight: '600' }}>{unit}</Text></Text>
+                    <View style={{ flexShrink: 0, alignItems: 'flex-end' }}>
+                      <Text numberOfLines={1} style={[type.number, { color: colors.text, fontWeight: '800', fontSize: 15 }]}>{fmt(r.value)}</Text>
+                      <Text numberOfLines={1} style={{ color: colors.muted, fontWeight: '600', fontSize: 12 }}>{unit}</Text>
+                    </View>
                   </Pressable>
                 ))}
 
