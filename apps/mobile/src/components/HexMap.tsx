@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker } from '@mapl
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapMarker, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, REGION_DOT_OPACITY, REGION_DOT_RADIUS, REGION_DOT_STROKE_OPACITY, REGION_OUTLINE_MIN_ZOOM, namesInView, regionDotsGeoJSON, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapMarker, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, useTunedStyle } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import RunwayLayer from './RunwayLayer';
@@ -27,9 +27,9 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
   const keeper = useRef(gridKeeper()).current;
   const [view, setView] = useState<[number, number, number, number] | null>(null);
   const [zoom, setZoom] = useState(0);
-  const shown = new Set(labelsInView(regions, view, selectedRegion));
+  const shown = new Set(namesInView(regions, view, zoom, selectedRegion));
   // Borders only for regions in or near the view.
-  const outlines = useMemo(() => outlinesInView(regions, view, selectedRegion).data, [regions, view?.join(), selectedRegion]);
+  const outlines = useMemo(() => outlinesInView(regions, view, selectedRegion, zoom).data, [regions, view?.join(), selectedRegion, zoom >= 7.5]);
   const [grid, setGrid] = useState<object>({ type: 'FeatureCollection', features: [] });
   // Fly to a region when asked.
   useEffect(() => {
@@ -46,8 +46,14 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
         {regions?.length ? (
           <GeoJSONSource id="regions" data={outlines as GeoJSON.FeatureCollection}>
             <Layer type="fill" id="region-fill" paint={{ 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRegion ?? ''], 0.08, 0] as never }} />
-            <Layer type="line" id="region-casing" paint={{ 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH as never }} />
-            <Layer type="line" id="region-line" paint={{ 'line-color': colors.accent, 'line-opacity': REGION_LINE_OPACITY, 'line-width': REGION_LINE_WIDTH as never, 'line-dasharray': [3, 2] }} />
+            <Layer type="line" id="region-casing" minzoom={REGION_OUTLINE_MIN_ZOOM} paint={{ 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH as never }} />
+            <Layer type="line" id="region-line" minzoom={REGION_OUTLINE_MIN_ZOOM} paint={{ 'line-color': colors.accent, 'line-opacity': REGION_LINE_OPACITY, 'line-width': REGION_LINE_WIDTH as never, 'line-dasharray': [3, 2] }} />
+          </GeoJSONSource>
+        ) : null}
+        {/* Zoomed out every region is a small round dot instead of a tiny dashed ring. */}
+        {regions?.length ? (
+          <GeoJSONSource id="region-dots" data={regionDotsGeoJSON()}>
+            <Layer type="circle" id="region-dot" maxzoom={REGION_OUTLINE_MIN_ZOOM} paint={{ 'circle-radius': REGION_DOT_RADIUS as never, 'circle-color': colors.accent, 'circle-opacity': REGION_DOT_OPACITY, 'circle-stroke-color': colors.accent, 'circle-stroke-width': 1, 'circle-stroke-opacity': REGION_DOT_STROKE_OPACITY as never, 'circle-pitch-alignment': 'map' }} />
           </GeoJSONSource>
         ) : null}
         <GeoJSONSource id="hexes" data={markRegions(hexes) as GeoJSON.FeatureCollection}>

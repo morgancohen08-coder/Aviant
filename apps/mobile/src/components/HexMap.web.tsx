@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { colors } from '../theme';
-import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, labelsInView, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapMarker, type MapOverlay, type MapRegion } from '../lib/hexes';
+import { bounds, DASHED_FILTER, GRID_MIN_ZOOM, GRID_OPACITY, GRID_WIDTH, gridKeeper, HEX_LINE_OPACITY, REGION_CASING_OPACITY, REGION_CASING_WIDTH, REGION_LINE_OPACITY, REGION_LINE_WIDTH, REGION_DOT_OPACITY, REGION_DOT_RADIUS, REGION_DOT_STROKE_OPACITY, REGION_OUTLINE_MIN_ZOOM, namesInView, regionDotsGeoJSON, HEX_LINE_WIDTH, HEX_OPACITY, hexFill, hexLine, markRegions, HOME_VIEW, MAP_STYLE_LIGHT, mapStyle, overlayGeoJSON, outlinesInView, SOLID_FILTER, type HexFeatures, type MapMarker, type MapOverlay, type MapRegion } from '../lib/hexes';
 import { gridBeforeId, gridInk, tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import { allRunways, runwayKeeper, runwayLayers } from '../lib/runways';
@@ -21,6 +21,9 @@ const expr = (e: unknown) => e as ExpressionSpecification;
  * the reveal's route, head and airports when given. `headMarker` replaces the
  * head dot with any element (the pilot's emblem on the reveal).
  */
+const NO_DOTS: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const regionDots = (regions?: readonly MapRegion[]) => (regions?.length ? regionDotsGeoJSON() : NO_DOTS);
+
 export default function HexMap({ hexes, overlay, padding = 40, headMarker, markers, regions, selectedRegion, onRegionPress, focus }: {
   hexes: HexFeatures; overlay?: MapOverlay; headMarker?: ReactNode;
   /** More elements pinned to the map (the login replay's aircraft). */
@@ -77,7 +80,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
       // Borders only for regions in or near the view, redrawn when that set changes.
       const drawOutlines = (force = false) => {
         const b = m.getBounds();
-        const { key, data } = outlinesInView(regions, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], selectedRef.current);
+        const { key, data } = outlinesInView(regions, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], selectedRef.current, m.getZoom());
         if (!force && key === outlineKey.current) return;
         outlineKey.current = key;
         (m.getSource('regions') as GeoJSONSource | undefined)?.setData(data as GeoJSON.FeatureCollection);
@@ -86,7 +89,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
       if (src) {
         src.setData(markRegions(hexes) as GeoJSON.FeatureCollection);
         (m.getSource('overlay') as GeoJSONSource).setData(over);
-        if (regionsChanged) drawOutlines(true);
+        if (regionsChanged) { drawOutlines(true); (m.getSource('region-dots') as GeoJSONSource | undefined)?.setData(regionDots(regions)); }
       } else {
         // The whole hex grid, barely there, drawn into the basemap under its roads and
         // names: one line layer, rebuilt only when the view leaves the area already drawn.
@@ -101,8 +104,12 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
         m.on('moveend', () => outlinesRef.current());
         m.addLayer({ id: 'region-fill', type: 'fill', source: 'regions', paint: { 'fill-color': colors.accent, 'fill-opacity': ['case', ['==', ['get', 'id'], selectedRef.current ?? ''], 0.08, 0] } });
         // A soft light edge under the dashes so borders stand out on any basemap (Morgan).
-        m.addLayer({ id: 'region-casing', type: 'line', source: 'regions', paint: { 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH } });
-        m.addLayer({ id: 'region-line', type: 'line', source: 'regions', paint: { 'line-color': colors.accent, 'line-opacity': REGION_LINE_OPACITY, 'line-width': REGION_LINE_WIDTH, 'line-dasharray': [3, 2] } });
+        m.addLayer({ id: 'region-casing', type: 'line', source: 'regions', minzoom: REGION_OUTLINE_MIN_ZOOM, paint: { 'line-color': colors.card, 'line-opacity': REGION_CASING_OPACITY, 'line-width': REGION_CASING_WIDTH } });
+        m.addLayer({ id: 'region-line', type: 'line', source: 'regions', minzoom: REGION_OUTLINE_MIN_ZOOM, paint: { 'line-color': colors.accent, 'line-opacity': REGION_LINE_OPACITY, 'line-width': REGION_LINE_WIDTH, 'line-dasharray': [3, 2] } });
+        // Zoomed out, small dashed rings turn into a pile of arrows (Morgan), so every
+        // region is a small round dot there instead, everywhere on the map.
+        m.addSource('region-dots', { type: 'geojson', data: regionDots(regions) });
+        m.addLayer({ id: 'region-dot', type: 'circle', source: 'region-dots', maxzoom: REGION_OUTLINE_MIN_ZOOM, paint: { 'circle-radius': expr(REGION_DOT_RADIUS), 'circle-color': colors.accent, 'circle-opacity': REGION_DOT_OPACITY, 'circle-stroke-color': colors.accent, 'circle-stroke-width': 1, 'circle-stroke-opacity': expr(REGION_DOT_STROKE_OPACITY), 'circle-pitch-alignment': 'map' } });
         m.addSource('hexes', { type: 'geojson', data: markRegions(hexes) as GeoJSON.FeatureCollection });
         m.addLayer({ id: 'hex-fill', type: 'fill', source: 'hexes', paint: { 'fill-color': expr(hexFill()), 'fill-opacity': expr(HEX_OPACITY) } });
         m.addLayer({ id: 'hex-line', type: 'line', source: 'hexes', filter: SOLID_FILTER as unknown as FilterSpecification, paint: { 'line-color': expr(hexLine()), 'line-width': expr(HEX_LINE_WIDTH), 'line-opacity': expr(HEX_LINE_OPACITY) } });
@@ -157,7 +164,8 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
     if (!m) return;
     const pick = () => {
       const b = m.getBounds();
-      const ids = labelsInView(regions, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], selectedRef.current);
+      if (el.current) el.current.dataset.zoom = m.getZoom().toFixed(2);
+      const ids = namesInView(regions, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], m.getZoom(), selectedRef.current);
       setShown((old) => (old.length === ids.length && old.every((id, i) => id === ids[i]) ? old : ids));
     };
     if (ready.current) pick(); else m.once('load', pick);
