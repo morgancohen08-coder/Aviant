@@ -123,7 +123,7 @@ It asks once for the project's address (the browser link while the project is op
 
 ### Online, updated on every merge (Cloudflare Pages)
 
-`.github/workflows/deploy.yml` runs on every merge to `main` (and from **Actions › Deploy › Run workflow**). In order: it applies new migrations to the Supabase project (`supabase db push --remote=<url>`), deploys the worker to Fly (`aviant-worker-y5u6`), then builds the web app and publishes it to Cloudflare Pages (project `aviant`, created on the first run). The web app lives at **https://aviant.pages.dev** unless Cloudflare gives the project another address; the Pages page shows it. Cloudflare Pages' free plan allows commercial use; Vercel's free plan doesn't.
+`.github/workflows/deploy.yml` runs on every merge to `main` (and from **Actions › Deploy › Run workflow**). In order: it applies new migrations to the Supabase project (`supabase db push --remote=<url>`), deploys the worker to Fly (`aviant-worker-y5u6`), then builds the web app and publishes it to Cloudflare Pages (project `aviant`, created on the first run). The web app lives at **https://aviant.fly** (custom domain on the Pages project) and still at **https://aviant.pages.dev**. The privacy policy and terms are static pages in `apps/mobile/public` (`privacy.html`, `terms.html`), served at **https://aviant.fly/privacy** and **/terms**. Cloudflare Pages' free plan allows commercial use; Vercel's free plan doesn't.
 
 Set-up, once:
 
@@ -141,7 +141,9 @@ Set-up, once:
 
    The project's address is worked out from `SUPABASE_DB_URL`. A step whose secret is missing is skipped with a note, never a failure.
 4. **Run it**: [Actions › Deploy](https://github.com/morgancohen08-coder/airspace/actions/workflows/deploy.yml) › **Run workflow**.
-5. **Supabase sign-in links**: Authentication › URL Configuration: **Site URL** `https://aviant.pages.dev`, and add `https://aviant.pages.dev/**` under Redirect URLs.
+5. **Supabase sign-in links**: Authentication › URL Configuration: **Site URL** `https://aviant.fly`, and under Redirect URLs add `https://aviant.fly/**` and `https://aviant.pages.dev/**`. On the web, sign-up asks for the confirmation link to return to the site it came from, so both must be listed.
+6. **Custom domain**: Workers & Pages › `aviant` › **Custom domains** › **Set up a custom domain** › `aviant.fly` › **Activate domain**. Cloudflare adds the DNS record because the domain is on the same account.
+7. **Support email**: the domain's **Email** › **Email Routing** › **Get started**, add the custom address `support` forwarding to your own email, verify that email from the message Cloudflare sends, and let it add its DNS records.
 
 `npm run cloud:app` still works for a copy on the Mac. If a password in `SUPABASE_DB_URL` contains `@`, `:`, `/` or `#`, the migrations step fails to connect: reset the password to letters and numbers (and update the worker's `DATABASE_URL` with `npm run deploy:worker`).
 

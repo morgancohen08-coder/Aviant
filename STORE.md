@@ -10,8 +10,8 @@ The app side is ready for review. What's left needs Morgan's accounts and money.
 
 ## Before submitting
 
-1. **Name and IDs.** Fill in `apps/mobile/brand.json`: name, slug, scheme, `bundleId`, plus `supportEmail`, `privacyPolicyUrl` and `termsUrl`. The app shows the support email and links in Profile › About. Until they're set it says "Support contact: coming before launch", and Apple requires published contact details (guideline 1.2).
-2. **Privacy policy and terms pages.** Use the legal checklist doc. Both must be live URLs before review.
+1. **Name and IDs.** `apps/mobile/brand.json`: name, slug, scheme, `bundleId`, plus `supportEmail` (support@aviant.fly), `privacyPolicyUrl` and `termsUrl` (aviant.fly/privacy and /terms). The app shows the support email and links in Profile › About. Until they're set it says "Support contact: coming before launch", and Apple requires published contact details (guideline 1.2).
+2. **Privacy policy and terms pages.** `apps/mobile/public/privacy.html` and `terms.html`, served at https://aviant.fly/privacy and /terms. Update them when the privacy answers below change.
 3. **Cloud.** Follow [DEPLOY.md](DEPLOY.md) and confirm that `npm run cloud:check` says Ready. Review needs the back end switched on.
 4. **Demo account for Apple's reviewers** (guideline 2.1). Make a pilot account and upload two or three real flights to it, so the maps, boards and reveal have something to show. Put the email and password in App Review notes. Also attach a sample GPX and explain how to import it: Files › Share › Aviant.
 5. **Real-device check.** Nobody has run these on a real device yet:
@@ -70,7 +70,7 @@ The app never reads the phone's GPS. Location comes only from files the pilot ch
   - Messages go only between pilots who follow each other (accounts are private by default, so following needs the other pilot's approval). Groups are only of friends (mutual follows) and anyone can leave. Chat photos are re-encoded on the phone (no EXIF/GPS) and visible only to current members. Holding a received message reports it (the report keeps the text, or names the photo or sticker); the conversation's ••• menu blocks the pilot, which ends the conversation for both. Messages use the same word filter. The operator removes a reported message with `npm run moderate -- remove-message <id>`.
   - Blocked pilots are listed in Profile, where they can be unblocked.
   - The operator handles reports with `npm run moderate -- reports`, then `rename-pilot`, `rename-club` or `suspend`.
-  - Published contact info comes from brand.json, which still needs filling in.
+  - Published contact info comes from brand.json: support@aviant.fly, aviant.fly/privacy and aviant.fly/terms.
   - **Someone must read reports promptly.** Apple expects "timely responses".
 - **5.1.1(v) Account deletion.** Profile › Delete account removes the pilot, every flight and every file. This is tested end to end.
 - **4.8 Login services.** The app has only its own email sign-in, with no Google or Facebook login, so Sign in with Apple isn't required. If a social login is added, Sign in with Apple, or an equivalent, becomes required.
