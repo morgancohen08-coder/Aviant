@@ -298,6 +298,8 @@ try {
   // Opened at about zoom 7: regions are round dots and names wait until you zoom in.
   if (await page.getByTestId('region-label').count()) throw new Error('region names should wait until the map is zoomed in');
   for (let i = 0; i < 4; i++) { await page.mouse.move(200, 420); await page.mouse.wheel(0, -500); await page.waitForTimeout(250); }
+  // Zooming in pushes Crossfield down towards the menu button, so drag the map up a little.
+  await page.mouse.move(200, 520); await page.mouse.down(); await page.mouse.move(200, 420, { steps: 8 }); await page.mouse.move(200, 320, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(1500);
   await shot('3a-names');
   const labels = await page.getByTestId('region-label').count();
