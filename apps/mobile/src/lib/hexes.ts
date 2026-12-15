@@ -36,6 +36,9 @@ export const MAP_STYLE = MAP_STYLE_LIGHT;
 /** Springbank (CYBW), the launch area. */
 export const HOME_VIEW = { lon: -114.369, lat: 51.104, zoom: 7 };
 
+/** An element pinned to the map at [lon, lat]. */
+export interface MapMarker { id: string; lngLat: [number, number]; node: import('react').ReactNode }
+
 /** Extra things the reveal draws on top of the hexes. */
 export interface MapOverlay {
   /** Route lines of [lon, lat]. */

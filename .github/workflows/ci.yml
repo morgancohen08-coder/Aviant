@@ -41,6 +41,8 @@ jobs:
         env: { DO_NOT_TRACK: '1', EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' }
       - run: npm --workspace @airspace/mobile run e2e:web
         env: { DO_NOT_TRACK: '1' }
+      - run: npm --workspace @airspace/mobile run e2e:replay
+        env: { DO_NOT_TRACK: '1' }
       - name: Tester path (npm run try) starts and serves the app
         run: |
           npm run try -- --no-open > try.log 2>&1 &

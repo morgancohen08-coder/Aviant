@@ -25,6 +25,7 @@ export { parseOurAirports, groundStops, nearestAirport, airportClimbCheck, type 
 export { normalizeRegistration, classFromRegister, parseFaaAcftRef, parseFaaMaster, parseCcar, type RegistryAircraft, type FaaRef } from './registry.ts';
 export { regionCells, regionOutline, regionBounds, regionOfCell, regionsInBox, nearAnyRegion, weekStart, type Region } from './regions.ts';
 export { planReveal, revealFrame, ROUTE_SHARE, type RevealInput, type RevealPlan, type RevealFrame, type RevealCell, type RevealAirport } from './reveal.ts';
+export { planMapReplay, mapReplayFrame, type MapReplayInput, type MapReplayPlan, type MapReplayFrame, type ReplayLeg, type ReplayPlane } from './map-replay.ts';
 export { rankedReplay, clubReplay, type Touch, type RankedChange, type ClubCell } from './territory.ts';
 export * from './chat.ts';
 export * from './emblem.ts';

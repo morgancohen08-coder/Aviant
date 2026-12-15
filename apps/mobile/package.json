@@ -48,6 +48,7 @@
     "typecheck": "tsc --noEmit",
     "export:web": "node scripts/copy-map-worker.mjs && expo export --platform web --output-dir dist",
     "e2e:web": "tsx e2e/web.e2e.mts",
+    "e2e:replay": "tsx e2e/replay.e2e.mts",
     "lint": "expo lint"
   },
   "private": true,
