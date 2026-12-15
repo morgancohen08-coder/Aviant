@@ -91,7 +91,7 @@ export default function PilotProfile() {
                 : p.requested
                   ? <Button testID="cancel-request" kind="plain" icon="time-outline" title="Requested" onPress={() => follow(false)} disabled={busy} />
                   : <Button testID="follow" icon="person-add" title={p.private ? 'Ask to follow' : 'Follow'} onPress={() => follow(true)} disabled={busy} />}
-              {p.can_message ? <Button testID="message-pilot" kind="plain" icon="chatbubble-ellipses-outline" title="Message" onPress={() => router.push(`/messages/${p.seed}`)} /> : null}
+              {!p.is_me ? <Button testID="message-pilot" kind="plain" icon="chatbubble-ellipses-outline" title="Message" onPress={() => router.push(`/messages/${p.seed}`)} /> : null}
               <ErrorText>{error}</ErrorText>
             </View>
           ) : null}
