@@ -335,15 +335,31 @@ try {
   await page.getByTestId('profile-name').filter({ hasText: 'E2E Pilot' }).waitFor();
   await page.getByTestId('lifetime-stats').getByText('day flown').waitFor();
   await page.getByTestId('milestones-count').waitFor();
-  await page.getByTestId('title-captain').waitFor();
-  if (!(await page.getByTestId('title-captain').getAttribute('aria-disabled'))) throw new Error('Captain should be locked after one flight');
-  await page.getByTestId('title-aviator').click();
-  await page.getByTestId('frame-bronze-wings').click();
-  // Banner colours: a free one and the first-flight one wear; a later one stays locked.
-  await page.getByTestId('colour-sunrise').click();
-  if (!(await page.getByTestId('colour-royal').getAttribute('aria-disabled'))) throw new Error('Royal should be locked after one flight');
-  await page.locator('[data-testid="colour-sunrise"][aria-selected="true"]').waitFor({ timeout: 5000 }).catch(() => { throw new Error('Sunrise should be worn'); });
-  await page.getByTestId('profile-title').filter({ hasText: 'Aviator' }).waitFor();
+  // Titles come with explorer levels, a new one every 5: at level 3 even the first is still locked.
+  await page.getByTestId('next-title').filter({ hasText: 'Aviator at level 5' }).waitFor();
+  await page.getByTestId('title-aviator').waitFor();
+  for (const t of ['aviator', 'captain']) if (!(await page.getByTestId(`title-${t}`).getAttribute('aria-disabled'))) throw new Error(`${t} should be locked at level 3`);
+  // The banner is edited in its own pop-up: a preview on top, designs and colours under it, saved together.
+  await page.getByTestId('edit-banner').click();
+  await page.getByTestId('banner-editor').waitFor();
+  await page.getByTestId('banner-design-bronze-wings').click();
+  await page.getByTestId('banner-colour-colour-sunrise').click();
+  if (!(await page.getByTestId('banner-colour-colour-royal').getAttribute('aria-disabled'))) throw new Error('Royal should be locked after one flight');
+  if (!(await page.getByTestId('banner-design-gold-wings').getAttribute('aria-disabled'))) throw new Error('Gold wings should be locked after one flight');
+  await page.waitForTimeout(500);
+  await shot('4a0-banner-editor');
+  // Under one colour, the three wings still differ (metal, feathers, a star on gold).
+  await page.getByTestId('banner-design-silver-wings').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot('4a1-banner-wings');
+  await page.getByTestId('banner-save').click();
+  await page.getByTestId('banner-editor').waitFor({ state: 'detached' });
+  await page.getByTestId('edit-banner').click();
+  for (const id of ['banner-design-bronze-wings', 'banner-colour-colour-sunrise']) {
+    await page.locator(`[data-testid="${id}"][aria-selected="true"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} should be worn`); });
+  }
+  await page.getByTestId('banner-editor-close').click();
+  await page.getByTestId('banner-editor').waitFor({ state: 'detached' });
   await page.waitForTimeout(600);
   await page.getByTestId('profile-banner').scrollIntoViewIfNeeded();
   await shot('4a-profile');
@@ -355,7 +371,7 @@ try {
   await page.getByTestId('milestone-share').first().click();
   await page.getByTestId('story-card').waitFor();
   await page.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).first().click();
-  step(`profile: bio (filtered), lifetime totals, milestones (${shares} shareable), wore the Aviator title and Bronze wings frame; Captain still locked`);
+  step(`profile: bio (filtered), lifetime totals, milestones (${shares} shareable), titles locked until level 5; banner editor wore Bronze wings in Sunrise`);
   await page.getByTestId('open-passport').click();
   await page.getByText('2 airports collected').waitFor();
   if ((await page.getByTestId('stamp').count()) !== 2) throw new Error('passport should show 2 stamps');
