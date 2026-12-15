@@ -462,7 +462,12 @@ try {
   await page.getByRole('button', { name: `${bought.label} symbol`, exact: true }).click();
   await page.getByTestId('emblem-save').click();
   await page.getByTestId('lifetime-stats').or(page.getByTestId('coin-balance')).first().waitFor();
-  const worn = (await db.query<{ emblem: { glyph: string } }>('select emblem from public.profiles where id = $1', [meId])).rows[0]!.emblem;
+  // The page behind the editor can already show coin-balance, so wait for the save itself.
+  let worn = { glyph: '' } as { glyph: string };
+  for (let i = 0; i < 40 && worn.glyph !== bought.value; i++) {
+    worn = (await db.query<{ emblem: { glyph: string } }>('select emblem from public.profiles where id = $1', [meId])).rows[0]!.emblem ?? worn;
+    if (worn.glyph !== bought.value) await page.waitForTimeout(250);
+  }
   if (worn.glyph !== bought.value) throw new Error(`emblem should now use ${bought.value}: ${JSON.stringify(worn)}`);
   step(`shop tab: six items today and coin packs; bought the ${bought.label} for ${bought.price} coins and wore it`);
 
@@ -886,9 +891,24 @@ try {
   // Bee unfollows: the direct chat stays, but nobody can write.
   await bee.client.rpc('follow_pilot', { p_seed: meSeed, p_follow: false });
   await page.getByTestId('conversation').filter({ hasText: 'Captain Bee' }).click();
-  await page.getByTestId('cannot-message').waitFor({ timeout: 15000 });
+  await page.getByTestId('cannot-message').filter({ hasText: 'Captain Bee needs to follow you back' }).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
-  step('private accounts and chat: request approved from the bell; sent, delivered and seen; reaction, stickers, emoji, a shrunk photo; reported a message; a private nickname; unread dot; a group chat with seen by; Messages on the map wheel; a followed pilot\'s map on their profile; unfollowing stops writing');
+  // Message shows on every profile; before you follow each other the chat says what's missing (Morgan).
+  await db.query('update public.profiles set discoverable = true where id = $1', [cam.id]);
+  await cam.client.rpc('follow_pilot', { p_seed: meSeed, p_follow: false });
+  await db.query('delete from public.follows where follower = $1 and followee = $2', [meId, cam.id]);
+  const camSeed = createHash('md5').update(cam.id).digest('hex');
+  // The Back above can still be navigating in the app, which aborts a page load: wait, and try again if it does.
+  await page.getByTestId('conversation').first().waitFor({ timeout: 10000 });
+  for (let i = 0; ; i++) {
+    try { await page.goto(`http://127.0.0.1:${PORT}/pilot/${camSeed}`); break; } catch (e) { if (i === 2) throw e; await page.waitForTimeout(500); }
+  }
+  await page.getByTestId('follow').waitFor({ timeout: 20000 });
+  await page.getByTestId('message-pilot').click();
+  await page.getByTestId('cannot-message').filter({ hasText: 'Follow Cam Mechanic, and once you follow each other' }).waitFor({ timeout: 15000 });
+  if (await page.getByTestId('message-input').count()) throw new Error('no writing before a mutual follow');
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
+  step('private accounts and chat: request approved from the bell; sent, delivered and seen; reaction, stickers, emoji, a shrunk photo; reported a message; a private nickname; unread dot; a group chat with seen by; Messages on the map wheel; a followed pilot\'s map on their profile; Message on every profile says which follow is missing; unfollowing stops writing');
 
   // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
   // the app icon picker explains it needs the installed app.

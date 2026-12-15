@@ -20,6 +20,7 @@ import Sticker from '../../components/Sticker';
 import { Button, ErrorText, Field, Loading, Screen } from '../../components/ui';
 import { chatPhotoUrls, isSeed, msgTime, openDirect, react, reportMessage, sendPhoto, sendSticker, sendText, thread, type Member, type Message, type Thread } from '../../lib/chat';
 import { refreshBell } from '../../lib/notifications';
+import { supabase } from '../../lib/supabase';
 import { pickPhotos, shrinkPhoto } from '../../lib/posts';
 import { colors, radius, scheme, shade, space } from '../../theme';
 
@@ -45,11 +46,25 @@ export default function Chat() {
   const scroll = useRef<ScrollViewInstance>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
-  // A seed opens (or starts) the direct chat with that pilot.
+  // A seed opens (or starts) the direct chat with that pilot. Before you follow
+  // each other there's no chat yet: show the pilot and what's missing instead.
+  const [pre, setPre] = useState<Pal | null>(null);
+  const [why, setWhy] = useState('');
   useEffect(() => {
     if (!isSeed(param)) { setConv(param); return; }
-    openDirect(param).then((c) => { setConv(c); router.setParams({ id: c }); }).catch((e) => setError((e as Error).message));
+    openDirect(param).then((c) => { setConv(c); router.setParams({ id: c }); }).catch(async (e) => {
+      const { data } = await supabase.rpc('pilot_profile', { p_seed: param });
+      const p = data as (Pal & FollowState) | null;
+      if (p && !p.is_me) { setPre({ seed: param, display_name: p.display_name, emblem: p.emblem }); setWhy(whyNot(p)); } else setError((e as Error).message);
+    });
   }, [param]);
+  // In a direct chat you can't write in, say which side of the follow is missing.
+  const other = t?.kind === 'direct' ? t.members.find((m) => !m.is_me) : undefined;
+  const closed = !!t && t.kind === 'direct' && !t.can_message;
+  useEffect(() => {
+    if (!closed || !other) return;
+    supabase.rpc('pilot_profile', { p_seed: other.seed }).then(({ data }) => setWhy(whyNot({ ...(data as FollowState | null ?? {}), display_name: other.name })));
+  }, [closed, other?.seed]);
 
   const load = useCallback(async () => {
     if (!conv) return;
@@ -88,6 +103,25 @@ export default function Chat() {
     run(async () => sendPhoto(conv!, await shrinkPhoto(picked[0]!)));
   };
 
+  if (!t && pre) {
+    return (
+      <Screen>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12} style={{ padding: 6 }}><Ionicons name="chevron-back" size={24} color={colors.accent} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${pre.display_name}'s profile`} onPress={() => router.push(`/pilot/${pre.seed}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 }}>
+            <ChatAvatar pilot={{ seed: pre.seed, name: pre.display_name, emblem: pre.emblem }} size={38} />
+            <Text testID="chat-title" numberOfLines={1} style={{ fontSize: 17, fontWeight: '800', color: colors.text, flex: 1 }}>{pre.display_name}</Text>
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, backgroundColor: colors.bg }}>
+          <ChatAvatar pilot={{ seed: pre.seed, name: pre.display_name, emblem: pre.emblem }} size={72} />
+          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{pre.display_name}</Text>
+          <Text style={{ color: colors.muted }}>No messages yet.</Text>
+        </View>
+        <Text testID="cannot-message" style={{ padding: space.lg, color: colors.muted, textAlign: 'center', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>{why}</Text>
+      </Screen>
+    );
+  }
   if (!t) return <Screen><Header /><View style={{ padding: space.lg }}>{error ? <ErrorText>{error}</ErrorText> : <Loading />}</View></Screen>;
   const group = t.kind === 'group';
   const bySeed = new Map(t.members.map((m) => [m.seed, m]));
@@ -122,7 +156,7 @@ export default function Chat() {
           <Composer text={text} setText={setText} send={send} sending={sending} panel={panel} setPanel={setPanel} onPhoto={photo} onSticker={sticker} />
         ) : (
           <Text testID="cannot-message" style={{ padding: space.lg, color: colors.muted, textAlign: 'center', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
-            {group ? 'You\'re not in this group any more.' : 'You can message pilots who follow you and whom you follow.'}
+            {group ? 'You\'re not in this group any more.' : why || 'You can message pilots who follow you and whom you follow.'}
           </Text>
         )}
         {error ? <View style={{ paddingHorizontal: space.lg, backgroundColor: colors.card }}><ErrorText>{error}</ErrorText></View> : null}
@@ -158,6 +192,18 @@ export default function Chat() {
       </View>
     );
   }
+}
+
+interface Pal { seed: string; display_name: string; emblem: unknown }
+interface FollowState { display_name?: string; is_me?: boolean; following?: boolean; requested?: boolean; follows_you?: boolean; private?: boolean }
+
+/** Which side of the follow is missing, in words. */
+function whyNot(p: FollowState): string {
+  const name = p.display_name ?? 'This pilot';
+  return p.requested ? `Your follow request is waiting for ${name} to approve it. Once you follow each other, you can message.`
+    : p.following === false ? `Follow ${name}, and once you follow each other, you can message.`
+    : p.follows_you === false ? `${name} needs to follow you back before you can message.`
+    : 'You can message pilots who follow you and whom you follow.';
 }
 
 function Empty({ t }: { t: Thread }) {
