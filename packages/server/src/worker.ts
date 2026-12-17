@@ -5,7 +5,7 @@ import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
 import { daysBetween, recomputeSeason, rescoreDays, scoreFlightCompetitive, seasonClosed } from './competitive.ts';
 import { processFlight, retryAdsb, seasonClock, type ProcessDeps } from './process-flight.ts';
-import { POST_PHOTOS_BUCKET, supabaseStorage, TRACKS_BUCKET } from './storage.ts';
+import { FILE_BUCKETS, supabaseStorage, TRACKS_BUCKET } from './storage.ts';
 import { syncRegions } from './regions.ts';
 import { publishWebPushKey, pushSendersFromEnv, sendPush, vapidFromEnv } from './push.ts';
 
@@ -87,8 +87,8 @@ async function handle(deps: ProcessDeps, job: Job): Promise<string> {
       await recomputeDays(deps, [`${job.payload.season}-01`]);
       return 'recomputed';
     case 'delete_file':
-      // Tracks by default; post photos name their bucket.
-      await deps.storage.remove([job.payload.path!], job.payload.bucket === POST_PHOTOS_BUCKET ? POST_PHOTOS_BUCKET : TRACKS_BUCKET);
+      // Tracks by default; post and message photos name their bucket.
+      await deps.storage.remove([job.payload.path!], (FILE_BUCKETS as readonly string[]).includes(job.payload.bucket ?? '') ? job.payload.bucket : TRACKS_BUCKET);
       return 'file deleted';
     case 'delete_account': {
       const userId = job.payload.user_id!;

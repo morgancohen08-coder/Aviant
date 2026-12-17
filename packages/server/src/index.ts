@@ -1,6 +1,6 @@
 export { processFlight, retryAdsb, cellToBigint, type ProcessDeps } from './process-flight.ts';
 export { runOnce, runUntilEmpty, main } from './worker.ts';
-export { supabaseStorage, TRACKS_BUCKET, POST_PHOTOS_BUCKET, type Storage } from './storage.ts';
+export { supabaseStorage, TRACKS_BUCKET, POST_PHOTOS_BUCKET, MESSAGE_PHOTOS_BUCKET, type Storage } from './storage.ts';
 export { claimJob, completeJob, failJob, MAX_ATTEMPTS, type Job } from './jobs.ts';
 export { rescoreDays, scoreFlightCompetitive, daysBetween, seasonClosed, holdersOf, recomputeSeason } from './competitive.ts';
 export { importAirports, importRegistry } from './reference-data.ts';
