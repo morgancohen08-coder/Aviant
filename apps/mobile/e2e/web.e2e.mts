@@ -831,7 +831,10 @@ try {
   await page.getByTestId('their-message').filter({ hasText: 'wheels up around 16Z' }).click();
   await page.getByTestId('react-5').click();
   await page.getByTestId('reactions').filter({ hasText: '✈️' }).waitFor({ timeout: 10000 });
-  if ((await db.query<{ e: string }>(`select r.emoji as e from public.message_reactions r join public.messages m on m.id = r.message_id where m.sender = $1 and r.pilot = $2`, [bee.id, meId])).rows[0]?.e !== '✈️') throw new Error('reaction not stored');
+  // The reaction shows at once and the server catches up, so give the write a moment.
+  const storedReaction = async () => (await db.query<{ e: string }>(`select r.emoji as e from public.message_reactions r join public.messages m on m.id = r.message_id where m.sender = $1 and r.pilot = $2`, [bee.id, meId])).rows[0]?.e;
+  for (let i = 0; i < 50 && (await storedReaction()) !== '✈️'; i++) await page.waitForTimeout(100);
+  if ((await storedReaction()) !== '✈️') throw new Error('reaction not stored');
   // A sticker and emoji from us.
   await page.getByTestId('chat-attach').click();
   await page.getByTestId('attach-sticker').click();
