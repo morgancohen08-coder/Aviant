@@ -17,9 +17,9 @@ export const followers = () => call<(PilotRow & { follows_back: boolean })[]>('m
 export const removeFollower = (seed: string) => call<void>('remove_follower', { p_seed: seed });
 
 export interface Notification {
-  id: number; kind: 'follow_request' | 'follow_accepted' | 'new_follower' | 'message';
+  id: number; kind: 'follow_request' | 'follow_accepted' | 'new_follower' | 'message' | 'post_like' | 'post_comment';
   seed: string; display_name: string; emblem: unknown; at: string; read: boolean; preview: string | null; following: boolean;
-  conversation: string | null; group: string | null;
+  conversation: string | null; group: string | null; post?: string | null;
 }
 export const notifications = (before?: number) => call<Notification[]>('my_notifications', { p_before: before ?? null });
 export const readNotifications = () => call<void>('read_notifications');

@@ -14,7 +14,7 @@ export type PushKind = 'web' | 'expo';
 
 /** What every device shows, from `public.push_payload`. */
 export interface PushPayload {
-  kind: 'message' | 'follow_request';
+  kind: 'message' | 'follow_request' | 'post_like' | 'post_comment';
   title: string;
   body: string;
   /** App route to open when tapped, e.g. /messages/<id>. */

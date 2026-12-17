@@ -1,8 +1,8 @@
 /**
  * Notifications: follow requests (approve or decline right here), approved
- * requests, new followers (follow back) and messages, newest first. Opening
- * this screen reads everything but messages, which read when you open the
- * conversation. In the app only: nothing is ever pushed.
+ * requests, new followers (follow back), messages, and likes and comments on
+ * your posts, newest first. Opening this screen reads everything but messages,
+ * which read when you open the conversation. Pushes are opt-in (Settings).
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { emblemOrDefault } from '@airspace/core';
@@ -37,8 +37,13 @@ export default function Notifications() {
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
 
-  const open = (n: Notification) => router.push(n.kind === 'message' ? `/messages/${n.conversation ?? n.seed}` : `/pilot/${n.seed}`);
+  const open = (n: Notification) => router.push(n.kind === 'message' ? `/messages/${n.conversation ?? n.seed}`
+    : n.kind === 'post_like' && n.post ? `/post/${n.post}`
+    : n.kind === 'post_comment' && n.post ? `/post/${n.post}?comment=1`
+    : `/pilot/${n.seed}`);
   const text = (n: Notification) => n.kind === 'follow_request' ? 'asked to follow you.'
+    : n.kind === 'post_like' ? 'liked your post.'
+    : n.kind === 'post_comment' ? (n.preview ? `commented: ${n.preview}` : 'commented on your post.')
     : n.kind === 'follow_accepted' ? 'approved your follow request.'
     : n.kind === 'new_follower' ? 'started following you.'
     : n.preview ?? 'sent you a message.';
@@ -64,9 +69,9 @@ export default function Notifications() {
                   <Pressable accessibilityRole="button" accessibilityLabel={`${n.display_name}${n.group ? ` in ${n.group}` : ''} ${text(n)}`} onPress={() => open(n)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                     <View>
                       <Emblem emblem={emblemOrDefault(n.emblem, n.seed)} name={n.display_name} size={42} />
-                      {n.kind === 'message' ? (
-                        <View style={{ position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.card }}>
-                          <Ionicons name="chatbubble" size={10} color={colors.accentText} />
+                      {n.kind === 'message' || n.kind === 'post_like' || n.kind === 'post_comment' ? (
+                        <View style={{ position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: n.kind === 'post_like' ? colors.danger : colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.card }}>
+                          <Ionicons name={n.kind === 'post_like' ? 'heart' : 'chatbubble'} size={10} color={n.kind === 'post_like' ? '#fff' : colors.accentText} />
                         </View>
                       ) : null}
                     </View>

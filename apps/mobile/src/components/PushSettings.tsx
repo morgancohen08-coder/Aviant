@@ -21,13 +21,13 @@ function Row({ label, value, onChange, testID, disabled }: { label: string; valu
 
 export default function PushSettings() {
   const [state, setState] = useState<PushState | null>(null);
-  const [prefs, setPrefs] = useState<{ push_messages: boolean; push_follow_requests: boolean } | null>(null);
+  const [prefs, setPrefs] = useState<{ push_messages: boolean; push_follow_requests: boolean; push_post_activity: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
     pushState().then((s) => live && setState(s), () => live && setState('unsupported'));
-    supabase.from('profiles').select('push_messages, push_follow_requests').single().then(({ data }) => { if (live && data) setPrefs(data); });
+    supabase.from('profiles').select('push_messages, push_follow_requests, push_post_activity').single().then(({ data }) => { if (live && data) setPrefs(data); });
     return () => { live = false; };
   }, []);
   if (!state || state === 'unsupported') return null;
@@ -40,7 +40,7 @@ export default function PushSettings() {
     } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
-  const setPref = async (key: 'push_messages' | 'push_follow_requests', v: boolean) => {
+  const setPref = async (key: 'push_messages' | 'push_follow_requests' | 'push_post_activity', v: boolean) => {
     if (!prefs) return;
     setPrefs({ ...prefs, [key]: v });
     const { data: u } = await supabase.auth.getUser();
@@ -62,6 +62,7 @@ export default function PushSettings() {
               <>
                 <Row testID="push-messages" label="Messages" value={prefs.push_messages} onChange={(v) => setPref('push_messages', v)} />
                 <Row testID="push-follow-requests" label="Follow requests" value={prefs.push_follow_requests} onChange={(v) => setPref('push_follow_requests', v)} />
+                <Row testID="push-post-activity" label="Likes and comments" value={prefs.push_post_activity} onChange={(v) => setPref('push_post_activity', v)} />
               </>
             ) : null}
           </>
