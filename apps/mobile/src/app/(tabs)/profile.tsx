@@ -173,8 +173,8 @@ export default function Profile() {
               <Icon name="pencil" size={16} color={colors.muted} />
             </Pressable>
           )}
-          {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
-          {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
+          {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: space.xs, letterSpacing: 0.3 }}>{title}</Text> : null}
+          {stats ? <View style={{ marginTop: space.md }}><Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /></View> : null}
           {follows ? <FollowCounts followers={follows.followers} following={follows.following} onPress={() => router.push('/followers')} /> : null}
         </View>
 
