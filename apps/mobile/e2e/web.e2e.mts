@@ -663,6 +663,8 @@ try {
   await page.getByTestId('cancel-request').waitFor();
   await page.getByTestId('private-posts').waitFor();
   const meSeed = createHash('md5').update(meId).digest('hex');
+  // The button changes at once and the server catches up: wait for the stored request.
+  for (let i = 0; i < 50 && !(await db.query('select 1 from public.follow_requests where requester = $1 and target = $2', [meId, bee.id])).rowCount; i++) await page.waitForTimeout(100);
   const approved = await bee.client.rpc('answer_follow_request', { p_seed: meSeed, p_accept: true });
   if (approved.error) throw approved.error;
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -797,7 +799,9 @@ try {
   await shot('21-notifications');
   await page.getByTestId('notification-approve').click();
   await page.getByTestId('notification-done').filter({ hasText: 'Approved' }).waitFor({ timeout: 10000 });
-  if ((await db.query<{ n: number }>('select count(*)::int as n from public.follows where follower = $1 and followee = $2', [bee.id, meId])).rows[0]!.n !== 1) throw new Error('approving from the bell should add the follow');
+  const beeFollows = async () => (await db.query<{ n: number }>('select count(*)::int as n from public.follows where follower = $1 and followee = $2', [bee.id, meId])).rows[0]!.n;
+  for (let i = 0; i < 50 && (await beeFollows()) !== 1; i++) await page.waitForTimeout(100);
+  if ((await beeFollows()) !== 1) throw new Error('approving from the bell should add the follow');
   if (await page.getByTestId('bell-count').count()) throw new Error('opening the bell should read it');
   // Bee shows their map on their profile; we follow Bee, so we see it.
   await db.query('update public.profiles set share_map = true where id = $1', [bee.id]);
@@ -831,7 +835,10 @@ try {
   await page.getByTestId('their-message').filter({ hasText: 'wheels up around 16Z' }).click();
   await page.getByTestId('react-5').click();
   await page.getByTestId('reactions').filter({ hasText: '✈️' }).waitFor({ timeout: 10000 });
-  if ((await db.query<{ e: string }>(`select r.emoji as e from public.message_reactions r join public.messages m on m.id = r.message_id where m.sender = $1 and r.pilot = $2`, [bee.id, meId])).rows[0]?.e !== '✈️') throw new Error('reaction not stored');
+  // The reaction shows at once and the server catches up, so give the write a moment.
+  const storedReaction = async () => (await db.query<{ e: string }>(`select r.emoji as e from public.message_reactions r join public.messages m on m.id = r.message_id where m.sender = $1 and r.pilot = $2`, [bee.id, meId])).rows[0]?.e;
+  for (let i = 0; i < 50 && (await storedReaction()) !== '✈️'; i++) await page.waitForTimeout(100);
+  if ((await storedReaction()) !== '✈️') throw new Error('reaction not stored');
   // A sticker and emoji from us.
   await page.getByTestId('chat-attach').click();
   await page.getByTestId('attach-sticker').click();

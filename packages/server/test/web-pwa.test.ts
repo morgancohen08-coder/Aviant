@@ -37,13 +37,18 @@ describe('installable website', () => {
   });
 
   it('shows the mark until the app takes over, sized like the launch screens, and never sticks', () => {
-    // LaunchReveal.tsx draws the mark at 32 % of the short side and removes #launch.
+    // LaunchReveal.web.tsx plays the opening on this markup (32 % of the short side, like launch.ts).
     expect(html).toContain('<div id="launch" aria-hidden="true">');
-    expect(html).toMatch(/#launch svg \{ width: 32vmin; height: 32vmin; \}/);
-    expect(html).toContain('getElementById("launch")');
-    const reveal = readFileSync(join(mobile, 'src/components/LaunchReveal.tsx'), 'utf8');
-    expect(reveal).toContain("getElementById('launch')?.remove()");
-    expect(reveal).toContain('Math.min(W, H) * 0.32');
+    expect(html).toContain('--s: 32vmin;');
+    expect(html.match(/class="side"/g)).toHaveLength(6);
+    expect(html.match(/class="rim"/g)).toHaveLength(6);
+    expect(html).toContain('class="cell-mark"');
+    expect(html).toContain('class="arrow"');
+    expect(html).toContain('!window.__aviantLaunch');
+    const reveal = readFileSync(join(mobile, 'src/components/LaunchReveal.web.tsx'), 'utf8');
+    expect(reveal).toContain('window.__aviantLaunch = true');
+    expect(reveal).toContain('el.remove()');
+    expect(readFileSync(join(mobile, 'src/lib/launch.ts'), 'utf8')).toContain('Math.min(W, H) * 0.32');
   });
 
   it('has a launch screen for every iPhone size in web-splash.json, each the right size', () => {

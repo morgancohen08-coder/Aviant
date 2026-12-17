@@ -45,27 +45,34 @@
         height: 100%;
         flex: 1;
       }
-      /* Launch screen until the script runs: the mark as on the iPhone launch images.
-         components/LaunchReveal.tsx draws it in the same place, then plays the opening. */
-      #launch { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: #FFFFFF; }
-      #launch svg { width: 32vmin; height: 32vmin; }
-      #launch .cell { fill: #9DBBFF; }
-      #launch .top { stop-color: #0F46E0; }
-      #launch .bottom { stop-color: #4F86FF; }
-      @media (prefers-color-scheme: dark) {
-        #launch { background: #0B1020; }
-        #launch .cell { fill: #2E4A99; }
-        #launch .top { stop-color: #7FA6FF; }
-        #launch .bottom { stop-color: #3D6FFF; }
+      /* Launch screen until the script runs: the mark as on the iPhone launch images
+         (32vmin, centred). components/LaunchReveal.web.tsx plays the opening on this
+         same markup with the Web Animations API, transforms and opacity only, so the
+         browser runs it on the compositor even while the app is still busy.
+         The cover is six big half-planes around a hex hole at the mark's cell. */
+      #launch {
+        --bg: #FFFFFF; --cell: #9DBBFF; --top: #0F46E0; --bottom: #4F86FF;
+        --s: 32vmin; --L: 300vmax; --ap: calc(var(--s) * 0.0744243); /* 88/1024 · cos 30° */
+        position: fixed; inset: 0; z-index: 10; overflow: hidden; contain: strict;
       }
+      @media (prefers-color-scheme: dark) {
+        #launch { --bg: #0B1020; --cell: #2E4A99; --top: #7FA6FF; --bottom: #3D6FFF; }
+      }
+      #launch .hole { position: absolute; left: 50%; top: calc(50% + var(--s) * 0.1396484); width: 0; height: 0; }
+      #launch .side { position: absolute; left: calc(var(--L) / -2); top: calc(var(--L) / -2); width: var(--L); height: var(--L); background: var(--bg); transform: rotate(var(--a)) translateX(calc(var(--ap) + var(--L) / 2 - 0.5px)); }
+      #launch .rim { position: absolute; left: -1.5px; top: calc(var(--s) * -0.0429688); width: 3px; height: calc(var(--s) * 0.0859375); background: var(--cell); transform: rotate(var(--a)) translateX(calc(var(--ap) - 1.5px)); }
+      #launch svg { position: absolute; left: calc(50% - var(--s) / 2); top: calc(50% - var(--s) / 2); width: var(--s); height: var(--s); }
+      #launch .cell { fill: var(--cell); }
+      #launch .top { stop-color: var(--top); }
+      #launch .bottom { stop-color: var(--bottom); }
     </style>
   </head>
 
   <body>
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <div id="root"></div>
-    <div id="launch" aria-hidden="true"><svg viewBox="0 0 1024 1024"><defs><linearGradient id="launch-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="top"/><stop offset="1" class="bottom"/></linearGradient></defs><polygon class="cell" points="512.0,567.0 588.2,611.0 588.2,699.0 512.0,743.0 435.8,699.0 435.8,611.0"/><polyline points="250,800 512,262 774,800" fill="none" stroke="url(#launch-g)" stroke-width="148" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div id="launch" aria-hidden="true"><div class="hole"><i class="side" style="--a:0deg"></i><i class="side" style="--a:60deg"></i><i class="side" style="--a:120deg"></i><i class="side" style="--a:180deg"></i><i class="side" style="--a:240deg"></i><i class="side" style="--a:300deg"></i><b class="rim" style="--a:0deg"></b><b class="rim" style="--a:60deg"></b><b class="rim" style="--a:120deg"></b><b class="rim" style="--a:180deg"></b><b class="rim" style="--a:240deg"></b><b class="rim" style="--a:300deg"></b></div><svg class="cell-mark" viewBox="0 0 1024 1024"><polygon class="cell" points="512.0,567.0 588.2,611.0 588.2,699.0 512.0,743.0 435.8,699.0 435.8,611.0"/></svg><svg class="arrow" viewBox="0 0 1024 1024"><defs><linearGradient id="launch-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="top"/><stop offset="1" class="bottom"/></linearGradient></defs><polyline points="250,800 512,262 774,800" fill="none" stroke="url(#launch-g)" stroke-width="148" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <!-- If the app never takes over (a crash before it draws), get out of the way so its error shows. -->
-    <script>setTimeout(function () { var l = document.getElementById("launch"); if (l) l.remove(); }, 10000);</script>
+    <script>setTimeout(function () { var l = document.getElementById("launch"); if (l && !window.__aviantLaunch) l.remove(); }, 10000);</script>
   </body>
 </html>
