@@ -40,6 +40,7 @@ export default function Settings() {
   useEffect(() => { justSaved = false; return () => { alive.current = false; }; }, []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviewer, setReviewer] = useState(false);
+  const [admin, setAdmin] = useState(false);
   // Save stays off until your profile has loaded, so a slow or failed load can never blank your name.
   const [loaded, setLoaded] = useState(false);
   const blocks = useBlocks();
@@ -59,6 +60,7 @@ export default function Settings() {
     load(3);
     blocks.reload();
     supabase.rpc('is_reviewer').then(({ data }) => setReviewer(data === true));
+    supabase.rpc('is_admin').then(({ data }) => setAdmin(data === true));
     return () => { live = false; };
   }, [blocks.reload]));
 
@@ -181,6 +183,12 @@ export default function Settings() {
                 <Card>
                   <H>Reviewer</H>
                   <Button testID="open-review" title="Review held flights" kind="plain" icon="shield-checkmark-outline" onPress={() => router.push('/review')} />
+                </Card>
+              ) : null}
+              {admin ? (
+                <Card>
+                  <H>Admin</H>
+                  <Button testID="open-admin" title="Stats" kind="plain" icon="stats-chart-outline" onPress={() => router.push('/admin')} />
                 </Card>
               ) : null}
             </Section>

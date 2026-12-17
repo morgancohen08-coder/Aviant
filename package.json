@@ -33,6 +33,7 @@
     "try:phone": "tsx scripts/try-local.ts --phone",
     "try:tunnel": "tsx scripts/try-local.ts --tunnel",
     "reviewer": "tsx scripts/reviewer.ts",
+    "admin": "tsx scripts/admin.ts",
     "cloud:check": "tsx scripts/cloud-check.ts",
     "moderate": "tsx scripts/moderate.ts",
     "load": "tsx scripts/load-test.ts",
