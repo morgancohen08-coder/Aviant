@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
+import { gameConfig } from '@airspace/core';
 import { FakeAdsb, localSupabase, makeEnv } from './helpers.ts';
 
 const cfg = localSupabase();
@@ -171,6 +172,31 @@ describe.runIf(cfg)('backend (local Supabase)', () => {
       expect((await latestCheck(flightId)).result).toBe('error');
       const retry = await env.db.query(`select run_after > now() as later from public.jobs where kind = 'verify_adsb' and payload->>'flight_id' = $1`, [flightId]);
       expect(retry.rows[0]?.later).toBe(true);
+    });
+
+    it('stops retrying after a few failed lookups (a bad token or no credits must not loop)', async () => {
+      const pilot = await env.newPilot();
+      const { flightId } = await env.upload(pilot, 'cybw-cyqf.gpx', 'C-DOWN');
+      await work();
+      // Run the hourly retries now instead of waiting.
+      for (let i = 0; i < 10; i++) {
+        await env.db.query(`update public.jobs set run_after = now() where kind = 'verify_adsb' and status = 'pending' and payload->>'flight_id' = $1`, [flightId]);
+        await work();
+      }
+      const errors = await env.db.query(`select count(*)::int as n from public.adsb_checks where flight_id = $1`, [flightId]);
+      expect(errors.rows[0].n).toBe(gameConfig.adsb.maxAttempts);
+      const pending = await env.db.query(`select count(*)::int as n from public.jobs where kind = 'verify_adsb' and status = 'pending' and payload->>'flight_id' = $1`, [flightId]);
+      expect(pending.rows[0].n).toBe(0);
+    });
+
+    it('doesn’t look up flights older than the provider’s history', async () => {
+      const short = new FakeAdsb({ 'C-GOOD': 'cybw-cyqf.gpx' }, 30);
+      const later: ProcessDeps = { ...deps, adsb: short, now: () => Date.parse('2027-02-01T00:00:00Z') };
+      const pilot = await env.newPilot();
+      const { flightId } = await env.upload(pilot, 'cybw-cyqf.gpx', 'C-GOOD');
+      await runUntilEmpty(later);
+      expect(short.calls).toBe(0);
+      expect(await latestCheck(flightId)).toMatchObject({ result: 'no_data', reason: expect.stringContaining('30 days') });
     });
 
     it('skips the check when no registration is given', async () => {

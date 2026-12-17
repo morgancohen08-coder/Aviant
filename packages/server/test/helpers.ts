@@ -52,7 +52,7 @@ export function makeEnv(cfg: NonNullable<ReturnType<typeof localSupabase>>) {
 export class FakeAdsb implements AdsbProvider {
   readonly name = 'fake';
   calls = 0;
-  constructor(private readonly byReg: Record<string, string | 'error'>) {}
+  constructor(private readonly byReg: Record<string, string | 'error'>, readonly historyDays?: number) {}
   async fetchTrack(registration: string, fromMs: number, toMs: number): Promise<TrackPoint[] | null> {
     this.calls++;
     const src = this.byReg[registration];

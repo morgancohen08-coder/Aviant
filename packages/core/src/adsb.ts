@@ -9,6 +9,8 @@ import type { TrackPoint, ValidatedTrack } from './types.ts';
  */
 export interface AdsbProvider {
   readonly name: string;
+  /** How far back the provider keeps history (days); older flights aren't looked up. Unlimited when absent. */
+  readonly historyDays?: number;
   /** Positions for the aircraft between two times, or null if the provider has none. */
   fetchTrack(registration: string, fromMs: number, toMs: number): Promise<TrackPoint[] | null>;
 }
