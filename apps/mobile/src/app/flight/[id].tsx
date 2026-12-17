@@ -11,7 +11,7 @@
  * Once it has played, a scored flight without a post of yours offers Add
  * caption and Add photos above Share and Done, and Done becomes Post.
  */
-import { cellsToGeoJSON, gameConfig, planReveal, revealFrame, type RevealPlan } from '@airspace/core';
+import { cellsToGeoJSON, compactNumber, gameConfig, planReveal, revealFrame, type RevealPlan } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
@@ -253,7 +253,7 @@ export default function Reveal() {
 function Stat({ value, label, color, testID }: { value: number; label: string; color: string; testID: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text testID={testID} style={{ fontSize: 32, fontWeight: '900', color }}>{value}</Text>
+      <Text testID={testID} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 32, fontWeight: '900', color }}>{compactNumber(value)}</Text>
       <Text style={{ color: colors.muted, fontSize: 13 }}>{label}</Text>
     </View>
   );

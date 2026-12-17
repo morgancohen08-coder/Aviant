@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { compactNumber } from '@airspace/core';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { colors, radius, space, type, WIDE } from '../theme';
@@ -193,8 +194,8 @@ export function Segmented<T extends string>({ value, options, onChange, floating
 export function Stat({ value, label, testID, tint }: { value: string | number; label: string; testID?: string; tint?: string }) {
   return (
     <View style={{ flex: 1, minWidth: 96, paddingVertical: space.md + 2, paddingHorizontal: space.md + 2, borderRadius: 16, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line }}>
-      <Text testID={testID} style={[type.title, type.number, { color: tint ?? colors.text }]}>{value}</Text>
-      <Text style={[type.small, { color: colors.muted, fontWeight: '600' }]}>{label}</Text>
+      <Text testID={testID} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[type.title, type.number, { color: tint ?? colors.text }]}>{typeof value === 'number' ? compactNumber(value) : value}</Text>
+      <Text numberOfLines={1} style={[type.small, { color: colors.muted, fontWeight: '600' }]}>{label}</Text>
     </View>
   );
 }

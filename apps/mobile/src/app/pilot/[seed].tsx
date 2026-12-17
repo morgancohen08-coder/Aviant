@@ -5,7 +5,7 @@
  * in the posts a pilot chose to share, which only their followers see.
  */
 import FollowCounts from '../../components/FollowCounts';
-import { emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
+import { compactNumber, emblemOrDefault, explorerLevel, titleLabel } from '@airspace/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -135,8 +135,8 @@ function Total({ icon, value, label }: { icon: IconName; value: number; label: s
   return (
     <View style={{ width: '30%', flexGrow: 1, minWidth: 96, padding: space.md, borderRadius: 16, backgroundColor: colors.raised }}>
       <Icon name={icon} size={18} color={colors.accent} />
-      <Text style={[type.h, type.number, { color: colors.text, marginTop: space.xs }]}>{value.toLocaleString('en')}</Text>
-      <Text style={[type.small, { color: colors.muted }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[type.h, type.number, { color: colors.text, marginTop: space.xs }]}>{compactNumber(value)}</Text>
+      <Text numberOfLines={1} style={[type.small, { color: colors.muted }]}>{label}</Text>
     </View>
   );
 }
