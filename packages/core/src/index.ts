@@ -35,3 +35,4 @@ export * from './shop.ts';
 export * from './sun.ts';
 export * from './pilot-names.ts';
 export * from './format.ts';
+export * from './auth-link.ts';

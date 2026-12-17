@@ -11,6 +11,7 @@ export const SERVER_MESSAGES = [
   N_('A group can have up to 20 pilots.'),
   N_('A photo didn\'t finish uploading. Please try again.'),
   N_('A post can have up to 4 photos.'),
+  N_('Enter the code from your authenticator app first.'),
   N_('Already collected.'),
   N_('Coins are off while we test: every item is already free to wear.'),
   N_('Comments can be up to 500 characters.'),

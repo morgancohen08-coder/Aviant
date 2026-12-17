@@ -135,8 +135,13 @@ const openSettings = async () => {
 try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   const email = `e2e${Date.now()}@example.test`;
+  // Forgot password swaps the password field for a reset button, and back.
+  await page.getByTestId('forgot-password').click();
+  await page.getByTestId('send-reset').waitFor();
+  await shot('1a-forgot-password');
+  await page.getByTestId('back-to-sign-in').click();
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-password-123');
   await shot('1-sign-in');
   await page.getByTestId('sign-up').click();
   await page.getByText('is not for navigation or flight planning, and it is not an official logbook').waitFor({ timeout: 20000 });
@@ -1042,7 +1047,7 @@ try {
             (select count(*)::int from storage.objects where bucket_id = 'tracks' and name like $2) as files`, [uid, `${uid}/%`])).rows[0]!;
   if (left.users || left.flights || left.files) throw new Error(`account not fully deleted: ${JSON.stringify(left)}`);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-password-123');
   await page.getByTestId('sign-in').click();
   await page.getByText(/invalid/i).waitFor({ timeout: 10000 });
   step('deleted the account: pilot, flights and track files gone; can no longer sign in');
