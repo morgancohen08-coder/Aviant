@@ -45,6 +45,9 @@
         height: 100%;
         flex: 1;
       }
+      /* Keyboard users always see where they are (WCAG 2.4.7); mouse and touch don't get the ring. */
+      :focus-visible { outline: 2px solid #1A5CFF; outline-offset: 2px; }
+      @media (prefers-color-scheme: dark) { :focus-visible { outline-color: #6E9BFF; } }
       /* Launch screen until the script runs: the mark as on the iPhone launch images
          (32vmin, centred). components/LaunchReveal.web.tsx plays the opening on this
          same markup with the Web Animations API, transforms and opacity only, so the
