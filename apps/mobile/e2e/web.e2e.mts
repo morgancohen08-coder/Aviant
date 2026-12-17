@@ -710,6 +710,26 @@ try {
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   const postReports = (await db.query<{ n: number }>(`select count(*)::int as n from public.reports where target_post = $1 and reason = 'post'`, [beePost])).rows[0]!.n;
   if (postReports !== 1) throw new Error(`post report not stored: ${postReports}`);
+  // Like (at once), then comment from the post's comment section, then the share sheet.
+  await page.getByTestId('post-like').first().click();
+  await page.getByTestId('post-likes').filter({ hasText: '1' }).first().waitFor({ timeout: 5000 });
+  for (let i = 0; i < 20 && !(await db.query('select 1 from public.post_likes where post_id = $1', [beePost])).rowCount; i++) await page.waitForTimeout(250);
+  if (!(await db.query('select 1 from public.post_likes where post_id = $1', [beePost])).rowCount) throw new Error('like not stored');
+  await page.getByTestId('post-comment').first().click();
+  await page.getByTestId('comments').waitFor({ timeout: 15000 });
+  await page.getByTestId('comment-input').fill('Lovely light on the foothills.');
+  await page.getByTestId('comment-send').click();
+  await page.getByTestId('comment-body').filter({ hasText: 'Lovely light' }).waitFor({ timeout: 10000 });
+  await page.getByTestId('post-comments').filter({ hasText: '1', visible: true }).first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot('20b-comments');
+  await page.getByTestId('post-share-button').filter({ visible: true }).first().click();
+  await page.getByTestId('post-share').waitFor();
+  await page.getByTestId('share-out').waitFor();
+  await page.waitForTimeout(500);
+  await shot('20c-share');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).filter({ visible: true }).first().click();
 
   // Our own post is written in the reveal (Morgan): Add photos and Add caption above Share, then Post and finish.
   await tab('Flights');
@@ -760,7 +780,7 @@ try {
   await runUntilEmpty(deps);
   const leftFiles = (await db.query<{ n: number }>(`select count(*)::int as n from storage.objects where bucket_id = 'post-photos' and name like any ($1)`, [stored.map((o) => o.name)])).rows[0]!.n;
   if (leftFiles !== 0) throw new Error(`deleted post left ${leftFiles} photos`);
-  step('posts: a followed pilot\'s post with photo in the feed, reported; posted our own flight with 2 photos (shrunk to 1440 px JPEG), opened it, deleted it and its photos');
+  step('posts: a followed pilot\'s post with photo in the feed, reported, liked and commented on, share sheet; posted our own flight with 2 photos (shrunk to 1440 px JPEG), opened it, deleted it and its photos');
 
   // Private account: Bee asks to follow us; we approve from the Feed. Now we follow each other, so we can message.
   await db.query('update public.profiles set discoverable = true where id = $1', [meId]);
@@ -834,6 +854,11 @@ try {
   const chatPhoto = (await db.query<{ name: string; size: number }>(`select name, (metadata->>'size')::int as size from storage.objects where bucket_id = 'message-photos' and name like $1 || '/%'`, [beeConv])).rows;
   if (chatPhoto.length !== 1 || chatPhoto[0]!.size > 1_000_000) throw new Error(`chat photo not stored small: ${JSON.stringify(chatPhoto)}`);
   if ((await db.query<{ w: number }>(`select photo_w as w from public.messages where photo_path = $1`, [chatPhoto[0]!.name])).rows[0]!.w !== 1440) throw new Error('chat photo not resized');
+  // Bee shares their post into the chat: it shows as a card, and opens the post.
+  const shared = await bee.client.rpc('share_post', { p_conv: beeConv, p_post: beePost });
+  if (shared.error) throw shared.error;
+  await page.getByTestId('shared-post').waitFor({ timeout: 15000 });
+  await page.getByTestId('shared-post').scrollIntoViewIfNeeded();
   await page.waitForTimeout(600);
   await shot('22-conversation');
   await page.getByTestId('chat-photo').click();
