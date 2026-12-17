@@ -14,14 +14,21 @@ import LaunchReveal from '../components/LaunchReveal';
 restoreIcon();
 
 function Gate() {
-  const { session, loading, onboarded } = useSession();
-  if (loading || (session && onboarded === null)) return <Loading />;
+  const { session, loading, onboarded, recovering, needsCode } = useSession();
+  if (loading || (session && (needsCode === null || (!needsCode && onboarded === null)))) return <Loading />;
+  const signedIn = !!session && !needsCode && !recovering;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Protected guard={!!session && !onboarded}>
+      <Stack.Protected guard={!!session && !!needsCode}>
+        <Stack.Screen name="two-step" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!session && !needsCode && recovering}>
+        <Stack.Screen name="reset-password" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !onboarded}>
         <Stack.Screen name="welcome" />
       </Stack.Protected>
-      <Stack.Protected guard={!!session && !!onboarded}>
+      <Stack.Protected guard={signedIn && !!onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="flight/[id]" />
         <Stack.Screen name="rejected/[id]" />
@@ -55,8 +62,8 @@ function Gate() {
 
 /** The opening animation plays once the session (and, signed in, the onboarding check) is known. */
 function Opening({ children }: { children: ReactNode }) {
-  const { session, loading, onboarded } = useSession();
-  return <LaunchReveal ready={!loading && !(session && onboarded === null)}>{children}</LaunchReveal>;
+  const { session, loading, onboarded, needsCode } = useSession();
+  return <LaunchReveal ready={!loading && !(session && (needsCode === null || (!needsCode && onboarded === null)))}>{children}</LaunchReveal>;
 }
 
 // No stack animation: the Sheet itself fades and slides its card in.

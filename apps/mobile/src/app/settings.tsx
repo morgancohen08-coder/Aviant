@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { APP_NAME, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '../brand';
 import Emblem from '../components/Emblem';
+import TwoStepSettings from '../components/TwoStepSettings';
 import { Button, Card, Column, ErrorText, Field, H, P, Screen, Segmented, Section, TopBar } from '../components/ui';
 import { setBlocked, useBlocks } from '../lib/blocks';
 import { setReturnTab, takeReturnTab } from '../lib/returnTab';
@@ -205,6 +206,10 @@ export default function Settings() {
                 <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}>Airport data: OurAirports (public domain). Contains data provided by the Government of Canada (Transport Canada, Canadian Civil Aircraft Register); not endorsed by the Government of Canada. US aircraft data: FAA. Map data from the map style's providers.</Text>
               </View>
             </Card>
+          </Section>
+
+          <Section title="Two-step sign-in">
+            <Card><TwoStepSettings /></Card>
           </Section>
 
           <Section title="Account">
