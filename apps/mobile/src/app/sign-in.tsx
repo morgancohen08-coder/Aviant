@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { APP_NAME } from '../brand';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { APP_NAME, PRIVACY_URL, TERMS_URL } from '../brand';
 import SkyBackdrop from '../components/SkyBackdrop';
 import Logo from '../components/Logo';
 import { Button, Card, Column, ErrorText, Field, Icon, Screen } from '../components/ui';
@@ -50,6 +50,12 @@ export default function SignIn() {
               <Button testID="sign-in" title="Sign in" onPress={() => go('in')} disabled={busy || !email || !password} />
               <Button testID="sign-up" title="Create account" kind="plain" onPress={() => go('up')} disabled={busy || !email || password.length < 8} />
               <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Passwords need at least 8 characters.</Text>
+              {TERMS_URL || PRIVACY_URL ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                  {TERMS_URL ? <Button kind="plain" title="Terms of use" onPress={() => Linking.openURL(TERMS_URL)} /> : null}
+                  {PRIVACY_URL ? <Button kind="plain" title="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} /> : null}
+                </View>
+              ) : null}
             </Card>
           </Column>
         </ScrollView>

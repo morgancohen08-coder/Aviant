@@ -166,11 +166,13 @@ try {
   await shot('1c-welcome-airport');
   await page.getByTestId('welcome-home-option-CYBW').click();
   await page.getByTestId('welcome-home-picked').filter({ hasText: 'CYBW' }).waitFor();
+  if (!(await page.getByTestId('welcome-accept').isDisabled())) throw new Error('agreeing to the terms is required');
+  await page.getByTestId('welcome-agree').click();
   await page.getByTestId('welcome-accept').click();
   await page.getByText('No hexes yet').waitFor({ timeout: 20000 });
   {
-    const { rows: [p] } = await db.query("select p.home_airport, p.competitive_opt_in, p.discoverable, p.display_name from public.profiles p join auth.users u on u.id = p.id where u.email = $1", [email]);
-    if (p?.home_airport !== 'CYBW' || p.competitive_opt_in || p.discoverable || p.display_name !== pickedName) throw new Error(`welcome setup saved ${JSON.stringify(p)}`);
+    const { rows: [p] } = await db.query("select p.home_airport, p.competitive_opt_in, p.discoverable, p.display_name, p.terms_accepted_at from public.profiles p join auth.users u on u.id = p.id where u.email = $1", [email]);
+    if (p?.home_airport !== 'CYBW' || p.competitive_opt_in || p.discoverable || p.display_name !== pickedName || !p.terms_accepted_at) throw new Error(`welcome setup saved ${JSON.stringify(p)}`);
   }
   step(`signed up: random name ${pickedName}, home airport picked from the list (C lists CYYC first; made-up codes match nothing), still private; landed on an empty personal map`);
 
