@@ -79,9 +79,9 @@ export default function PilotProfile() {
           </View>
           <View style={{ alignItems: 'center', paddingTop: space.md, paddingHorizontal: space.lg }}>
             <Text testID="public-name" style={[type.title, { color: colors.text }]}>{p.display_name}</Text>
-            {title ? <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2 }}>{title}</Text> : null}
+            {title ? <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: space.xs }}>{title}</Text> : null}
             {p.bio ? <Text testID="public-bio" style={{ fontSize: 15, lineHeight: 21, color: colors.text, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.md }}>{p.bio}</Text> : null}
-            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center', marginTop: space.md }}>
               <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
               {p.beta_tester ? <Chip icon="flask" label="Beta tester" /> : null}
               {p.club ? <Chip icon="shield" label={p.club} /> : null}

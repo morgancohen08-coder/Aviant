@@ -296,7 +296,7 @@ function Row({ m, first, last, group, who, url, onActions, onPhoto }: {
           ) : null}
         </View>
       </View>
-      {last ? <Text style={{ color: colors.faint, fontSize: 11, marginTop: reacts.length ? 2 : 3, marginHorizontal: showAvatar ? AVATAR + 14 : 6 }}>{msgTime(m.at)}</Text> : null}
+      {last ? <Text style={{ color: colors.muted, fontSize: 11, marginTop: reacts.length ? 2 : 3, marginHorizontal: showAvatar ? AVATAR + 14 : 6 }}>{msgTime(m.at)}</Text> : null}
     </View>
   );
 }

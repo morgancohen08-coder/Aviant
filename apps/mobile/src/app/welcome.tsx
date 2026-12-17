@@ -7,10 +7,13 @@
  */
 import { randomPilotName } from '@airspace/core';
 import { useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import SkyBackdrop from '../components/SkyBackdrop';
 import { colors, type } from '../theme';
-import { APP_NAME } from '../brand';
+import { APP_NAME, PRIVACY_URL, TERMS_URL } from '../brand';
+
+/** Date of the terms and privacy policy in public/terms.html and privacy.html; bump it when they change. */
+const TERMS_VERSION = '2026-12-17';
 import { Button, Card, Column, ErrorText, Field, H, Icon, P, Screen } from '../components/ui';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
@@ -25,6 +28,7 @@ export default function Welcome() {
   const [home, setHome] = useState<AirportChoice | null>(null);
   const [optIn, setOptIn] = useState(false);
   const [findable, setFindable] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const accept = async () => {
     setBusy(true); setError('');
@@ -32,11 +36,14 @@ export default function Welcome() {
     try {
       if (name.trim().length < 2) return fail('Display names need at least 2 characters.');
       if (!home) return fail('Pick your home airport.');
+      if (!agreed) return fail('Confirm your age and agree to the terms to continue.');
       const ident = home.ident;
       const { data: u } = await supabase.auth.getUser();
       const patch = { competitive_opt_in: optIn, discoverable: findable, home_airport: ident, display_name: name.trim() };
       const { error: e } = await supabase.from('profiles').update(patch).eq('id', u.user!.id);
       if (e) return fail(e.message);
+      const { error: t } = await supabase.rpc('accept_terms', { p_version: TERMS_VERSION });
+      if (t) return fail(t.message);
       syncHomeSpot();
       await markOnboarded();
     } catch (e) { fail(e instanceof Error ? e.message : String(e)); }
@@ -87,8 +94,13 @@ export default function Welcome() {
           <P muted>You can change all of these later: your name on Profile, the rest in Settings.</P>
         </Card>
         <Card>
+          {toggle("I'm at least 13 (14 in Quebec) and I agree to the Terms of use and Privacy policy", agreed, setAgreed, 'welcome-agree')}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+            {TERMS_URL ? <Button icon="document-text-outline" kind="plain" title="Terms of use" onPress={() => Linking.openURL(TERMS_URL)} /> : null}
+            {PRIVACY_URL ? <Button icon="lock-closed-outline" kind="plain" title="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} /> : null}
+          </View>
           <ErrorText>{error}</ErrorText>
-          <Button testID="welcome-accept" title="I understand. Let's go" icon="arrow-forward" onPress={accept} disabled={busy || !home || name.trim().length < 2} />
+          <Button testID="welcome-accept" title="I understand. Let's go" icon="arrow-forward" onPress={accept} disabled={busy || !home || !agreed || name.trim().length < 2} />
           <P muted>This is a beta. All data, coins included, is wiped when it ends, and you keep a Beta tester tag.</P>
         </Card>
         </Column>

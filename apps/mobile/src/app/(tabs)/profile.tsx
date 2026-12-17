@@ -174,9 +174,9 @@ export default function Profile() {
               <Icon name="pencil" size={16} color={colors.muted} />
             </Pressable>
           )}
-          {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
+          {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: space.xs, letterSpacing: 0.3 }}>{title}</Text> : null}
           {stats || beta ? (
-            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <View style={{ marginTop: space.md, flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
               {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
               {beta ? <Chip icon="flask" label="Beta tester" /> : null}
             </View>

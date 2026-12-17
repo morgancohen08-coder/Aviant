@@ -20,11 +20,14 @@ import { colors, radius, space, type } from '../theme';
 
 interface ShopRow { id: string; kind: ShopKind; value: string; label: string; price: number; owned: boolean; day: string; balance: number }
 
-/** Coin packs as planned for the stores. Prices come from App Store / Google Play at release. */
+/**
+ * Coin packs as planned for the stores. Prices come from App Store / Google Play at release.
+ * No "Most popular" or "Best value" badges: nothing has sold, so those would be made-up claims.
+ */
 const PACKS = [
   { coins: 250, name: 'Handful' },
-  { coins: 700, name: 'Pocketful', bonus: 'Most popular' },
-  { coins: 1600, name: 'Hangar full', bonus: 'Best value' },
+  { coins: 700, name: 'Pocketful' },
+  { coins: 1600, name: 'Hangar full' },
 ];
 
 export default function ShopTab() {
@@ -61,8 +64,7 @@ export default function ShopTab() {
             <Card testID="coin-packs">
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
                 {PACKS.map((p) => (
-                  <View key={p.coins} testID="coin-pack" style={{ flexGrow: 1, minWidth: 96, width: '30%', padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: p.bonus ? colors.accent : colors.line, alignItems: 'center', gap: 6 }}>
-                    {p.bonus ? <Text style={{ fontSize: 10, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.5 }}>{p.bonus}</Text> : <View style={{ height: 13 }} />}
+                  <View key={p.coins} testID="coin-pack" style={{ flexGrow: 1, minWidth: 96, width: '30%', padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 6 }}>
                     <Coin size={30} />
                     <Text style={{ fontWeight: '900', fontSize: 18, color: colors.text }}>{p.coins}</Text>
                     <Text style={[type.small, { color: colors.muted }]}>{p.name}</Text>
