@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 /** The few storage and auth operations the worker needs. Swappable in tests. */
 export interface Storage {
   download(path: string): Promise<Uint8Array>;
-  /** Removes files from the tracks bucket, or from another bucket (post photos). */
+  /** Removes files from the tracks bucket, or from another bucket (post or message photos). */
   remove(paths: string[], bucket?: string): Promise<void>;
   /** Every file under a folder (one level of nesting, as uploads use). */
   list(folder: string): Promise<string[]>;
@@ -12,6 +12,9 @@ export interface Storage {
 
 export const TRACKS_BUCKET = 'tracks';
 export const POST_PHOTOS_BUCKET = 'post-photos';
+export const MESSAGE_PHOTOS_BUCKET = 'message-photos';
+/** Buckets a delete_file job may name; anything else means the tracks bucket. */
+export const FILE_BUCKETS = [TRACKS_BUCKET, POST_PHOTOS_BUCKET, MESSAGE_PHOTOS_BUCKET] as const;
 
 /** Service-role client. Server only: the service key must never reach the app. */
 export function supabaseStorage(url: string, serviceKey: string): Storage & { client: SupabaseClient } {
