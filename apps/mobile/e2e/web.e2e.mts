@@ -969,6 +969,9 @@ try {
   await page.getByTestId('icon-sunset').click();
   const touch = await page.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'));
   if (touch !== '/icons/apple-touch-icon-sunset.png') throw new Error(`touch icon not switched: ${touch}`);
+  // Safari takes a Home Screen web app's icon from the manifest when one is linked, so that switches too.
+  const manifestHref = await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.getAttribute('href'));
+  if (manifestHref !== '/manifest-sunset.webmanifest') throw new Error(`manifest not switched: ${manifestHref}`);
   await page.getByTestId('icon-sky').click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.waitForTimeout(700);

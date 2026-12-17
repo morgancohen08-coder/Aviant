@@ -2,7 +2,7 @@
  * The website's Home Screen icon colour. iOS takes the Apple touch icon once,
  * when the site is added to the Home Screen, and a web app can't change it
  * afterwards (nor offer dark or tinted versions). So the colour is picked in
- * Safari before adding: it swaps the page's apple-touch-icon link, and is kept
+ * Safari before adding: it swaps the page's manifest and apple-touch-icon links, and is kept
  * for later visits. Inside the installed app the picker shows how to redo it.
  * The store app switches icons in place (appIcon.ts).
  */
@@ -22,12 +22,22 @@ function stored(): AppIconId {
   } catch { return APP_ICONS[0]!.id; }
 }
 
+function setLink(rel: string, href: string) {
+  let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  if (!link) { link = document.createElement('link'); link.rel = rel; document.head.appendChild(link); }
+  if (link.getAttribute('href') !== href) link.href = href;
+}
+
+/**
+ * Points both places Safari may take the Home Screen icon from at the chosen
+ * colour: the manifest (preferred since iOS 17.4 when one is linked) and the
+ * Apple touch icon.
+ */
 function apply(id: AppIconId) {
   if (typeof document === 'undefined') return;
-  const href = id === APP_ICONS[0]!.id ? '/icons/apple-touch-icon.png' : `/icons/apple-touch-icon-${id}.png`;
-  let link = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
-  if (!link) { link = document.createElement('link'); link.rel = 'apple-touch-icon'; document.head.appendChild(link); }
-  link.href = href;
+  const first = id === APP_ICONS[0]!.id;
+  setLink('manifest', first ? '/manifest.webmanifest' : `/manifest-${id}.webmanifest`);
+  setLink('apple-touch-icon', first ? '/icons/apple-touch-icon.png' : `/icons/apple-touch-icon-${id}.png`);
 }
 
 /** In a browser tab the pick sets the icon Add to Home Screen will use; once installed it can't change. */
