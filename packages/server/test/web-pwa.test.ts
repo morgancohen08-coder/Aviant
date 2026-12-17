@@ -28,6 +28,21 @@ describe('installable website', () => {
     expect(manifest.icons.some((i: { purpose: string; sizes: string }) => i.purpose === 'any' && i.sizes === '192x192')).toBe(true);
   });
 
+  it('has a manifest per icon colour, the same app with that colour\'s icons', () => {
+    const colours = JSON.parse(readFileSync(join(mobile, 'app-icons.json'), 'utf8')) as { id: string }[];
+    for (const { id } of colours.slice(1)) {
+      const m = JSON.parse(read(`manifest-${id}.webmanifest`));
+      expect({ ...m, icons: undefined }).toEqual({ ...manifest, icons: undefined });
+      expect(m.icons.length).toBeGreaterThanOrEqual(3);
+      for (const icon of m.icons) {
+        expect(icon.src).toContain(id);
+        const [w, h] = pngSize(icon.src.slice(1));
+        expect(`${w}x${h}`).toBe(icon.sizes);
+      }
+      expect(pngSize(`icons/apple-touch-icon-${id}.png`)).toEqual([180, 180]);
+    }
+  });
+
   it('links the manifest, Apple icon and iOS full-screen tags', () => {
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
     expect(html).toContain('name="apple-mobile-web-app-capable" content="yes"');

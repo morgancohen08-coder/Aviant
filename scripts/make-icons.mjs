@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const out = process.argv[2] ?? 'apps/mobile/assets';
-const { readFileSync, mkdirSync } = await import('node:fs');
+const { readFileSync, mkdirSync, writeFileSync } = await import('node:fs');
 const choices = JSON.parse(readFileSync(new URL('../apps/mobile/app-icons.json', import.meta.url), 'utf8'));
 
 const hex = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
@@ -72,8 +72,25 @@ for (const c of choices) {
   files[`app-icons/${c.id}-foreground.png`] = [512, mark({ ...t, scale: 0.6 })];
   // The website can't switch its icon once installed: the colour picked in Safari
   // is the Apple touch icon Add to Home Screen takes (lib/appIcon.web.ts).
+  // Since iOS 17.4 Safari takes a web app's Home Screen icon from the manifest
+  // when one is linked, so each colour also gets its own icons and manifest.
   files[`${web}/apple-touch-icon-${c.id}.png`] = [180, full(t)];
-  opaque.add(`app-icons/${c.id}.png`); opaque.add(`app-icons/${c.id}-preview.png`); opaque.add(`${web}/apple-touch-icon-${c.id}.png`);
+  if (c.id !== choices[0].id) { files[`${web}/icon-${c.id}-192.png`] = [192, full(t)]; files[`${web}/icon-${c.id}-512.png`] = [512, full(t)]; }
+  for (const n of [`app-icons/${c.id}.png`, `app-icons/${c.id}-preview.png`, `${web}/apple-touch-icon-${c.id}.png`, `${web}/icon-${c.id}-192.png`, `${web}/icon-${c.id}-512.png`]) opaque.add(n);
+}
+
+// One manifest per icon colour (manifest-<id>.webmanifest), the same app in every
+// way but its icons; the default manifest.webmanifest is the first colour's.
+{
+  const base = JSON.parse(readFileSync(`${out}/../public/manifest.webmanifest`, 'utf8'));
+  for (const c of choices.slice(1)) {
+    const m = { ...base, icons: [
+      { src: `/icons/apple-touch-icon-${c.id}.png`, sizes: '180x180', type: 'image/png', purpose: 'any' },
+      { src: `/icons/icon-${c.id}-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: `/icons/icon-${c.id}-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ] };
+    writeFileSync(`${out}/../public/manifest-${c.id}.webmanifest`, JSON.stringify(m, null, 2) + '\n');
+  }
 }
 
 const b = await chromium.launch();
