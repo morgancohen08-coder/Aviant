@@ -26,6 +26,7 @@ function Gate() {
         <Stack.Screen name="flight/[id]" />
         <Stack.Screen name="rejected/[id]" />
         <Stack.Screen name="review" />
+        <Stack.Screen name="admin" />
         <Stack.Screen name="import" />
         <Stack.Screen name="emblem" options={{ presentation: 'modal' }} />
         <Stack.Screen name="get-flights-in" />
