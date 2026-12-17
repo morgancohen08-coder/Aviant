@@ -36,6 +36,16 @@ describe('installable website', () => {
     expect(pngSize('icons/apple-touch-icon.png')).toEqual([180, 180]);
   });
 
+  it('shows the mark until the app takes over, sized like the launch screens, and never sticks', () => {
+    // LaunchReveal.tsx draws the mark at 32 % of the short side and removes #launch.
+    expect(html).toContain('<div id="launch" aria-hidden="true">');
+    expect(html).toMatch(/#launch svg \{ width: 32vmin; height: 32vmin; \}/);
+    expect(html).toContain('getElementById("launch")');
+    const reveal = readFileSync(join(mobile, 'src/components/LaunchReveal.tsx'), 'utf8');
+    expect(reveal).toContain("getElementById('launch')?.remove()");
+    expect(reveal).toContain('Math.min(W, H) * 0.32');
+  });
+
   it('has a launch screen for every iPhone size in web-splash.json, each the right size', () => {
     const sizes = JSON.parse(readFileSync(join(mobile, 'web-splash.json'), 'utf8')) as { w: number; h: number; dpr: number }[];
     const links = [...html.matchAll(/rel="apple-touch-startup-image" href="\/([^"]+)" media="([^"]+)"/g)];

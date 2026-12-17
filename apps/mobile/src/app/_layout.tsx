@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
@@ -7,6 +8,7 @@ import { applyScheme, colors } from '../theme';
 import { useSunScheme } from '../lib/daylight';
 import { useSettings } from '../lib/settings';
 import { restoreIcon } from '../lib/appIcon';
+import LaunchReveal from '../components/LaunchReveal';
 
 // The website's Home Screen icon colour picked on an earlier visit (no-op on phones).
 restoreIcon();
@@ -49,6 +51,12 @@ function Gate() {
   );
 }
 
+/** The opening animation plays once the session (and, signed in, the onboarding check) is known. */
+function Opening({ children }: { children: ReactNode }) {
+  const { session, loading, onboarded } = useSession();
+  return <LaunchReveal ready={!loading && !(session && onboarded === null)}>{children}</LaunchReveal>;
+}
+
 // No stack animation: the Sheet itself fades and slides its card in.
 const SHEET = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
 
@@ -65,7 +73,7 @@ export default function RootLayout() {
   return (
     <SessionProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Gate key={scheme} />
+      <Opening><Gate key={scheme} /></Opening>
     </SessionProvider>
   );
 }
