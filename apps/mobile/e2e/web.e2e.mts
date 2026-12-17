@@ -663,6 +663,8 @@ try {
   await page.getByTestId('cancel-request').waitFor();
   await page.getByTestId('private-posts').waitFor();
   const meSeed = createHash('md5').update(meId).digest('hex');
+  // The button changes at once and the server catches up: wait for the stored request.
+  for (let i = 0; i < 50 && !(await db.query('select 1 from public.follow_requests where requester = $1 and target = $2', [meId, bee.id])).rowCount; i++) await page.waitForTimeout(100);
   const approved = await bee.client.rpc('answer_follow_request', { p_seed: meSeed, p_accept: true });
   if (approved.error) throw approved.error;
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -797,7 +799,9 @@ try {
   await shot('21-notifications');
   await page.getByTestId('notification-approve').click();
   await page.getByTestId('notification-done').filter({ hasText: 'Approved' }).waitFor({ timeout: 10000 });
-  if ((await db.query<{ n: number }>('select count(*)::int as n from public.follows where follower = $1 and followee = $2', [bee.id, meId])).rows[0]!.n !== 1) throw new Error('approving from the bell should add the follow');
+  const beeFollows = async () => (await db.query<{ n: number }>('select count(*)::int as n from public.follows where follower = $1 and followee = $2', [bee.id, meId])).rows[0]!.n;
+  for (let i = 0; i < 50 && (await beeFollows()) !== 1; i++) await page.waitForTimeout(100);
+  if ((await beeFollows()) !== 1) throw new Error('approving from the bell should add the follow');
   if (await page.getByTestId('bell-count').count()) throw new Error('opening the bell should read it');
   // Bee shows their map on their profile; we follow Bee, so we see it.
   await db.query('update public.profiles set share_map = true where id = $1', [bee.id]);
