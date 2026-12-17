@@ -1,4 +1,11 @@
 # Cloudflare Pages headers for the installable website.
+# Every page: no framing by other sites (clickjacking), no type sniffing, no
+# full URLs sent to other sites, and no camera, microphone or location access.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 # The service worker must never be cached, or a fixed copy would outlive deploys.
 /sw.js
   Cache-Control: no-cache

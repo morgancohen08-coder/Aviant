@@ -47,11 +47,17 @@ export default function PilotProfile() {
   }, [seed]);
   useEffect(() => { load(); }, [load]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/boards'));
+  // The button flips at once (under 400 ms feels instant); the profile, posts
+  // and map catch up behind it, and a refusal puts the button back.
   const follow = async (on: boolean) => {
+    if (!p) return;
+    const before = p;
     setBusy(true); setError('');
+    setP({ ...p, following: on && !p.private, requested: on && !!p.private });
     const { error: e } = await supabase.rpc('follow_pilot', { p_seed: seed, p_follow: on });
     setBusy(false);
-    if (e) setError(e.message); else await load();
+    if (e) { setP(before); setError(e.message); return; }
+    load();
   };
   if (!p) return <Screen><TopBar title="Pilot" onBack={back} />{error ? <Card><Icon name="lock-closed" color={colors.muted} /><P muted>{error}</P></Card> : <Loading />}</Screen>;
   const emblem = emblemOrDefault(p.emblem, p.seed);

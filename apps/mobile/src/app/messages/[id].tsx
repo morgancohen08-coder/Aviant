@@ -66,6 +66,16 @@ export default function Chat() {
     supabase.rpc('pilot_profile', { p_seed: other.seed }).then(({ data }) => setWhy(whyNot({ ...(data as FollowState | null ?? {}), display_name: other.name })));
   }, [closed, other?.seed]);
 
+  // A reaction shows at once (under 400 ms feels instant); the server catches
+  // up behind it, and a refusal puts the chat back as the server has it.
+  const reactNow = (m: Message, emoji: string | null) => {
+    const edit = (list: Message[]) => list.map((x) => (x.id !== m.id ? x
+      : { ...x, reactions: [...x.reactions.filter((r) => !r.mine), ...(emoji ? [{ emoji, mine: true }] : [])] }));
+    setT((cur) => (cur ? { ...cur, messages: edit(cur.messages) } : cur));
+    setOlder(edit);
+    setPicked(null);
+    react(m.id, emoji).then(() => load(), (e) => { setError((e as Error).message); load(); });
+  };
   const load = useCallback(async () => {
     if (!conv) return;
     try { const x = await thread(conv); setT(x); setError(''); refreshBell(); if (!older.length) setMore(x.messages.length >= 50); } catch (e) { setError((e as Error).message); }
@@ -161,7 +171,7 @@ export default function Chat() {
         )}
         {error ? <View style={{ paddingHorizontal: space.lg, backgroundColor: colors.card }}><ErrorText>{error}</ErrorText></View> : null}
       </KeyboardAvoidingView>
-      {picked ? <MessageActions m={picked} canReact={t.can_message} onClose={() => setPicked(null)} onReacted={load} /> : null}
+      {picked ? <MessageActions m={picked} canReact={t.can_message} onClose={() => setPicked(null)} onReact={reactNow} /> : null}
       {viewing ? <PhotoViewer url={viewing} onClose={() => setViewing(null)} /> : null}
       <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={() => router.replace('/messages')} />
     </Screen>
@@ -366,15 +376,13 @@ function Tile({ icon, label, tint, onPress, testID }: { icon: 'image' | 'sparkle
   );
 }
 
-function MessageActions({ m, canReact, onClose, onReacted }: { m: Message; canReact: boolean; onClose: () => void; onReacted: () => void }) {
+function MessageActions({ m, canReact, onClose, onReact }: { m: Message; canReact: boolean; onClose: () => void; onReact: (m: Message, emoji: string | null) => void }) {
   const [note, setNote] = useState('');
   const [done, setDone] = useState('');
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
   const mineEmoji = m.reactions.find((r) => r.mine)?.emoji ?? null;
-  const pick = async (e: string) => {
-    try { await react(m.id, e === mineEmoji ? null : e); onReacted(); onClose(); } catch (x) { setError((x as Error).message); }
-  };
+  const pick = (e: string) => onReact(m, e === mineEmoji ? null : e);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>

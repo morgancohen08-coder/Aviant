@@ -31,15 +31,23 @@ export const THEMES: Record<ThemeId, Triad> = {
   ember: { name: 'Ember', light: ['#E0561F', '#21915A', '#4F46D9'], dark: ['#FF8A57', '#55D18F', '#8F88FF'], soft: '#FDEDE5', softDark: '#45251A' },
 };
 
+/**
+ * Hairlines and borders are see-through, so they blend into whatever they sit
+ * on (cards, raised tiles, glass over the map) instead of one solid grey that
+ * looks pasted on. On the plain background they match the old solid colours
+ * (#E4E8F1 light, #262F4A dark).
+ */
+export const LINE = { light: 'rgba(28, 56, 130, 0.12)', dark: 'rgba(150, 170, 230, 0.2)' };
+
 function palette(s: Scheme, t: ThemeId) {
   const th = THEMES[t] ?? THEMES.sky;
   const [p, second, third] = s === 'dark' ? th.dark : th.light;
   return s === 'dark' ? {
-    bg: '#0B1020', card: '#141A2C', raised: '#1A2135', text: '#F2F4FA', muted: '#A3ACC2', line: '#262F4A', faint: '#56607C',
+    bg: '#0B1020', card: '#141A2C', raised: '#1A2135', text: '#F2F4FA', muted: '#A3ACC2', line: LINE.dark, faint: '#56607C',
     accent: p, accentText: '#0B1020', accentSoft: th.softDark, hex: p, you: p, rival: second, fresh: third, club: third,
     danger: '#FF6B81', ok: '#4CD07D', warn: '#FFB347', shadow: 'rgba(0, 0, 0, 0.45)',
   } : {
-    bg: '#FFFFFF', card: '#FFFFFF', raised: '#F5F7FC', text: '#0E1526', muted: '#5A6378', line: '#E4E8F1', faint: '#B9C0CE',
+    bg: '#FFFFFF', card: '#FFFFFF', raised: '#F5F7FC', text: '#0E1526', muted: '#5A6378', line: LINE.light, faint: '#B9C0CE',
     accent: p, accentText: '#FFFFFF', accentSoft: th.soft, hex: p, you: p, rival: second, fresh: third, club: third,
     danger: '#C4314B', ok: '#138A43', warn: '#A86200', shadow: 'rgba(14, 21, 38, 0.08)',
   };

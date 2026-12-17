@@ -31,7 +31,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  let url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+  // Only ever open Aviant's own pages.
+  url = url.origin === self.location.origin ? url.href : new URL('/', self.location.origin).href;
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of open) {
