@@ -1,5 +1,5 @@
-# One-off, never merged: inventory, encrypted backup and wipe of the beta test data.
-# ops/wipe/mode picks the step: inventory (counts, backup, dry run rolled back) or wipe.
+# One-off, never merged: counts, then the beta test-data wipe with a backup kept inside the database.
+# ops/wipe/mode picks the step: inventory (counts and a dry run that is rolled back) or wipe.
 name: Wipe test data
 on:
   push:
@@ -13,8 +13,6 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with: { version: 3.6.0 }
       - name: Postgres client
         run: |
           sudo apt-get install -y -q postgresql-common >/dev/null
@@ -23,30 +21,12 @@ jobs:
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - name: Counts before
         run: psql "$SUPABASE_DB_URL" -X -f ops/wipe/counts.sql
-      - name: Encrypted backup
-        run: |
-          set -euo pipefail
-          mkdir -p out
-          pg_dump "$SUPABASE_DB_URL" --data-only --no-owner --no-privileges -n public -n auth -n storage -f dump.sql
-          gzip -9 dump.sql
-          openssl rand -out key.bin 32
-          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:key.bin -in dump.sql.gz -out out/backup.sql.gz.enc
-          openssl pkeyutl -encrypt -pubin -inkey ops/wipe/backup-key.pub.pem -pkeyopt rsa_padding_mode:oaep -in key.bin -out out/backup.key.enc
-          shred -u key.bin dump.sql.gz
-          ls -l out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backup-${{ github.run_id }}
-          path: out/
-          retention-days: 3
       - name: Dry run (rolled back)
         run: |
-          mode=$(cat ops/wipe/mode)
-          if [ "$mode" = wipe ]; then echo "Real run: skipping the dry run."; exit 0; fi
-          { echo 'begin;'; cat ops/wipe/wipe.sql; cat ops/wipe/counts.sql; echo 'rollback;'; } | psql "$SUPABASE_DB_URL" -X
+          if [ "$(cat ops/wipe/mode)" = wipe ]; then echo "Real run: no dry run."; exit 0; fi
+          { echo 'begin;'; cat ops/wipe/wipe.sql; cat ops/wipe/counts.sql; echo 'rollback;'; } | psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1
       - name: Wipe
         run: |
-          mode=$(cat ops/wipe/mode)
-          if [ "$mode" != wipe ]; then echo "Inventory only."; exit 0; fi
+          if [ "$(cat ops/wipe/mode)" != wipe ]; then echo "Inventory only."; exit 0; fi
           { echo 'begin;'; cat ops/wipe/wipe.sql; echo 'commit;'; } | psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1
           psql "$SUPABASE_DB_URL" -X -f ops/wipe/counts.sql
