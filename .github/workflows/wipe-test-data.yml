@@ -35,9 +35,11 @@ jobs:
           shred -u key.bin dump.sql.gz
           ls -l out
       - uses: actions/upload-artifact@v4
-        with: { name: backup-${{ github.run_id }}, path: out/, retention-days: 3 }
+        with:
+          name: backup-${{ github.run_id }}
+          path: out/
+          retention-days: 3
       - name: Dry run (rolled back)
-        if: hashFiles('ops/wipe/mode') != '' 
         run: |
           mode=$(cat ops/wipe/mode)
           if [ "$mode" = wipe ]; then echo "Real run: skipping the dry run."; exit 0; fi
