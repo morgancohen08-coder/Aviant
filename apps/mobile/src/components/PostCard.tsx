@@ -1,25 +1,45 @@
 /**
  * One flight post: the pilot, up to 4 photos (swipe), the flight's numbers and
  * its route sketch (when the pilot left the map on), and the caption.
- * The ••• menu reports or blocks (App Store guideline 1.2), or edits and
- * deletes your own.
+ * Under it: like (changes at once), comments (opens the post's comment
+ * section) and share (into an Aviant chat or another app). The ••• menu
+ * reports or blocks (App Store guideline 1.2), or edits and deletes your own.
  */
-import { emblemOrDefault, titleLabel } from '@airspace/core';
+import { compactNumber, emblemOrDefault, titleLabel } from '@airspace/core';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Modal, Platform, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { setBlocked } from '../lib/blocks';
-import { aloft, ago, deletePost, photoUrls, reportPost, type Post } from '../lib/posts';
+import { useStill } from '../lib/motion';
+import { aloft, ago, deletePost, likePost, photoUrls, reportPost, type Post } from '../lib/posts';
 import { colors, radius, space, type } from '../theme';
 import Emblem from './Emblem';
 import FlightSketch from './FlightSketch';
+import PostShare from './PostShare';
 import { Button, ErrorText, Field, Icon } from './ui';
 
-export default function PostCard({ post, onChanged, openable = true }: { post: Post; onChanged?: () => void; openable?: boolean }) {
+export default function PostCard({ post, onChanged, openable = true, onComment }: { post: Post; onChanged?: () => void; openable?: boolean; onComment?: () => void }) {
   const [width, setWidth] = useState(0);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [page, setPage] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  // Likes change at once; the server catches up, and a refusal puts them back.
+  const [like, setLike] = useState({ on: !!post.liked, n: post.likes ?? 0 });
+  useEffect(() => { setLike({ on: !!post.liked, n: post.likes ?? 0 }); }, [post.id, post.liked, post.likes]);
+  const still = useStill();
+  const pop = useRef(new Animated.Value(1)).current;
+  const toggleLike = () => {
+    const was = like;
+    const on = !was.on;
+    setLike({ on, n: Math.max(0, was.n + (on ? 1 : -1)) });
+    if (on && !still) Animated.sequence([
+      Animated.timing(pop, { toValue: 1.3, duration: 110, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: Platform.OS !== 'web' }),
+    ]).start();
+    likePost(post.id, on).catch(() => setLike(was));
+  };
   const emblem = emblemOrDefault(post.emblem, post.seed);
   const title = titleLabel(post.title_id);
   useEffect(() => {
@@ -93,8 +113,28 @@ export default function PostCard({ post, onChanged, openable = true }: { post: P
         </View>
       </Pressable>
 
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: space.md, paddingBottom: space.sm }}>
+        <Pressable testID="post-like" accessibilityRole="button" accessibilityLabel={like.on ? 'Unlike' : 'Like'} accessibilityState={{ selected: like.on }}
+          onPress={toggleLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, minHeight: 44 }}>
+          <Animated.View style={{ transform: [{ scale: pop }] }}>
+            <Ionicons name={like.on ? 'heart' : 'heart-outline'} size={26} color={like.on ? colors.rival : colors.text} />
+          </Animated.View>
+          {like.n ? <Text testID="post-likes" style={[type.number, { fontWeight: '700', color: colors.text }]}>{compactNumber(like.n)}</Text> : null}
+        </Pressable>
+        <Pressable testID="post-comment" accessibilityRole="button" accessibilityLabel={post.comments ? `${post.comments} comments` : 'Comment'}
+          onPress={() => (onComment ? onComment() : router.push(`/post/${post.id}?comment=1`))} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, minHeight: 44 }}>
+          <Ionicons name="chatbubble-outline" size={24} color={colors.text} />
+          {post.comments ? <Text testID="post-comments" style={[type.number, { fontWeight: '700', color: colors.text }]}>{compactNumber(post.comments)}</Text> : null}
+        </Pressable>
+        <Pressable testID="post-share-button" accessibilityRole="button" accessibilityLabel="Share post" onPress={() => setSharing(true)}
+          style={{ paddingVertical: 8, minHeight: 44, justifyContent: 'center' }}>
+          <Ionicons name="paper-plane-outline" size={24} color={colors.text} />
+        </Pressable>
+      </View>
+
       {post.caption ? <Text testID="post-caption" style={{ paddingHorizontal: space.md, paddingBottom: space.md, fontSize: 15, lineHeight: 21, color: colors.text }}>{post.caption}</Text> : null}
       {menu ? <PostMenu post={post} onClose={() => setMenu(false)} onChanged={onChanged} /> : null}
+      {sharing ? <PostShare post={post} onClose={() => setSharing(false)} /> : null}
     </View>
   );
 }

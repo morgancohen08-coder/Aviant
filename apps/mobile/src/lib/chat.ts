@@ -15,8 +15,14 @@ export interface Conversation {
 export interface Member extends ReceiptMember { seed: string; name: string; display_name: string; nickname: string | null; emblem: unknown }
 export interface Reaction { emoji: string; mine: boolean }
 export interface Message {
-  id: number; seed: string; mine: boolean; kind: 'text' | 'sticker' | 'photo'; body: string | null; sticker: string | null;
+  id: number; seed: string; mine: boolean; kind: 'text' | 'sticker' | 'photo' | 'post'; body: string | null; sticker: string | null;
   photo: { path: string; w: number | null; h: number | null } | null; removed: boolean; at: string; reactions: Reaction[];
+  /** A shared flight post, as this pilot may see it (null when it isn't theirs to see, or was deleted). */
+  post?: SharedPost | null;
+}
+export interface SharedPost {
+  id: string; seed: string; name: string; emblem: unknown; caption: string;
+  photo: { path: string; w: number | null; h: number | null } | null; km: number | null; hexes: number | null;
 }
 export interface Thread { id: string; kind: 'direct' | 'group'; title: string; seed: string | null; can_message: boolean; members: Member[]; messages: Message[] }
 export interface Friend { seed: string; display_name: string; name: string; emblem: unknown }

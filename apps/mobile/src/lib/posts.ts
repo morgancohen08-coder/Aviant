@@ -10,6 +10,7 @@
  */
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { PRIVACY_URL } from '../brand';
 import { supabase } from './supabase';
 
 export const MAX_PHOTOS = 4;
@@ -25,6 +26,8 @@ export interface Post {
   flight: { day: string | null; airborne_km: number | null; airborne_sec: number | null; hexes: number | null; airports: string[] | null };
   route: [number, number][][] | null;
   cells: string[] | null;
+  /** Likes and comments, filled in by loadPosts (post_social). */
+  likes?: number; liked?: boolean; comments?: number;
 }
 
 /** A photo picked and shrunk, ready to upload. */
@@ -86,7 +89,44 @@ export type FeedScope = 'all' | 'near' | 'mine';
 export async function loadPosts(opts: { seed?: string; before?: string; post?: string; scope?: FeedScope } = {}): Promise<Post[]> {
   const { data, error } = await supabase.rpc('feed', { p_seed: opts.seed ?? null, p_before: opts.before ?? null, p_limit: 20, p_post: opts.post ?? null, p_scope: opts.scope ?? 'all' });
   if (error) throw new Error(error.message);
-  return (data as Post[] | null) ?? [];
+  const posts = (data as Post[] | null) ?? [];
+  if (!posts.length) return posts;
+  // Likes and comment counts in one call for the page; a failure leaves them at zero.
+  const social = await supabase.rpc('post_social', { p_posts: posts.map((p) => p.id) });
+  const by = new Map(((social.data as { post_id: string; likes: number; liked: boolean; comments: number }[] | null) ?? []).map((r) => [r.post_id, r]));
+  return posts.map((p) => ({ ...p, likes: by.get(p.id)?.likes ?? 0, liked: by.get(p.id)?.liked ?? false, comments: by.get(p.id)?.comments ?? 0 }));
+}
+
+async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export const likePost = (id: string, like: boolean) => rpc<void>('like_post', { p_post: id, p_like: like });
+
+export interface PostComment { id: number; seed: string; name: string; emblem: unknown; body: string; at: string; mine: boolean; can_delete: boolean }
+export const MAX_COMMENT = 500;
+export const loadComments = (post: string) => rpc<PostComment[]>('post_comments', { p_post: post }).then((c) => c ?? []);
+export const addComment = (post: string, body: string) => rpc<number>('add_comment', { p_post: post, p_body: body.trim() });
+export const deleteComment = (id: number) => rpc<void>('delete_comment', { p_id: id });
+export async function reportComment(id: number, note: string): Promise<string | null> {
+  const { error } = await supabase.rpc('report_content', { p_kind: 'comment', p_ref: String(id), p_reason: 'comment', p_note: note.trim() || null });
+  return error?.message ?? null;
+}
+
+/** Sends the post into a chat. Recipients see it only if they may see the post themselves. */
+export const sharePostInChat = (conv: string, post: string) => rpc<number>('share_post', { p_conv: conv, p_post: post });
+
+/**
+ * The post's link for other apps. It opens the same post, under the same rule
+ * (followers who may see it), so sharing never widens who can see a post.
+ */
+export function postLink(id: string): string {
+  // The website links to itself (also on aviant.pages.dev or a test build); the app to the public site.
+  const here = (globalThis as { location?: { origin?: string } }).location?.origin;
+  const site = here && /^https?:/.test(here) ? here : PRIVACY_URL ? new URL(PRIVACY_URL).origin : 'https://aviant.fly';
+  return `${site}/post/${id}`;
 }
 
 // Signed photo links last an hour; kept for 50 minutes so scrolling back doesn't refetch.

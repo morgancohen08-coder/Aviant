@@ -10,18 +10,19 @@
  * with them (opened, or started, on the server).
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { chatRuns, emojiOnly, MAX_MESSAGE, REACTIONS, receipt, STICKERS } from '@airspace/core';
+import { chatRuns, emblemOrDefault, emojiOnly, MAX_MESSAGE, REACTIONS, receipt, STICKERS } from '@airspace/core';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import ChatAvatar from '../../components/ChatAvatar';
+import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
 import Sticker from '../../components/Sticker';
 import { Button, ErrorText, Field, Loading, Screen } from '../../components/ui';
-import { chatPhotoUrls, isSeed, msgTime, openDirect, react, reportMessage, sendPhoto, sendSticker, sendText, thread, type Member, type Message, type Thread } from '../../lib/chat';
+import { chatPhotoUrls, isSeed, msgTime, openDirect, react, reportMessage, sendPhoto, sendSticker, sendText, thread, type Member, type Message, type SharedPost, type Thread } from '../../lib/chat';
 import { refreshBell } from '../../lib/notifications';
 import { supabase } from '../../lib/supabase';
-import { pickPhotos, shrinkPhoto } from '../../lib/posts';
+import { photoUrls as postPhotoUrls, pickPhotos, shrinkPhoto } from '../../lib/posts';
 import { colors, radius, scheme, shade, space } from '../../theme';
 
 const POLL_MS = 5000;
@@ -66,6 +67,16 @@ export default function Chat() {
     supabase.rpc('pilot_profile', { p_seed: other.seed }).then(({ data }) => setWhy(whyNot({ ...(data as FollowState | null ?? {}), display_name: other.name })));
   }, [closed, other?.seed]);
 
+  // A reaction shows at once (under 400 ms feels instant); the server catches
+  // up behind it, and a refusal puts the chat back as the server has it.
+  const reactNow = (m: Message, emoji: string | null) => {
+    const edit = (list: Message[]) => list.map((x) => (x.id !== m.id ? x
+      : { ...x, reactions: [...x.reactions.filter((r) => !r.mine), ...(emoji ? [{ emoji, mine: true }] : [])] }));
+    setT((cur) => (cur ? { ...cur, messages: edit(cur.messages) } : cur));
+    setOlder(edit);
+    setPicked(null);
+    react(m.id, emoji).then(() => load(), (e) => { setError((e as Error).message); load(); });
+  };
   const load = useCallback(async () => {
     if (!conv) return;
     try { const x = await thread(conv); setT(x); setError(''); refreshBell(); if (!older.length) setMore(x.messages.length >= 50); } catch (e) { setError((e as Error).message); }
@@ -161,7 +172,7 @@ export default function Chat() {
         )}
         {error ? <View style={{ paddingHorizontal: space.lg, backgroundColor: colors.card }}><ErrorText>{error}</ErrorText></View> : null}
       </KeyboardAvoidingView>
-      {picked ? <MessageActions m={picked} canReact={t.can_message} onClose={() => setPicked(null)} onReacted={load} /> : null}
+      {picked ? <MessageActions m={picked} canReact={t.can_message} onClose={() => setPicked(null)} onReact={reactNow} /> : null}
       {viewing ? <PhotoViewer url={viewing} onClose={() => setViewing(null)} /> : null}
       <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={() => router.replace('/messages')} />
     </Screen>
@@ -234,7 +245,7 @@ function Row({ m, first, last, group, who, url, onActions, onPhoto }: {
   const mine = m.mine;
   const showAvatar = group && !mine;
   const big = !m.removed && m.kind === 'text' && emojiOnly(m.body);
-  const bare = !m.removed && (m.kind === 'sticker' || m.kind === 'photo' || big);
+  const bare = !m.removed && (m.kind === 'sticker' || m.kind === 'photo' || m.kind === 'post' || big);
   const r = 20, tight = 6;
   const corners = mine
     ? { borderTopLeftRadius: r, borderBottomLeftRadius: r, borderTopRightRadius: first ? r : tight, borderBottomRightRadius: last ? r : tight }
@@ -243,13 +254,15 @@ function Row({ m, first, last, group, who, url, onActions, onPhoto }: {
   const ratio = m.photo?.w && m.photo?.h ? m.photo.w / m.photo.h : 4 / 3;
   const photoH = Math.min(photoW / ratio, 340);
   const name = who?.name ?? 'A pilot';
-  const said = m.removed ? 'Message removed' : m.kind === 'sticker' ? 'Sticker' : m.kind === 'photo' ? 'Photo' : m.body ?? '';
+  const said = m.removed ? 'Message removed' : m.kind === 'sticker' ? 'Sticker' : m.kind === 'photo' ? 'Photo'
+    : m.kind === 'post' ? (m.post ? `Shared ${m.post.name}'s post` : 'Shared a post') : m.body ?? '';
   const holdOpens = Platform.OS !== 'web';
   const reacts = summarise(m.reactions);
 
   const content = m.removed ? (
     <Text style={{ color: mine ? colors.accentText : colors.muted, fontSize: 15, fontStyle: 'italic' }}>Message removed</Text>
-  ) : m.kind === 'sticker' && m.sticker ? <Sticker id={m.sticker} size={128} />
+  ) : m.kind === 'post' ? <SharedPostCard post={m.post ?? null} width={photoW} />
+    : m.kind === 'sticker' && m.sticker ? <Sticker id={m.sticker} size={128} />
     : m.kind === 'photo' ? (
       url ? <Image testID="chat-photo" source={{ uri: url }} style={{ width: photoW, height: photoH, borderRadius: 18, backgroundColor: colors.raised }} resizeMode="cover" />
         : <View style={{ width: photoW, height: photoH, borderRadius: 18, backgroundColor: colors.raised }} />
@@ -265,7 +278,7 @@ function Row({ m, first, last, group, who, url, onActions, onPhoto }: {
           <Pressable testID={mine ? 'my-message' : 'their-message'} accessibilityRole="button"
             accessibilityLabel={`${mine ? 'You' : name}: ${said}, ${msgTime(m.at)}`} accessibilityHint="Opens reactions and options"
             onLongPress={onActions} delayLongPress={300}
-            onPress={() => (m.kind === 'photo' && url ? onPhoto(url) : !holdOpens ? onActions() : undefined)}
+            onPress={() => (m.kind === 'photo' && url ? onPhoto(url) : m.kind === 'post' && m.post ? router.push(`/post/${m.post.id}`) : !holdOpens ? onActions() : undefined)}
             style={({ pressed }) => [bare ? {} : {
               paddingHorizontal: 14, paddingVertical: 9, ...corners,
               backgroundColor: mine ? colors.accent : scheme === 'dark' ? colors.raised : '#EEF1F7',
@@ -366,15 +379,13 @@ function Tile({ icon, label, tint, onPress, testID }: { icon: 'image' | 'sparkle
   );
 }
 
-function MessageActions({ m, canReact, onClose, onReacted }: { m: Message; canReact: boolean; onClose: () => void; onReacted: () => void }) {
+function MessageActions({ m, canReact, onClose, onReact }: { m: Message; canReact: boolean; onClose: () => void; onReact: (m: Message, emoji: string | null) => void }) {
   const [note, setNote] = useState('');
   const [done, setDone] = useState('');
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
   const mineEmoji = m.reactions.find((r) => r.mine)?.emoji ?? null;
-  const pick = async (e: string) => {
-    try { await react(m.id, e === mineEmoji ? null : e); onReacted(); onClose(); } catch (x) { setError((x as Error).message); }
-  };
+  const pick = (e: string) => onReact(m, e === mineEmoji ? null : e);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
@@ -428,5 +439,38 @@ function PhotoViewer({ url, onClose }: { url: string; onClose: () => void }) {
         </View>
       </Pressable>
     </Modal>
+  );
+}
+
+/** A flight post shared into the chat: who posted it, its first photo, numbers and caption. Tap opens it. */
+function SharedPostCard({ post, width }: { post: SharedPost | null; width: number }) {
+  const [url, setUrl] = useState<string | undefined>();
+  useEffect(() => {
+    if (post?.photo) postPhotoUrls([post.photo.path]).then((u) => setUrl(u[post.photo!.path])).catch(() => {});
+  }, [post?.id]);
+  if (!post) {
+    return (
+      <View testID="shared-post-unavailable" style={{ width, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Ionicons name="lock-closed" size={16} color={colors.muted} />
+        <Text style={{ color: colors.muted, fontSize: 14, flex: 1 }}>This post isn't available.</Text>
+      </View>
+    );
+  }
+  const ratio = post.photo?.w && post.photo?.h ? Math.min(1.91, Math.max(0.8, post.photo.w / post.photo.h)) : 1;
+  const nm = post.km ? Math.round(post.km / 1.852) : null;
+  return (
+    <View testID="shared-post" style={{ width, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 }}>
+        <Emblem emblem={emblemOrDefault(post.emblem, post.seed)} name={post.name} size={28} />
+        <Text numberOfLines={1} style={{ flex: 1, fontWeight: '800', color: colors.text }}>{post.name}</Text>
+      </View>
+      {post.photo ? (url ? <Image source={{ uri: url }} style={{ width, height: width / ratio }} resizeMode="cover" /> : <View style={{ width, height: width / ratio, backgroundColor: colors.raised }} />) : null}
+      <View style={{ padding: 10, gap: 4 }}>
+        {nm !== null || post.hexes !== null ? (
+          <Text style={{ fontWeight: '800', color: colors.text }}>{[nm !== null ? `${nm} NM` : null, post.hexes !== null ? `${post.hexes} hexes` : null].filter(Boolean).join(' · ')}</Text>
+        ) : null}
+        {post.caption ? <Text numberOfLines={3} style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>{post.caption}</Text> : null}
+      </View>
+    </View>
   );
 }
