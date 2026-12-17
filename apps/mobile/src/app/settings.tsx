@@ -20,7 +20,9 @@ import { ICON_PREVIEWS } from '../lib/appIconPreviews';
 import { syncHomeSpot, useHomeSpot } from '../lib/daylight';
 import AirportPicker, { type AirportChoice } from '../components/AirportPicker';
 import PushSettings from '../components/PushSettings';
+import AutoRecordSettings from '../components/AutoRecordSettings';
 import { disablePush } from '../lib/push';
+import { disableAutoRecord } from '../lib/autoRecord';
 
 // A new home airport can switch Auto between light and dark, which re-renders
 // the app from the root and remounts this screen: "Saved." survives that here.
@@ -77,7 +79,9 @@ export default function Settings() {
   };
   const deleteAccount = async () => {
     const { error: e } = await supabase.rpc('delete_my_account');
-    if (e) setError(e.message); else await supabase.auth.signOut();
+    if (e) { setError(e.message); return; }
+    await disableAutoRecord(true).catch(() => {});
+    await supabase.auth.signOut();
   };
   // Changing the look re-renders the whole app; come back here afterwards.
   const look = (patch: Parameters<typeof updateSettings>[0]) => { setReturnTab('settings'); updateSettings(patch); };
@@ -161,6 +165,8 @@ export default function Settings() {
             </Card>
           </Section>
 
+          <AutoRecordSettings />
+
           <PushSettings />
 
           {blocks.list.length || reviewer ? (
@@ -204,6 +210,8 @@ export default function Settings() {
               <Button title="Sign out" kind="plain" icon="log-out-outline" onPress={async () => {
                 // This device stops getting the account's notifications first (it needs to be signed in to do that).
                 await disablePush().catch(() => {});
+                // Stop recording for this account; its unsent flights stay for when it signs in again.
+                await disableAutoRecord().catch(() => {});
                 await supabase.auth.signOut();
               }} />
               {confirmDelete

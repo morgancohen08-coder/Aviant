@@ -53,7 +53,7 @@ None of these are used for tracking, and nothing is shared with data brokers. Th
 | --- | --- | --- | --- |
 | Contact Info › Email Address | sign-in | Yes | App Functionality |
 | Contact Info › Name | the display name, which may be a real name | Yes | App Functionality |
-| Location › Precise Location | positions inside uploaded track files | Yes | App Functionality |
+| Location › Precise Location | positions inside uploaded track files, and flights recorded by Record my flights automatically (off by default) | Yes | App Functionality |
 | User Content › Gameplay Content | hexes, airports, scores, emblem, club | Yes | App Functionality |
 | User Content › Photos or Videos | photos the pilot adds to a flight post (shrunk, camera data removed; seen only by followers) | Yes | App Functionality |
 | User Content › Other User Content | track files, optional registration, post captions, messages between pilots (text, stickers, photos; direct and group chats; private nicknames), reports the user sends | Yes | App Functionality |
@@ -61,7 +61,11 @@ None of these are used for tracking, and nothing is shared with data brokers. Th
 
 Push notification tokens (Settings › Notifications, off by default) aren't one of Apple's data types; the privacy policy names them and the push services that deliver them.
 
-The app never reads the phone's GPS. Location comes only from files the pilot chooses to upload, so iOS never asks for location permission. That said, those uploads are still precise location data, so declare it.
+The app reads the phone's GPS only when the pilot turns on Settings › Record my flights automatically (off by default). Then iOS asks for location "Always" and Android for "Allow all the time"; only recordings that look like a flight leave the phone, so the declaration above covers it.
+
+Background location (auto-record) needs, at submission:
+- **App Store:** the "Location updates" background mode is set by the expo-location plugin. In App Review notes, say: background location records flights for a pilot game; off by default; drives are discarded on the phone; nothing is shown while flying. Apple checks that the permission text explains this (it's in `app.config.ts`).
+- **Google Play:** the background location declaration in Play Console (Policy › App content › Sensitive permissions), with a short video of turning the switch on in Settings and a flight appearing after landing. Android also shows a quiet, ongoing "Ready to record flights" notification while the switch is on; the system requires it for background location.
 
 ## Review guidelines this build is made for
 

@@ -9,12 +9,15 @@ import { useSunScheme } from '../lib/daylight';
 import { useSettings } from '../lib/settings';
 import { restoreIcon } from '../lib/appIcon';
 import LaunchReveal from '../components/LaunchReveal';
+// Imported here so its background task is defined whenever the app starts, also when the phone wakes it to deliver fixes.
+import { useAutoRecordSync } from '../lib/autoRecord';
 
 // The website's Home Screen icon colour picked on an earlier visit (no-op on phones).
 restoreIcon();
 
 function Gate() {
   const { session, loading, onboarded } = useSession();
+  useAutoRecordSync();
   if (loading || (session && onboarded === null)) return <Loading />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
