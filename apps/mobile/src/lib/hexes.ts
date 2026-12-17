@@ -19,6 +19,7 @@ export function bounds(fc: HexFeatures): [number, number, number, number] | null
 }
 
 import { colors, scheme } from '../theme';
+import { t } from './i18n';
 
 /**
  * Basemap style. Default: OpenFreeMap (free, no API key, commercial use

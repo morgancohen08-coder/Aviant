@@ -8,6 +8,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, type } from '../theme';
 import { Icon, type IconName } from './ui';
+import { t } from '../lib/i18n';
 
 export interface FilterOption<T extends string> { value: T; label: string; icon?: IconName }
 
@@ -39,7 +40,7 @@ export default function FilterPicker<T extends string>({ title, value, options, 
         <View style={big ? { marginLeft: 'auto' } : null}><Icon name="chevron-down" size={big ? 18 : 15} color={big ? colors.accent : colors.muted} /></View>
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable accessibilityLabel="Close" onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
+        <Pressable accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
           <Pressable testID={`${testID}-sheet`} onPress={() => {}} style={{
             width: '100%', maxWidth: 520, backgroundColor: colors.card, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card,
             paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg + insets.bottom,

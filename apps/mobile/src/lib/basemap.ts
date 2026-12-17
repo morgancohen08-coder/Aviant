@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { mapStyle } from './hexes';
 import { scheme } from '../theme';
+import { t } from './i18n';
 
 type Layer = { id: string; type: string; 'source-layer'?: string; paint?: Record<string, unknown>; layout?: Record<string, unknown>; filter?: unknown };
 

@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { dismissPrompt, enablePush, promptDismissed, pushState } from '../lib/push';
 import { space } from '../theme';
 import { Button, Card, ErrorText, H } from './ui';
+import { t } from '../lib/i18n';
 
 export default function PushPrompt() {
   const [show, setShow] = useState(false);
@@ -22,13 +23,13 @@ export default function PushPrompt() {
   if (!show) return null;
   return (
     <Card testID="push-prompt">
-      <H>Get notified about messages and follow requests?</H>
+      <H>{t('Get notified about messages and follow requests?')}</H>
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <View style={{ flex: 1 }}>
-          <Button testID="push-later" kind="plain" title="Not now" onPress={() => { dismissPrompt(); setShow(false); }} />
+          <Button testID="push-later" kind="plain" title={t('Not now')} onPress={() => { dismissPrompt(); setShow(false); }} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button testID="push-on" icon="notifications-outline" title="Turn on" onPress={async () => {
+          <Button testID="push-on" icon="notifications-outline" title={t('Turn on')} onPress={async () => {
             try {
               await enablePush();
               dismissPrompt();

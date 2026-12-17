@@ -12,6 +12,7 @@ import { readFileBytes, useSharedFileUri } from '../lib/incoming';
 import { useSession } from '../lib/session';
 import { uploadTrack } from '../lib/upload';
 import { colors, type } from '../theme';
+import { t } from '../lib/i18n';
 
 export default function Import() {
   const { session } = useSession();
@@ -46,22 +47,22 @@ export default function Import() {
             <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="airplane" size={36} color={colors.accentText} />
             </View>
-            <Text style={[type.title, { color: colors.text, marginTop: 12 }]}>{uri ? 'Add this flight' : 'No file received'}</Text>
+            <Text style={[type.title, { color: colors.text, marginTop: 12 }]}>{uri ? t('Add this flight') : t('No file received')}</Text>
           </View>
           {uri ? (
             <Card>
               <H>{name}</H>
-              <Field label="Registration (optional)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
-              <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>Aircraft class</Text>
-              <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: gameConfig.aircraftClasses[c].label }))} />
+              <Field label={t('Registration (optional)')} value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
+              <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>{t('Aircraft class')}</Text>
+              <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: t(gameConfig.aircraftClasses[c].label) }))} />
               <ErrorText>{error}</ErrorText>
-              <Button testID="import-add" title={busy ? 'Uploading…' : 'Add flight'} icon="cloud-upload" onPress={add} disabled={busy} />
-              <Button title="Cancel" kind="plain" onPress={() => router.replace('/')} />
+              <Button testID="import-add" title={busy ? t('Uploading…') : t('Add flight')} icon="cloud-upload" onPress={add} disabled={busy} />
+              <Button title={t('Cancel')} kind="plain" onPress={() => router.replace('/')} />
             </Card>
           ) : (
             <Card>
-              <P>Nothing arrived. In ForeFlight open Track Logs, pick the flight, tap Send To, then Open KML in… and choose this app.</P>
-              <Button title="How to get your flights in" kind="plain" onPress={() => router.replace('/get-flights-in')} />
+              <P>{t('Nothing arrived. In ForeFlight open Track Logs, pick the flight, tap Send To, then Open KML in… and choose this app.')}</P>
+              <Button title={t('How to get your flights in')} kind="plain" onPress={() => router.replace('/get-flights-in')} />
             </Card>
           )}
         </Column>

@@ -9,33 +9,35 @@ import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { heldReason } from '../../lib/held';
 import { fmtDate } from '../../lib/time';
+import { trackErrorText } from '../../lib/trackErrors';
 import { uploadTrack } from '../../lib/upload';
 import { useMyPilot } from '../../lib/pilot';
 import { loadFlightStory } from '../../lib/flightStory';
 import ShareStory from '../../components/ShareStory';
 import TakeoffLoader from '../../components/TakeoffLoader';
 import { avatarKind } from '../../components/Aircraft';
+import { N_, t, tMaybe } from '../../lib/i18n';
 
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
-  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null; flags: string[] | null; hold_cleared_by: string | null; held_reviewed_at: string | null; held_review_note: string | null;
+  new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_code: string | null; rejection_message: string | null; registration: string | null; flags: string[] | null; hold_cleared_by: string | null; held_reviewed_at: string | null; held_review_note: string | null;
   /** Latest ADS-B check only (result, never positions: those are discarded after the comparison). */
   adsb_checks?: { result: string }[];
 }
 
 const STATUS: Record<string, { label: string; color: string }> = {
-  queued: { label: 'Waiting', color: colors.muted },
-  processing: { label: 'Processing', color: colors.muted },
-  scored: { label: 'Scored', color: colors.ok },
-  flagged: { label: 'Personal map only: held for review', color: colors.warn },
-  rejected: { label: 'Not scored', color: colors.danger },
-  duplicate: { label: 'Already uploaded', color: colors.muted },
+  queued: { label: N_('Waiting'), color: colors.muted },
+  processing: { label: N_('Processing'), color: colors.muted },
+  scored: { label: N_('Scored'), color: colors.ok },
+  flagged: { label: N_('Personal map only: held for review'), color: colors.warn },
+  rejected: { label: N_('Not scored'), color: colors.danger },
+  duplicate: { label: N_('Already uploaded'), color: colors.muted },
 };
 
 interface CrewFlight { id: string; status: string; started_at: string | null; hex_count: number | null; aircraft_class: string | null; uploader_name: string }
 type Row = (Flight & { kind: 'mine' }) | (CrewFlight & { kind: 'crew' });
 
-const classLabel = (c: string | null) => (c ? gameConfig.aircraftClasses[c as AircraftClass]?.label ?? c : '');
+const classLabel = (c: string | null) => (c ? tMaybe(gameConfig.aircraftClasses[c as AircraftClass]?.label ?? c) : '');
 
 export default function Flights() {
   const pilot = useMyPilot();
@@ -63,7 +65,7 @@ export default function Flights() {
   // Arriving from "Send To Aviant": wait for that flight, then open its reveal.
   const { waitFor } = useLocalSearchParams<{ waitFor?: string }>();
   useEffect(() => {
-    if (waitFor) { setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.'); setLoaderHidden(false); setWaitingFor(waitFor); router.setParams({ waitFor: undefined }); }
+    if (waitFor) { setNote(t('Uploaded. Scoring takes a moment; your flight will open when it is ready.')); setLoaderHidden(false); setWaitingFor(waitFor); router.setParams({ waitFor: undefined }); }
   }, [waitFor]);
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function Flights() {
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('flights')
-      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration,flags,hold_cleared_by,held_reviewed_at,held_review_note,adsb_checks(result)')
+      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_code,rejection_message,registration,flags,hold_cleared_by,held_reviewed_at,held_review_note,adsb_checks(result)')
       .order('created_at', { ascending: false }).limit(100)
       .order('checked_at', { referencedTable: 'adsb_checks', ascending: false }).limit(1, { referencedTable: 'adsb_checks' });
     if (e) { setError(e.message); return; }
@@ -138,7 +140,7 @@ export default function Flights() {
     try {
       const bytes = asset.file ? await asset.file.arrayBuffer() : await (await fetch(asset.uri)).arrayBuffer();
       const flightId = await uploadTrack(session!.user.id, bytes, asset.name, registration, cls);
-      setNote('Uploaded. Scoring takes a moment; your flight will open when it is ready.');
+      setNote(t('Uploaded. Scoring takes a moment; your flight will open when it is ready.'));
       setWaitingFor(flightId as string);
       await load();
     } catch (e) {
@@ -167,9 +169,9 @@ export default function Flights() {
             <Card key={r.flight_id}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Icon name="close-circle" size={22} color={colors.danger} />
-                <Text style={{ flex: 1, color: colors.text, fontWeight: '700' }}>{r.started_at ? fmtDate(r.started_at) : 'A flight'}: deleted, ADS-B didn't match {r.registration}</Text>
+                <Text style={{ flex: 1, color: colors.text, fontWeight: '700' }}>{t('{flight}: deleted, ADS-B didn\'t match {registration}', { flight: r.started_at ? fmtDate(r.started_at) : t('A flight'), registration: r.registration })}</Text>
               </View>
-              <Button testID="rejection-why" title="Why" kind="plain" onPress={() => router.push(`/rejected/${r.flight_id}`)} />
+              <Button testID="rejection-why" title={t('Why')} kind="plain" onPress={() => router.push(`/rejected/${r.flight_id}`)} />
             </Card>
           ))}
           <Card>
@@ -178,27 +180,28 @@ export default function Flights() {
                 <Icon name="cloud-upload" size={24} color={colors.accentText} />
               </View>
               <View style={{ flex: 1 }}>
-                <Title>Add a flight</Title>
+                <Title>{t('Add a flight')}</Title>
               </View>
             </View>
-            <Button title="How to send from ForeFlight and other apps" kind="plain" icon="help-circle" onPress={() => router.push('/get-flights-in')} />
-            <Field label="Registration (optional)" value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
-            <Text style={{ fontSize: 13, color: colors.muted }}>Aircraft class</Text>
-            <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: gameConfig.aircraftClasses[c].label }))} />
-            <Button testID="upload" title={busy ? 'Uploading…' : 'Choose track file'} icon="document-attach" onPress={upload} disabled={busy} />
+            <Button title={t('How to send from ForeFlight and other apps')} kind="plain" icon="help-circle" onPress={() => router.push('/get-flights-in')} />
+            <Field label={t('Registration (optional)')} value={registration} onChangeText={setRegistration} autoCapitalize="characters" placeholder="C-GABC" />
+            <Text style={{ fontSize: 13, color: colors.muted }}>{t('Aircraft class')}</Text>
+            <Segmented value={cls} onChange={setCls} options={AIRCRAFT_CLASSES.map((c) => ({ value: c, label: t(gameConfig.aircraftClasses[c].label) }))} />
+            <Button testID="upload" title={busy ? t('Uploading…') : t('Choose track file')} icon="document-attach" onPress={upload} disabled={busy} />
             <ErrorText>{error}</ErrorText>
             {note ? <P muted>{note}</P> : null}
           </Card>
           <Card>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="people" color={colors.accent} /><H>Flew with someone?</H></View>
-            <Field label="Crew code" value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="ABC234" />
-            <Button testID="join-crew" title="Join flight" kind="plain" onPress={join} disabled={joinCode.trim().length < 6} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="people" color={colors.accent} /><H>{t('Flew with someone?')}</H></View>
+            <Field label={t('Crew code')} value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="ABC234" />
+            <Button testID="join-crew" title={t('Join flight')} kind="plain" onPress={join} disabled={joinCode.trim().length < 6} />
           </Card>
           </>
         }
-        ListEmptyComponent={<Card><P muted>No flights yet.</P></Card>}
+        ListEmptyComponent={<Card><P muted>{t('No flights yet.')}</P></Card>}
         renderItem={({ item: f }) => {
-          const st = STATUS[f.status] ?? { label: f.status, color: colors.muted };
+          const known = STATUS[f.status];
+          const st = known ? { ...known, label: t(known.label) } : { label: f.status, color: colors.muted };
           if (f.kind === 'crew') {
             return (
               <Card>
@@ -206,10 +209,10 @@ export default function Flights() {
                   <Text style={{ fontWeight: '600', color: colors.text }}>{fmtDate(f.started_at)}</Text>
                   <Text style={{ color: st.color }}>{st.label}</Text>
                 </View>
-                <P muted>Crew on {f.uploader_name}'s flight · {f.hex_count} hexes · {classLabel(f.aircraft_class)}</P>
-                <Button title="Watch flight" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
-                {f.status === 'scored' ? <Button title="Post with photos" icon="images-outline" kind="plain" onPress={() => router.push(`/post/new?flight=${f.id}`)} /> : null}
-                <Button title="Leave this flight" kind="danger" onPress={() => removeCrew(f.id)} />
+                <P muted>{t('Crew on {name}\'s flight · {n} hexes · {class}', { name: f.uploader_name, n: f.hex_count, class: classLabel(f.aircraft_class) })}</P>
+                <Button title={t('Watch flight')} kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+                {f.status === 'scored' ? <Button title={t('Post with photos')} icon="images-outline" kind="plain" onPress={() => router.push(`/post/new?flight=${f.id}`)} /> : null}
+                <Button title={t('Leave this flight')} kind="danger" onPress={() => removeCrew(f.id)} />
               </Card>
             );
           }
@@ -219,45 +222,45 @@ export default function Flights() {
                 <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{fmtDate(f.started_at ?? f.created_at)}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
                   <Text testID="flight-status" style={{ color: st.color, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{st.label}</Text>
-                  {(f.status === 'scored' || f.status === 'flagged') && pilot ? <ShareStory compact testID="flight-share" label="Share this flight" load={() => loadFlightStory(f.id, pilot)} /> : null}
+                  {(f.status === 'scored' || f.status === 'flagged') && pilot ? <ShareStory compact testID="flight-share" label={t('Share this flight')} load={() => loadFlightStory(f.id, pilot)} /> : null}
                 </View>
               </View>
               {f.status === 'scored' || f.status === 'flagged' ? (
                 <>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                    <Stat testID="flight-hexes" value={f.hex_count ?? 0} label="hexes" />
-                    <Stat value={f.new_hex_count ?? 0} label="new" tint={colors.accent} />
-                    <Stat testID="flight-new-airports" value={f.new_airport_count ?? 0} label="new airports" />
+                    <Stat testID="flight-hexes" value={f.hex_count ?? 0} label={t('hexes')} />
+                    <Stat value={f.new_hex_count ?? 0} label={t('new')} tint={colors.accent} />
+                    <Stat testID="flight-new-airports" value={f.new_airport_count ?? 0} label={t('new airports')} />
                   </View>
-                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6 }}>{classLabel(f.aircraft_class)}{f.class_bumped ? ' (moved up from your choice by the track or register)' : ''}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6 }}>{classLabel(f.aircraft_class)}{f.class_bumped ? t(' (moved up from your choice by the track or register)') : ''}</Text>
                   {f.adsb_checks?.[0]?.result === 'pass'
-                    ? <Text testID="adsb-verified" style={{ color: colors.ok, fontSize: 13, fontWeight: '700', marginTop: 4 }}>✓ ADS-B verified</Text>
-                    : adsbRequired ? <Text testID="adsb-unverified" style={{ color: colors.muted, fontSize: 13, fontWeight: '700', marginTop: 4 }}>Personal map only: not ADS-B verified</Text> : null}
+                    ? <Text testID="adsb-verified" style={{ color: colors.ok, fontSize: 13, fontWeight: '700', marginTop: 4 }}>{t('✓ ADS-B verified')}</Text>
+                    : adsbRequired ? <Text testID="adsb-unverified" style={{ color: colors.muted, fontSize: 13, fontWeight: '700', marginTop: 4 }}>{t('Personal map only: not ADS-B verified')}</Text> : null}
                 </>
               ) : null}
-              {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
-              {f.status === 'flagged' ? <P muted>{f.held_reviewed_at ? 'Reviewed: it stays on your personal map only.' : heldReason(f.flags)}{f.held_review_note ? ` Reviewer's note: ${f.held_review_note}` : ''}</P> : null}
-              {f.hold_cleared_by ? <P muted>{f.hold_cleared_by === 'adsb' ? 'It looked computer-made, but the ADS-B check confirmed it, so it counts.' : `A reviewer confirmed it, so it counts.${f.held_review_note ? ` Note: ${f.held_review_note}` : ''}`}</P> : null}
+              {f.rejection_message ? <P muted>{trackErrorText(f.rejection_code, f.rejection_message)}</P> : null}
+              {f.status === 'flagged' ? <P muted>{f.held_reviewed_at ? t('Reviewed: it stays on your personal map only.') : heldReason(f.flags)}{f.held_review_note ? t(' Reviewer\'s note: {note}', { note: f.held_review_note }) : ''}</P> : null}
+              {f.hold_cleared_by ? <P muted>{f.hold_cleared_by === 'adsb' ? t('It looked computer-made, but the ADS-B check confirmed it, so it counts.') : t('A reviewer confirmed it, so it counts.') + (f.held_review_note ? t(' Note: {note}', { note: f.held_review_note }) : '')}</P> : null}
               {f.status === 'scored' || f.status === 'flagged' ? (
-                <Button testID="watch-flight" title="Watch flight" icon="play-circle" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
+                <Button testID="watch-flight" title={t('Watch flight')} icon="play-circle" kind="plain" onPress={() => router.push(`/flight/${f.id}`)} />
               ) : null}
               {(f.status === 'scored' || f.status === 'flagged') && crewOf[f.id] ? (
                 <View>
-                  <P muted>Crew: {crewOf[f.id]}</P>
-                  <Button title="Remove crew" kind="plain" onPress={() => removeCrew(f.id)} />
+                  <P muted>{t('Crew: {name}', { name: crewOf[f.id] })}</P>
+                  <Button title={t('Remove crew')} kind="plain" onPress={() => removeCrew(f.id)} />
                 </View>
               ) : null}
               {(f.status === 'scored' || f.status === 'flagged') && !crewOf[f.id] ? (
                 codes[f.id] ? (
                   <View style={{ marginTop: 8 }}>
                     <Text testID="crew-code" selectable style={{ fontSize: 28, fontWeight: '700', letterSpacing: 4, color: colors.text, textAlign: 'center' }}>{codes[f.id]}</Text>
-                    <P muted center>Works once, for 7 days.</P>
+                    <P muted center>{t('Works once, for 7 days.')}</P>
                   </View>
                 ) : (
-                  <Button testID="add-crew" title="Add crew" icon="person-add" kind="plain" onPress={() => addCrew(f.id)} />
+                  <Button testID="add-crew" title={t('Add crew')} icon="person-add" kind="plain" onPress={() => addCrew(f.id)} />
                 )
               ) : null}
-              <Button title="Delete" icon="trash" kind="danger" onPress={() => remove(f.id)} />
+              <Button title={t('Delete')} icon="trash" kind="danger" onPress={() => remove(f.id)} />
             </Card>
           );
         }}

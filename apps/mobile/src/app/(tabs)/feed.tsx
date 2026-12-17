@@ -12,6 +12,7 @@ import { Button, Card, Column, ErrorText, Loading, P, Segmented } from '../../co
 import { refreshBell } from '../../lib/notifications';
 import { loadPosts, type FeedScope, type Post } from '../../lib/posts';
 import { colors, space } from '../../theme';
+import { t } from '../../lib/i18n';
 
 export default function Feed() {
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -59,7 +60,7 @@ export default function Feed() {
         <Column>
           <View style={{ marginHorizontal: space.lg, marginTop: space.sm }}>
             <Segmented testID="feed-filter" value={scope} onChange={setScope} options={[
-              { value: 'all', label: 'Recent' }, { value: 'near', label: 'Near me' }, { value: 'mine', label: 'Mine' },
+              { value: 'all', label: t('Recent') }, { value: 'near', label: t('Near me') }, { value: 'mine', label: t('Mine') },
             ]} />
           </View>
           {error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : null}
@@ -68,9 +69,9 @@ export default function Feed() {
       }
       ListEmptyComponent={shown !== scope ? <Loading /> : (
         <Column><Card testID="feed-empty">
-          <P muted>{scope === 'near' ? 'No posts near your home airport yet.' : 'No posts yet.'}</P>
-          <Button testID="feed-new-post" icon="images-outline" title="Post a flight" onPress={() => router.push('/post/new')} />
-          <Button icon="people-outline" kind="plain" title="Find pilots" onPress={() => router.push('/pilots')} />
+          <P muted>{scope === 'near' ? t('No posts near your home airport yet.') : t('No posts yet.')}</P>
+          <Button testID="feed-new-post" icon="images-outline" title={t('Post a flight')} onPress={() => router.push('/post/new')} />
+          <Button icon="people-outline" kind="plain" title={t('Find pilots')} onPress={() => router.push('/pilots')} />
         </Card></Column>
       )}
       renderItem={({ item }) => <Column><PostCard post={item} onChanged={reload} /></Column>}

@@ -17,6 +17,7 @@ import { useMyPilot } from '../lib/pilot';
 import { supabase } from '../lib/supabase';
 import { markShopNoticeSeen, shopNoticeSeen, shopOpenForTesting } from '../lib/shopTesting';
 import { colors, radius, space, type } from '../theme';
+import { N_, t, tMaybe } from '../lib/i18n';
 
 interface ShopRow { id: string; kind: ShopKind; value: string; label: string; price: number; owned: boolean; day: string; balance: number }
 
@@ -25,9 +26,9 @@ interface ShopRow { id: string; kind: ShopKind; value: string; label: string; pr
  * No "Most popular" or "Best value" badges: nothing has sold, so those would be made-up claims.
  */
 const PACKS = [
-  { coins: 250, name: 'Handful' },
-  { coins: 700, name: 'Pocketful' },
-  { coins: 1600, name: 'Hangar full' },
+  { coins: 250, name: N_('Handful') },
+  { coins: 700, name: N_('Pocketful') },
+  { coins: 1600, name: N_('Hangar full') },
 ];
 
 export default function ShopTab() {
@@ -40,14 +41,14 @@ export default function ShopTab() {
   }, []));
   const closeNotice = () => { markShopNoticeSeen(); setNotice(false); };
   return (
-    <Sheet title="Shop" testID="shop-sheet">
+    <Sheet title={t('Shop')} testID="shop-sheet">
       <Modal visible={notice} transparent animationType="fade" onRequestClose={closeNotice}>
         <View style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'center', alignItems: 'center', padding: space.lg }}>
           <View testID="shop-testing-notice" accessibilityRole="alert" style={{ width: '100%', maxWidth: 420, backgroundColor: colors.card, borderRadius: radius.card, padding: space.lg }}>
             <View style={{ alignItems: 'center', marginBottom: space.sm }}><Coin size={44} /></View>
-            <H>Coins are off while we test</H>
-            <P>Every item in the shop is free to wear for now. Pick yours in your emblem. Coins and items are wiped when the beta ends.</P>
-            <Button testID="shop-testing-ok" title="OK" onPress={closeNotice} />
+            <H>{t('Coins are off while we test')}</H>
+            <P>{t('Every item in the shop is free to wear for now. Pick yours in your emblem. Coins and items are wiped when the beta ends.')}</P>
+            <Button testID="shop-testing-ok" title={t('OK')} onPress={closeNotice} />
           </View>
         </View>
       </Modal>
@@ -60,19 +61,19 @@ export default function ShopTab() {
             </View>
           </View>
           <Shop onBalance={setBalance} />
-          <Section title="Get coins">
+          <Section title={t('Get coins')}>
             <Card testID="coin-packs">
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
                 {PACKS.map((p) => (
                   <View key={p.coins} testID="coin-pack" style={{ flexGrow: 1, minWidth: 96, width: '30%', padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 6 }}>
                     <Coin size={30} />
                     <Text style={{ fontWeight: '900', fontSize: 18, color: colors.text }}>{p.coins}</Text>
-                    <Text style={[type.small, { color: colors.muted }]}>{p.name}</Text>
-                    <View style={{ alignSelf: 'stretch' }}><Button title="Soon" kind="plain" disabled onPress={() => {}} /></View>
+                    <Text style={[type.small, { color: colors.muted }]}>{t(p.name)}</Text>
+                    <View style={{ alignSelf: 'stretch' }}><Button title={t('Soon')} kind="plain" disabled onPress={() => {}} /></View>
                   </View>
                 ))}
               </View>
-              <Button testID="shop-to-challenges" title="Earn coins in Challenges" icon="trophy-outline" kind="plain" onPress={() => router.replace('/challenges')} />
+              <Button testID="shop-to-challenges" title={t('Earn coins in Challenges')} icon="trophy-outline" kind="plain" onPress={() => router.replace('/challenges')} />
             </Card>
           </Section>
           </>}
@@ -112,22 +113,22 @@ function Shop({ onBalance }: { onBalance: (n: number) => void }) {
   };
   const balance = items?.[0]?.balance ?? 0;
   return (
-    <Section title="Today's shop" right={<Text style={[type.small, { color: colors.muted }]}>New items daily at 00:00Z</Text>}>
+    <Section title={t("Today's shop")} right={<Text style={[type.small, { color: colors.muted }]}>{t('New items daily at 00:00Z')}</Text>}>
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
           {(items ?? []).map((i) => {
             const e = preview(i);
             return (
               <View key={i.id} testID="shop-item" style={{ width: '46%', flexGrow: 1, minWidth: 140, padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{KIND_LABEL[i.kind]}</Text>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{t(KIND_LABEL[i.kind])}</Text>
                 <View style={{ height: 96, justifyContent: 'center' }}>
                   {/* Aircraft show as they'd fly on your map; other items on your badge. */}
                   {e && pilot ? (i.kind === 'glyph'
                     ? <AircraftAvatar testID="shop-aircraft" kind={i.value as AircraftKind} color={e.color} size={88} heading={20} />
                     : <Emblem emblem={e} name={pilot.name} size={84} ring={colors.card} />) : null}
                 </View>
-                <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{i.label}</Text>
-                {i.owned ? <Text testID="shop-owned" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>Owned</Text> : (
+                <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{tMaybe(i.label)}</Text>
+                {i.owned ? <Text testID="shop-owned" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>{t('Owned')}</Text> : (
                   <View style={{ alignSelf: 'stretch' }}>
                     <Button testID={`buy-${i.id}`} title={`${i.price}`} icon="bag-add" kind={i.price <= balance ? 'primary' : 'plain'} disabled={i.price > balance} onPress={() => buy(i)} />
                   </View>
@@ -136,9 +137,9 @@ function Shop({ onBalance }: { onBalance: (n: number) => void }) {
             );
           })}
         </View>
-        {just ? <Text testID="shop-bought" style={{ color: colors.ok, fontWeight: '700', marginTop: space.md }}>{just} is yours. Put it on in your emblem.</Text> : null}
+        {just ? <Text testID="shop-bought" style={{ color: colors.ok, fontWeight: '700', marginTop: space.md }}>{t('{name} is yours. Put it on in your emblem.', { name: tMaybe(just) })}</Text> : null}
         <ErrorText>{error}</ErrorText>
-        {just ? <Button testID="shop-wear" title="Put it on" icon="brush" kind="plain" onPress={() => router.push('/emblem')} /> : null}
+        {just ? <Button testID="shop-wear" title={t('Put it on')} icon="brush" kind="plain" onPress={() => router.push('/emblem')} /> : null}
       </Card>
     </Section>
   );
@@ -147,26 +148,26 @@ function Shop({ onBalance }: { onBalance: (n: number) => void }) {
 function FreeShop() {
   const pilot = useMyPilot();
   return (
-    <Section title="All items">
+    <Section title={t('All items')}>
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
           {SHOP_ITEMS.map((i) => {
             const e = pilot ? previewEmblem(pilot.emblem, i.kind, i.value) : null;
             return (
               <View key={i.id} testID="shop-item" style={{ width: '46%', flexGrow: 1, minWidth: 140, padding: space.md, borderRadius: 18, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{KIND_LABEL[i.kind]}</Text>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.muted, letterSpacing: 0.6, textTransform: 'uppercase' }}>{t(KIND_LABEL[i.kind])}</Text>
                 <View style={{ height: 96, justifyContent: 'center' }}>
                   {e && pilot ? (i.kind === 'glyph'
                     ? <AircraftAvatar kind={i.value as AircraftKind} color={e.color} size={88} heading={20} />
                     : <Emblem emblem={e} name={pilot.name} size={84} ring={colors.card} />) : null}
                 </View>
-                <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{i.label}</Text>
-                <Text testID="shop-free" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>Free</Text>
+                <Text style={{ fontWeight: '800', color: colors.text, textAlign: 'center' }}>{tMaybe(i.label)}</Text>
+                <Text testID="shop-free" style={{ color: colors.ok, fontWeight: '700', marginTop: space.sm }}>{t('Free')}</Text>
               </View>
             );
           })}
         </View>
-        <Button testID="shop-wear" title="Put one on" icon="brush" kind="plain" onPress={() => router.push('/emblem')} />
+        <Button testID="shop-wear" title={t('Put one on')} icon="brush" kind="plain" onPress={() => router.push('/emblem')} />
       </Card>
     </Section>
   );
@@ -176,4 +177,4 @@ const previewEmblem = (base: EmblemT, kind: ShopKind, value: string): EmblemT =>
     : kind === 'shape' ? { ...base, shape: value as EmblemT['shape'] }
     : kind === 'finish' ? { ...base, finish: value as EmblemT['finish'] }
     : { ...base, color: value };
-const KIND_LABEL: Record<ShopKind, string> = { glyph: 'Aircraft', shape: 'Badge shape', finish: '3D finish', color: 'Colour' };
+const KIND_LABEL: Record<ShopKind, string> = { glyph: N_('Aircraft'), shape: N_('Badge shape'), finish: N_('3D finish'), color: N_('Colour') };

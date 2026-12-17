@@ -1,5 +1,6 @@
 /** Follow requests, followers and notifications. Who may do what is decided on the server. */
 import { supabase } from './supabase';
+import { t } from './i18n';
 
 export interface PilotRow { seed: string; display_name: string; emblem: unknown; title_id?: string | null }
 

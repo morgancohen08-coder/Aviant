@@ -13,6 +13,7 @@ import { gridBeforeId, gridInk, tuneLiveMap } from '../lib/basemap';
 import RegionLabel from './RegionLabel';
 import { allRunways, runwayKeeper, runwayLayers } from '../lib/runways';
 import type { Runway } from '@airspace/core';
+import { t } from '../lib/i18n';
 
 const expr = (e: unknown) => e as ExpressionSpecification;
 

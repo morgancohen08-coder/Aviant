@@ -9,6 +9,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { colors, radius, space, type } from '../theme';
 import { Icon } from './ui';
+import { t } from '../lib/i18n';
 
 export interface AirportChoice { ident: string; name: string; municipality: string; region: string }
 

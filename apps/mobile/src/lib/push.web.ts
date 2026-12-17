@@ -10,6 +10,7 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { supabase } from './supabase';
+import { t } from './i18n';
 
 export type PushState = 'unsupported' | 'install-first' | 'off' | 'denied' | 'on';
 

@@ -1,6 +1,7 @@
 /** Followers and following as two big numbers, and (on someone else's profile) the mutual followers. */
 import { Pressable, Text, View } from 'react-native';
 import { colors, space } from '../theme';
+import { t, tn } from '../lib/i18n';
 
 export default function FollowCounts({ followers, following, mutuals, mutualNames, onPress }: {
   followers: number; following: number; mutuals?: number; mutualNames?: string[]; onPress?: () => void;
@@ -19,7 +20,7 @@ export default function FollowCounts({ followers, following, mutuals, mutualName
   );
   return (
     <View style={{ alignItems: 'center', marginTop: space.lg, gap: 6 }}>
-      {onPress ? <Pressable accessibilityRole="button" accessibilityLabel="Followers and requests" onPress={onPress}>{row}</Pressable> : row}
+      {onPress ? <Pressable accessibilityRole="button" accessibilityLabel={t('Followers and requests')} onPress={onPress}>{row}</Pressable> : row}
       {mutuals !== undefined ? (
         <Text testID="mutuals" style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>{mutualText(mutuals, mutualNames ?? [])}</Text>
       ) : null}
@@ -29,9 +30,9 @@ export default function FollowCounts({ followers, following, mutuals, mutualName
 
 /** "Followed by Ann, Bob and 3 others you follow", or the count alone when names are hidden. */
 export function mutualText(n: number, names: string[]): string {
-  if (!n) return 'No mutual followers';
-  if (!names.length) return `${n} mutual ${n === 1 ? 'follower' : 'followers'}`;
+  if (!n) return t('No mutual followers');
+  if (!names.length) return tn(n, '{n} mutual follower', '{n} mutual followers');
   const rest = n - names.length;
-  const named = names.length === 2 && rest === 0 ? `${names[0]} and ${names[1]}` : names.join(', ');
-  return rest > 0 ? `Followed by ${named} and ${rest} ${rest === 1 ? 'other' : 'others'} you follow` : `Followed by ${named}`;
+  const named = names.length === 2 && rest === 0 ? t('{a} and {b}', { a: names[0], b: names[1] }) : names.join(', ');
+  return rest > 0 ? tn(rest, 'Followed by {names} and {n} other you follow', 'Followed by {names} and {n} others you follow', { names: named }) : t('Followed by {names}', { names: named });
 }

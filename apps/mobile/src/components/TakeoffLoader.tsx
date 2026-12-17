@@ -11,10 +11,11 @@ import { colors, scheme, space } from '../theme';
 import { useSolid, useStill } from '../lib/motion';
 import { AircraftAvatar, type AircraftKind } from './Aircraft';
 import { Button } from './ui';
+import { N_, t } from '../lib/i18n';
 
 export type TakeoffPhase = 'uploading' | 'scoring' | 'done';
 
-const LABEL: Record<TakeoffPhase, string> = { uploading: 'Uploading', scoring: 'Scoring your flight', done: 'Cleared for take-off' };
+const LABEL: Record<TakeoffPhase, string> = { uploading: N_('Uploading'), scoring: N_('Scoring your flight'), done: N_('Cleared for take-off') };
 const native = Platform.OS !== 'web';
 
 /** Where the roll has got to: quick while the file goes up, then a slow creep that never quite reaches the end until scoring is done. */
@@ -76,7 +77,7 @@ export default function TakeoffLoader({ phase, kind, color, onDone, onHide }: {
   return (
     <View testID="takeoff-loader" style={{ position: 'absolute', inset: 0, zIndex: 50, alignItems: 'center', justifyContent: 'center' }}>
       {backdrop}
-      <View accessible accessibilityRole="progressbar" accessibilityLabel={LABEL[phase]} accessibilityValue={{ min: 0, max: 100, now: pct }}
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={t(LABEL[phase])} accessibilityValue={{ min: 0, max: 100, now: pct }}
         style={{ width: runway, gap: space.lg, alignItems: 'center' }}>
         <View style={{ width: runway, height: plane + 28, justifyContent: 'center' }}>
           {/* The runway: asphalt, a lit stretch behind the aircraft, edge lights and centreline. */}
@@ -105,8 +106,8 @@ export default function TakeoffLoader({ phase, kind, color, onDone, onHide }: {
             <AircraftAvatar testID="takeoff-aircraft" kind={kind} color={color} size={plane} heading={90} />
           </Animated.View>
         </View>
-        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{LABEL[phase]}</Text>
-        {phase !== 'done' ? <Button testID="takeoff-hide" title="Hide" kind="plain" icon="chevron-down" onPress={onHide} /> : null}
+        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{t(LABEL[phase])}</Text>
+        {phase !== 'done' ? <Button testID="takeoff-hide" title={t('Hide')} kind="plain" icon="chevron-down" onPress={onHide} /> : null}
       </View>
     </View>
   );

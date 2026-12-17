@@ -13,6 +13,7 @@ import { Card, Column, Icon, Loading, P, Screen, TopBar } from '../../components
 import { hexGeoJSON, routeBounds } from '../../lib/hexes';
 import { loadPosts, type Post } from '../../lib/posts';
 import { colors, space } from '../../theme';
+import { t } from '../../lib/i18n';
 
 export default function PostScreen() {
   const { id, comment } = useLocalSearchParams<{ id: string; comment?: string }>();
@@ -26,8 +27,8 @@ export default function PostScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
   const hexes = useMemo(() => hexGeoJSON(post?.cells ?? []), [post]);
   const overlay = useMemo(() => ({ route: post?.route ?? [], head: null, airports: [], fitTo: routeBounds(post?.route ?? []) }), [post]);
-  if (post === undefined) return <Screen><TopBar title="Post" onBack={back} /><Loading /></Screen>;
-  if (post === null) return <Screen><TopBar title="Post" onBack={back} /><Card><Icon name="lock-closed" color={colors.muted} /><P muted>This post isn't available.</P></Card></Screen>;
+  if (post === undefined) return <Screen><TopBar title={t('Post')} onBack={back} /><Loading /></Screen>;
+  if (post === null) return <Screen><TopBar title={t('Post')} onBack={back} /><Card><Icon name="lock-closed" color={colors.muted} /><P muted>{t("This post isn't available.")}</P></Card></Screen>;
   return (
     <Screen>
       <TopBar title={post.display_name} onBack={back} />

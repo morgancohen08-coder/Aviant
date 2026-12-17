@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Platform } from 'react-native';
 import { parseAuthLink } from '@airspace/core';
 import { supabase } from './supabase';
+import { t } from './i18n';
 
 interface SessionState {
   session: Session | null;
@@ -69,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (link?.kind === 'error') setLinkError(link.message);
       if (link?.kind === 'recovery') {
         const { error } = await supabase.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
-        if (error) setLinkError('That link has expired or was already used. Ask for a new one.');
+        if (error) setLinkError(t('That link has expired or was already used. Ask for a new one.'));
         else setRecovering(true);
       }
       const { data } = await supabase.auth.getSession();

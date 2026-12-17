@@ -11,6 +11,7 @@ import { Button, Card, Column, ErrorText, Icon, Loading, P, Screen, Section, Top
 import { aloft, loadPosts, MAX_PHOTOS, publishPost } from '../../lib/posts';
 import { supabase } from '../../lib/supabase';
 import { colors, space, type } from '../../theme';
+import { t, tn } from '../../lib/i18n';
 
 interface Postable { id: string; day: string | null; airborne_km: number | null; airborne_sec: number | null; hexes: number | null }
 
@@ -29,7 +30,7 @@ export default function NewPost() {
   useEffect(() => {
     if (params.edit) {
       loadPosts({ post: params.edit }).then(([p]) => {
-        if (p) { setCaption(p.caption); setShowMap(p.show_map); } else setError('We couldn\'t find that post.');
+        if (p) { setCaption(p.caption); setShowMap(p.show_map); } else setError(t("We couldn't find that post."));
         setLoaded(true);
       }).catch((e) => { setError((e as Error).message); setLoaded(true); });
     } else if (!params.flight) {
@@ -39,37 +40,37 @@ export default function NewPost() {
 
   const post = async () => {
     if (!flight) return;
-    setError(''); setBusy(photos.length ? `Uploading photo 1 of ${photos.length}…` : 'Posting…');
+    setError(''); setBusy(photos.length ? t('Uploading photo {k} of {n}…', { k: 1, n: photos.length }) : t('Posting…'));
     try {
-      const id = await publishPost(flight, caption, showMap, photos, (n) => setBusy(n < photos.length ? `Uploading photo ${n + 1} of ${photos.length}…` : 'Posting…'));
+      const id = await publishPost(flight, caption, showMap, photos, (n) => setBusy(n < photos.length ? t('Uploading photo {k} of {n}…', { k: n + 1, n: photos.length }) : t('Posting…')));
       router.replace(`/post/${id}`);
     } catch (e) { setError((e as Error).message); setBusy(''); }
   };
   const save = async () => {
-    setError(''); setBusy('Saving…');
+    setError(''); setBusy(t('Saving…'));
     const { error: e } = await supabase.rpc('edit_post', { p_post: params.edit, p_caption: caption.trim(), p_show_map: showMap });
     setBusy('');
     if (e) setError(e.message); else back();
   };
 
-  if (!loaded) return <Screen><TopBar title="Edit post" onBack={back} /><Loading /></Screen>;
+  if (!loaded) return <Screen><TopBar title={t('Edit post')} onBack={back} /><Loading /></Screen>;
 
   // Step 1: which flight.
   if (!params.edit && !flight) {
     return (
       <Screen>
-        <TopBar title="New post" onBack={back} />
+        <TopBar title={t('New post')} onBack={back} />
         <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
           <Column>
-            <Section title="Pick a flight">
-              {!choices ? <Loading /> : choices.length === 0 ? <Card><P muted>No scored flights to post yet.</P></Card> : choices.map((c) => (
+            <Section title={t('Pick a flight')}>
+              {!choices ? <Loading /> : choices.length === 0 ? <Card><P muted>{t('No scored flights to post yet.')}</P></Card> : choices.map((c) => (
                 <Pressable key={c.id} testID="pick-flight" accessibilityRole="button" accessibilityLabel={`Flight on ${c.day}`} onPress={() => setFlight(c.id)}>
                   <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                     <Icon name="airplane" color={colors.accent} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{c.day}</Text>
                       <Text style={[type.small, { color: colors.muted }]}>
-                        {[c.airborne_km ? `${Math.round(c.airborne_km / 1.852)} NM` : '', aloft(c.airborne_sec), c.hexes !== null ? `${c.hexes} hexes` : ''].filter(Boolean).join(' · ')}
+                        {[c.airborne_km ? `${Math.round(c.airborne_km / 1.852)} NM` : '', aloft(c.airborne_sec), c.hexes !== null ? tn(c.hexes, '{n} hex', '{n} hexes') : ''].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
                     <Icon name="chevron-forward" color={colors.muted} />
@@ -86,7 +87,7 @@ export default function NewPost() {
 
   return (
     <Screen>
-      <TopBar title={params.edit ? 'Edit post' : 'New post'} onBack={back} />
+      <TopBar title={params.edit ? t('Edit post') : t('New post')} onBack={back} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           {!params.edit ? (
@@ -98,14 +99,14 @@ export default function NewPost() {
           <Card>
             <CaptionBox value={caption} onChange={setCaption} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md, gap: space.md }}>
-              <Text style={{ fontSize: 16, color: colors.text, flex: 1 }}>Show route and airports</Text>
-              <Switch testID="show-map" accessibilityLabel="Show route and airports" value={showMap} onValueChange={setShowMap} />
+              <Text style={{ fontSize: 16, color: colors.text, flex: 1 }}>{t('Show route and airports')}</Text>
+              <Switch testID="show-map" accessibilityLabel={t('Show route and airports')} value={showMap} onValueChange={setShowMap} />
             </View>
           </Card>
           <View style={{ marginHorizontal: space.lg, marginTop: space.md }}>
             {params.edit
-              ? <Button testID="save-post" icon="checkmark" title={busy || 'Save'} onPress={save} disabled={!!busy} />
-              : <Button testID="publish-post" icon="paper-plane" title={busy || 'Post'} onPress={post} disabled={!!busy || preparing} />}
+              ? <Button testID="save-post" icon="checkmark" title={busy || t('Save')} onPress={save} disabled={!!busy} />
+              : <Button testID="publish-post" icon="paper-plane" title={busy || t('Post')} onPress={post} disabled={!!busy || preparing} />}
             <ErrorText>{error}</ErrorText>
           </View>
         </Column>

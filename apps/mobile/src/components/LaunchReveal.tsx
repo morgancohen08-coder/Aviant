@@ -16,6 +16,7 @@ import { Defs, LinearGradient, Polygon, Polyline, Stop, Svg } from 'react-native
 import { colors, scheme } from '../theme';
 import { getSettings } from '../lib/settings';
 import { ARROW_MS, CELL, CROUCH_MS, HOLD_MS, launchGeometry, STILL_FADE_MS, waitForQuiet, ZOOM_DELAY_MS, ZOOM_MS, zoomAt } from '../lib/launch';
+import { t } from '../lib/i18n';
 
 const native = Platform.OS !== 'web';
 /** Rim width at the start; it grows with the zoom, like flying through the cell's frame. */

@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { useSettings } from './settings';
+import { t } from './i18n';
 
 /** Slide (tab bubble, segmented pill). */
 export const SPRING = { damping: 20, stiffness: 260, mass: 0.9, useNativeDriver: Platform.OS !== 'web' } as const;

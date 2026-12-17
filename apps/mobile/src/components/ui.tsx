@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { ActivityIndicator, Animated, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { colors, radius, space, type, WIDE } from '../theme';
 import { PRESS_SPRING, SPRING, useStill } from '../lib/motion';
+import { t } from '../lib/i18n';
+import { serverText } from '../lib/serverText';
 
 /** Springy press: shrinks a touch under the finger and springs back. */
 export function usePress(to = 0.96) {
@@ -58,7 +60,7 @@ export function Section({ title, children, right }: { title: string; children: R
 export function TopBar({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.md, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12} style={{ padding: 4 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={onBack} hitSlop={12} style={{ padding: 4 }}>
         <Ionicons name="chevron-back" size={24} color={colors.accent} />
       </Pressable>
       <Text style={[type.h, { color: colors.text, flex: 1, fontWeight: "800" }]} numberOfLines={1}>{title}</Text>
@@ -211,6 +213,7 @@ export function Chip({ label, icon, tint }: { label: string; icon?: IconName; ti
 
 export const Loading = () => <ActivityIndicator style={{ margin: 24 }} color={colors.accent} />;
 
+/** An error under a form. Server messages (database errors raised in English) are translated when we know them. */
 export function ErrorText({ children }: { children: ReactNode }) {
-  return children ? <Text style={{ color: colors.danger, marginVertical: space.sm, fontWeight: '600' }}>{children}</Text> : null;
+  return children ? <Text style={{ color: colors.danger, marginVertical: space.sm, fontWeight: '600' }}>{typeof children === 'string' ? serverText(children) : children}</Text> : null;
 }

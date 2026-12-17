@@ -1,6 +1,7 @@
 /** Aviant's mark: a blue inverted V that reads as an "A", with one claimed hex. Follows light and dark. */
 import { Defs, LinearGradient, Polygon, Polyline, Stop, Svg } from 'react-native-svg';
 import { scheme } from '../theme';
+import { t } from '../lib/i18n';
 
 const hex = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, i) => {
   const a = (Math.PI / 180) * (60 * i - 90);

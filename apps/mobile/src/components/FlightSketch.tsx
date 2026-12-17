@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import { Circle, Polygon, Polyline, Svg } from 'react-native-svg';
 import { textToH3 } from '../lib/hexes';
 import { colors } from '../theme';
+import { t } from '../lib/i18n';
 
 type P = [number, number];
 
@@ -38,7 +39,7 @@ export default function FlightSketch({ cells, route, width, height }: { cells: s
   }, [cells, route, width, height]);
   if (!art) return null;
   return (
-    <Svg width={width} height={height} accessibilityLabel="The flight's route over its hexes">
+    <Svg width={width} height={height} accessibilityLabel={t("The flight's route over its hexes")}>
       {art.hexes.map((p, i) => <Polygon key={i} points={p} fill={colors.accent} fillOpacity={0.16} stroke={colors.accent} strokeOpacity={0.45} strokeWidth={1} />)}
       {art.lines.map((p, i) => <Polyline key={i} points={p} fill="none" stroke={colors.text} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />)}
       {art.start ? <Circle cx={art.start[0]} cy={art.start[1]} r={5} fill={colors.card} stroke={colors.text} strokeWidth={2.5} /> : null}

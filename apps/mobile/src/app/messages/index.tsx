@@ -11,6 +11,7 @@ import { Button, Column, ErrorText, Loading, Screen } from '../../components/ui'
 import { conversations, friends, shortAgo, type Conversation, type Friend } from '../../lib/chat';
 import { refreshBell } from '../../lib/notifications';
 import { colors, space, type } from '../../theme';
+import { t } from '../../lib/i18n';
 
 const AVATAR = 56;
 
@@ -36,11 +37,11 @@ export default function Messages() {
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.sm, backgroundColor: colors.card }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12} style={{ padding: 4 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} hitSlop={12} style={{ padding: 4 }}>
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
-        <Text style={[type.title, { color: colors.text, flex: 1 }]} numberOfLines={1}>Messages</Text>
-        <Pressable testID="new-group" accessibilityRole="button" accessibilityLabel="New group" onPress={() => router.push('/messages/new')} hitSlop={8} style={{ padding: 6 }}>
+        <Text style={[type.title, { color: colors.text, flex: 1 }]} numberOfLines={1}>{t('Messages')}</Text>
+        <Pressable testID="new-group" accessibilityRole="button" accessibilityLabel={t('New group')} onPress={() => router.push('/messages/new')} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons name="create-outline" size={26} color={colors.text} />
         </Pressable>
       </View>
@@ -55,7 +56,7 @@ export default function Messages() {
             <Column>
               <View style={{ marginHorizontal: space.lg, marginTop: space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.raised }}>
                 <Ionicons name="search" size={18} color={colors.muted} />
-                <TextInput testID="messages-search" accessibilityLabel="Search" placeholder="Search" placeholderTextColor={colors.muted} value={query} onChangeText={setQuery}
+                <TextInput testID="messages-search" accessibilityLabel={t('Search')} placeholder={t('Search')} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery}
                   style={{ flex: 1, paddingVertical: 10, fontSize: 16, color: colors.text }} />
               </View>
               {pals.length && !q ? (
@@ -69,7 +70,7 @@ export default function Messages() {
                   ))}
                 </ScrollView>
               ) : null}
-              <Text style={{ marginHorizontal: space.lg, marginTop: space.lg, marginBottom: space.xs, color: colors.text, fontSize: 16, fontWeight: '800' }}>Chats</Text>
+              <Text style={{ marginHorizontal: space.lg, marginTop: space.lg, marginBottom: space.xs, color: colors.text, fontSize: 16, fontWeight: '800' }}>{t('Chats')}</Text>
               {error ? <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View> : null}
             </Column>
           }
@@ -77,18 +78,18 @@ export default function Messages() {
             <Column>
               <View style={{ alignItems: 'center', padding: space.xl, gap: space.sm }}>
                 <Ionicons name="chatbubbles-outline" size={44} color={colors.faint} />
-                <Text style={{ color: colors.muted }}>{q ? 'No chats match.' : 'No messages yet.'}</Text>
-                {q ? null : <Button icon="people-outline" kind="plain" title="Find pilots" onPress={() => router.push('/pilots')} />}
+                <Text style={{ color: colors.muted }}>{q ? t('No chats match.') : t('No messages yet.')}</Text>
+                {q ? null : <Button icon="people-outline" kind="plain" title={t('Find pilots')} onPress={() => router.push('/pilots')} />}
               </View>
             </Column>
           }
           renderItem={({ item: c, index }) => {
             const group = c.kind === 'group';
-            const lead = c.last_mine ? 'You: ' : group ? `${c.last_sender}: ` : '';
+            const lead = c.last_mine ? t('You: ') : group ? `${c.last_sender}: ` : '';
             const unread = c.unread > 0;
             return (
               <Column>
-                <Pressable testID="conversation" accessibilityRole="button" accessibilityLabel={`${group ? 'Group' : 'Messages with'} ${c.title}${unread ? `, ${c.unread} unread` : ''}`}
+                <Pressable testID="conversation" accessibilityRole="button" accessibilityLabel={(group ? t('Group {name}', { name: c.title }) : t('Messages with {name}', { name: c.title })) + (unread ? t(', {n} unread', { n: c.unread }) : '')}
                   onPress={() => router.push(`/messages/${c.id}`)}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, paddingHorizontal: space.lg,
                     backgroundColor: pressed ? colors.raised : 'transparent' })}>

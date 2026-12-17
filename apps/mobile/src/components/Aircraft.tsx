@@ -14,6 +14,7 @@ import { Animated, Easing, Platform, View } from 'react-native';
 import { Circle, Defs, Ellipse, G, LinearGradient, Line, Path, RadialGradient, Rect, Stop, Svg } from 'react-native-svg';
 import type { EmblemGlyph } from '@airspace/core';
 import { useStill } from '../lib/motion';
+import { N_, t } from '../lib/i18n';
 
 export type AircraftKind =
   | 'plane' | 'twin' | 'floatplane' | 'helicopter' | 'ultralight' | 'motorglider'
@@ -31,10 +32,10 @@ export const avatarKind = (e: { glyph: string }): AircraftKind => (e.glyph === '
 
 /** Names shown in the emblem editor and shop. */
 export const AIRCRAFT_NAMES: Record<AircraftKind, string> = {
-  plane: 'Single engine', twin: 'Twin engine', floatplane: 'Seaplane', helicopter: 'Helicopter', ultralight: 'Ultralight', motorglider: 'Motor glider',
-  jet: 'Delta-wing fighter', fighter: 'Twin-tail fighter', bizjet: 'Business jet', cargo: 'Cargo jet',
-  airliner: 'Twin-jet airliner', trijet: 'Tri-jet airliner', quadjet: 'Four-engine jumbo jet', turboprop: 'Turboprop', quadprop: 'Four-engine propliner',
-  biplane: 'Biplane', glider: 'Glider', bushplane: 'Bush plane', gyroplane: 'Gyroplane', balloon: 'Hot-air balloon',
+  plane: N_('Single engine'), twin: N_('Twin engine'), floatplane: N_('Seaplane'), helicopter: N_('Helicopter'), ultralight: N_('Ultralight'), motorglider: N_('Motor glider'),
+  jet: N_('Delta-wing fighter'), fighter: N_('Twin-tail fighter'), bizjet: N_('Business jet'), cargo: N_('Cargo jet'),
+  airliner: N_('Twin-jet airliner'), trijet: N_('Tri-jet airliner'), quadjet: N_('Four-engine jumbo jet'), turboprop: N_('Turboprop'), quadprop: N_('Four-engine propliner'),
+  biplane: N_('Biplane'), glider: N_('Glider'), bushplane: N_('Bush plane'), gyroplane: N_('Gyroplane'), balloon: N_('Hot-air balloon'),
 };
 
 interface Wing { y: number; span: number; root: number; tip: number; sweep?: number }
@@ -283,7 +284,7 @@ export function AircraftAvatar({ kind, color, size = 56, heading = 0, animate = 
   const bodyScale = lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
   const sway = kind === 'balloon' ? lift.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] }) : '0deg';
   return (
-    <View testID={testID} accessibilityLabel={AIRCRAFT_NAMES[kind]} style={{ width: size, height: size, transform: [{ rotate: `${heading}deg` }] }} pointerEvents="none">
+    <View testID={testID} accessibilityLabel={t(AIRCRAFT_NAMES[kind])} style={{ width: size, height: size, transform: [{ rotate: `${heading}deg` }] }} pointerEvents="none">
       {/* Shadow on the ground, below and behind. */}
       <Animated.View style={{ position: 'absolute', width: size, height: size, opacity: 0.22, transform: [{ translateX: shadowShift }, { translateY: shadowShift }, { scale: shadowScale }] }}>
         <Svg width={size} height={size} viewBox="0 0 100 100"><AircraftArt kind={kind} color="#000000" flat ink="#000000" /></Svg>

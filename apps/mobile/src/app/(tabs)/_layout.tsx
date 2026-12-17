@@ -13,6 +13,7 @@ import { Pressable, View } from 'react-native';
 import { syncHomeSpot } from '../../lib/daylight';
 import { takeReturnTab } from '../../lib/returnTab';
 import { colors } from '../../theme';
+import { t } from '../../lib/i18n';
 
 // Filled icon for the tab you're on, outline for the rest (as iOS does).
 const icon = (name: ComponentProps<typeof Ionicons>['name']) =>
@@ -44,19 +45,19 @@ export default function TabsLayout() {
       headerShadowVisible: false,
       sceneStyle: { backgroundColor: colors.bg, paddingBottom: room },
     }}>
-      <Tabs.Screen name="index" options={{ title: 'My map', headerShown: false, tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
-      <Tabs.Screen name="flights" options={{ title: 'Flights', tabBarIcon: icon('airplane') }} />
-      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: icon('images'), tabBarBadge: bell ? bell : undefined, headerLeft: () => <MessagesButton />, headerRight: () => (
+      <Tabs.Screen name="index" options={{ title: t('My map'), headerShown: false, tabBarIcon: icon('map'), sceneStyle: { backgroundColor: colors.bg, paddingBottom: 0 } }} />
+      <Tabs.Screen name="flights" options={{ title: t('Flights'), tabBarIcon: icon('airplane') }} />
+      <Tabs.Screen name="feed" options={{ title: t('Feed'), tabBarIcon: icon('images'), tabBarBadge: bell ? bell : undefined, headerLeft: () => <MessagesButton />, headerRight: () => (
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 6 }}>
           <NotificationBell />
-          <Pressable testID="new-post" accessibilityRole="button" accessibilityLabel="New post" hitSlop={8} onPress={() => router.push('/post/new')} style={{ paddingHorizontal: 10, paddingVertical: 10 }}>
+          <Pressable testID="new-post" accessibilityRole="button" accessibilityLabel={t('New post')} hitSlop={8} onPress={() => router.push('/post/new')} style={{ paddingHorizontal: 10, paddingVertical: 10 }}>
             <Ionicons name="add-circle-outline" size={26} color={colors.accent} />
           </Pressable>
         </View>
       ) }} />
-      <Tabs.Screen name="boards" options={{ title: 'Leaderboards', tabBarLabel: 'Leaders', tabBarIcon: icon('podium') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle'), headerLeft: () => <View style={{ paddingLeft: 6 }}><NotificationBell testID="profile-notifications" /></View>, headerRight: () => (
-        <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} onPress={() => router.push('/settings')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+      <Tabs.Screen name="boards" options={{ title: t('Leaderboards'), tabBarLabel: t('Leaders'), tabBarIcon: icon('podium') }} />
+      <Tabs.Screen name="profile" options={{ title: t('Profile'), tabBarIcon: icon('person-circle'), headerLeft: () => <View style={{ paddingLeft: 6 }}><NotificationBell testID="profile-notifications" /></View>, headerRight: () => (
+        <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel={t('Settings')} hitSlop={12} onPress={() => router.push('/settings')} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
           <Ionicons name="settings-outline" size={23} color={colors.accent} />
         </Pressable>
       ) }} />

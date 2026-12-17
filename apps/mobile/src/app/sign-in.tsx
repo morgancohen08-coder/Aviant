@@ -8,6 +8,7 @@ import { MIN_PASSWORD_LENGTH } from '@airspace/core';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { colors, type } from '../theme';
+import { t } from '../lib/i18n';
 
 /** Web: the confirmation link returns to the site it was sent from (aviant.fly, aviant.pages.dev or a local copy), which Supabase must list under Redirect URLs. Native: Supabase's Site URL. */
 function confirmRedirect(): string | undefined {
@@ -55,32 +56,32 @@ export default function SignIn() {
                 </View>
                 <Text style={[type.hero, { color: '#FFFFFF' }]}>{APP_NAME}</Text>
               </View>
-              <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginTop: 18, lineHeight: 28 }}>Every flight paints the map.</Text>
-              <Text style={{ color: '#FFFFFFDD', fontSize: 16, marginTop: 6, lineHeight: 22 }}>Claim hexes, collect airports and hold your ground with your club. Upload after you land. A game only: not navigation, not a logbook.</Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800', marginTop: 18, lineHeight: 28 }}>{t('Every flight paints the map.')}</Text>
+              <Text style={{ color: '#FFFFFFDD', fontSize: 16, marginTop: 6, lineHeight: 22 }}>{t('Claim hexes, collect airports and hold your ground with your club. Upload after you land. A game only: not navigation, not a logbook.')}</Text>
             </View>
             <Card style={{ backgroundColor: colors.card }}>
-              <Field label="Email" value={email} onChangeText={(t) => { setEmail(t); setSent(false); }} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+              <Field label={t('Email')} value={email} onChangeText={(v) => { setEmail(v); setSent(false); }} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
               {forgot ? (
                 <>
-                  {sent ? <Text testID="reset-sent" style={{ color: colors.text, fontSize: 15, lineHeight: 21, marginBottom: 8 }}>If that email has an account, a link to set a new password is on its way.</Text> : null}
+                  {sent ? <Text testID="reset-sent" style={{ color: colors.text, fontSize: 15, lineHeight: 21, marginBottom: 8 }}>{t('If that email has an account, a link to set a new password is on its way.')}</Text> : null}
                   <ErrorText>{error}</ErrorText>
-                  <Button testID="send-reset" title={sent ? 'Send again' : 'Send reset link'} onPress={sendReset} disabled={busy || !email.includes('@')} />
-                  <Button testID="back-to-sign-in" title="Back to sign in" kind="plain" onPress={() => { setForgot(false); setSent(false); setError(''); }} />
+                  <Button testID="send-reset" title={sent ? t('Send again') : t('Send reset link')} onPress={sendReset} disabled={busy || !email.includes('@')} />
+                  <Button testID="back-to-sign-in" title={t('Back to sign in')} kind="plain" onPress={() => { setForgot(false); setSent(false); setError(''); }} />
                 </>
               ) : (
                 <>
-                  <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" />
+                  <Field label={t('Password')} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" />
                   <ErrorText>{error}</ErrorText>
-                  <Button testID="sign-in" title="Sign in" onPress={() => go('in')} disabled={busy || !email || !password} />
-                  <Button testID="sign-up" title="Create account" kind="plain" onPress={() => go('up')} disabled={busy || !email || password.length < MIN_PASSWORD_LENGTH} />
-                  <Button testID="forgot-password" title="Forgot password?" kind="plain" onPress={() => { setForgot(true); setError(''); }} />
-                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>Passwords need at least {MIN_PASSWORD_LENGTH} characters.</Text>
+                  <Button testID="sign-in" title={t('Sign in')} onPress={() => go('in')} disabled={busy || !email || !password} />
+                  <Button testID="sign-up" title={t('Create account')} kind="plain" onPress={() => go('up')} disabled={busy || !email || password.length < MIN_PASSWORD_LENGTH} />
+                  <Button testID="forgot-password" title={t('Forgot password?')} kind="plain" onPress={() => { setForgot(true); setError(''); }} />
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>{t('Passwords need at least {n} characters.', { n: MIN_PASSWORD_LENGTH })}</Text>
                 </>
               )}
               {TERMS_URL || PRIVACY_URL ? (
                 <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-                  {TERMS_URL ? <Button kind="plain" title="Terms of use" onPress={() => Linking.openURL(TERMS_URL)} /> : null}
-                  {PRIVACY_URL ? <Button kind="plain" title="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL)} /> : null}
+                  {TERMS_URL ? <Button kind="plain" title={t('Terms of use')} onPress={() => Linking.openURL(TERMS_URL)} /> : null}
+                  {PRIVACY_URL ? <Button kind="plain" title={t('Privacy policy')} onPress={() => Linking.openURL(PRIVACY_URL)} /> : null}
                 </View>
               ) : null}
             </Card>

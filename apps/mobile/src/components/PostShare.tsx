@@ -12,6 +12,7 @@ import { postLink, sharePostInChat, type Post } from '../lib/posts';
 import { colors, radius, space } from '../theme';
 import Emblem from './Emblem';
 import { Button, ErrorText } from './ui';
+import { t } from '../lib/i18n';
 
 interface Target { key: string; name: string; seed: string | null; emblem: unknown; conv: string | null; group: boolean }
 
@@ -60,39 +61,39 @@ export default function PostShare({ post, onClose }: { post: Post; onClose: () =
   const out = async () => {
     setError('');
     try {
-      const r = await shareOut(postLink(post.id), `${post.display_name}'s flight on Aviant`);
-      setNote(r === 'copied' ? 'Link copied.' : '');
+      const r = await shareOut(postLink(post.id), t('{name}\'s flight on Aviant', { name: post.display_name }));
+      setNote(r === 'copied' ? t('Link copied.') : '');
     } catch (e) { setError((e as Error).message); }
   };
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
+      <Pressable accessibilityLabel={t('Close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
         <Pressable testID="post-share" onPress={() => {}} style={{ width: '100%', maxWidth: 520, maxHeight: '80%', backgroundColor: colors.card, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, padding: 20, gap: 6 }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>Share</Text>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{t('Share')}</Text>
           {targets === null ? null : targets.length ? (
             <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 2, paddingVertical: space.sm }}>
-              {targets.map((t) => (
-                <View key={t.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 6 }}>
-                  {t.group ? (
+              {targets.map((tg) => (
+                <View key={tg.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 6 }}>
+                  {tg.group ? (
                     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Ionicons name="people" size={20} color={colors.accent} />
                     </View>
-                  ) : <Emblem emblem={emblemOrDefault(t.emblem, t.seed ?? t.key)} name={t.name} size={40} />}
-                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: '600', color: colors.text }}>{t.name}</Text>
-                  <Pressable testID="share-send" accessibilityRole="button" accessibilityLabel={sent[t.key] === 'sent' ? `Sent to ${t.name}` : `Send to ${t.name}`}
-                    disabled={!!sent[t.key]} onPress={() => send(t)}
+                  ) : <Emblem emblem={emblemOrDefault(tg.emblem, tg.seed ?? tg.key)} name={tg.name} size={40} />}
+                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: '600', color: colors.text }}>{tg.name}</Text>
+                  <Pressable testID="share-send" accessibilityRole="button" accessibilityLabel={sent[tg.key] === 'sent' ? `Sent to ${tg.name}` : `Send to ${tg.name}`}
+                    disabled={!!sent[tg.key]} onPress={() => send(tg)}
                     style={({ pressed }) => ({ paddingVertical: 8, paddingHorizontal: 16, minHeight: 36, borderRadius: radius.pill, justifyContent: 'center',
-                      backgroundColor: sent[t.key] === 'sent' ? colors.raised : colors.accent, opacity: pressed || sent[t.key] === 'sending' ? 0.7 : 1 })}>
-                    <Text style={{ fontWeight: '700', color: sent[t.key] === 'sent' ? colors.muted : colors.accentText }}>{sent[t.key] === 'sent' ? 'Sent' : 'Send'}</Text>
+                      backgroundColor: sent[tg.key] === 'sent' ? colors.raised : colors.accent, opacity: pressed || sent[tg.key] === 'sending' ? 0.7 : 1 })}>
+                    <Text style={{ fontWeight: '700', color: sent[tg.key] === 'sent' ? colors.muted : colors.accentText }}>{sent[tg.key] === 'sent' ? t('Sent') : t('Send')}</Text>
                   </Pressable>
                 </View>
               ))}
             </ScrollView>
-          ) : <Text style={{ color: colors.muted, paddingVertical: space.sm }}>No chats yet.</Text>}
-          <Button testID="share-out" icon="share-outline" kind="plain" title={Platform.OS === 'web' ? 'Share link' : 'Share to other apps'} onPress={out} />
+          ) : <Text style={{ color: colors.muted, paddingVertical: space.sm }}>{t('No chats yet.')}</Text>}
+          <Button testID="share-out" icon="share-outline" kind="plain" title={Platform.OS === 'web' ? t('Share link') : t('Share to other apps')} onPress={out} />
           {note ? <Text testID="share-note" style={{ color: colors.muted, textAlign: 'center' }}>{note}</Text> : null}
-          <Button title="Done" kind="plain" onPress={onClose} />
+          <Button title={t('Done')} kind="plain" onPress={onClose} />
           <ErrorText>{error}</ErrorText>
         </Pressable>
       </Pressable>

@@ -9,6 +9,7 @@ import { disablePush, enablePush, pushState, type PushState } from '../lib/push'
 import { supabase } from '../lib/supabase';
 import { colors, space } from '../theme';
 import { Card, ErrorText, P, Section } from './ui';
+import { t } from '../lib/i18n';
 
 function Row({ label, value, onChange, testID, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; testID?: string; disabled?: boolean }) {
   return (
@@ -49,20 +50,20 @@ export default function PushSettings() {
   };
 
   return (
-    <Section title="Notifications">
+    <Section title={t('Notifications')}>
       <Card testID="push-settings">
         {state === 'install-first' ? (
-          <P muted>Add Aviant to your Home Screen to turn on notifications: Share, then Add to Home Screen.</P>
+          <P muted>{t('Add Aviant to your Home Screen to turn on notifications: Share, then Add to Home Screen.')}</P>
         ) : state === 'denied' ? (
-          <P muted>Notifications are off for Aviant in your phone’s Settings.</P>
+          <P muted>{t('Notifications are off for Aviant in your phone’s Settings.')}</P>
         ) : (
           <>
-            <Row testID="push-device" label="Notifications on this device" value={state === 'on'} onChange={toggleDevice} disabled={busy} />
+            <Row testID="push-device" label={t('Notifications on this device')} value={state === 'on'} onChange={toggleDevice} disabled={busy} />
             {state === 'on' && prefs ? (
               <>
-                <Row testID="push-messages" label="Messages" value={prefs.push_messages} onChange={(v) => setPref('push_messages', v)} />
-                <Row testID="push-follow-requests" label="Follow requests" value={prefs.push_follow_requests} onChange={(v) => setPref('push_follow_requests', v)} />
-                <Row testID="push-post-activity" label="Likes and comments" value={prefs.push_post_activity} onChange={(v) => setPref('push_post_activity', v)} />
+                <Row testID="push-messages" label={t('Messages')} value={prefs.push_messages} onChange={(v) => setPref('push_messages', v)} />
+                <Row testID="push-follow-requests" label={t('Follow requests')} value={prefs.push_follow_requests} onChange={(v) => setPref('push_follow_requests', v)} />
+                <Row testID="push-post-activity" label={t('Likes and comments')} value={prefs.push_post_activity} onChange={(v) => setPref('push_post_activity', v)} />
               </>
             ) : null}
           </>

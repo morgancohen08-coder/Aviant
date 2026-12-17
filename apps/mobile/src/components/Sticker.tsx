@@ -6,6 +6,8 @@
 import { stickerById, type StickerIcon } from '@airspace/core';
 import { useId } from 'react';
 import { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, Rect, Stop, Svg, Text as SvgText } from 'react-native-svg';
+import { gameName } from '../lib/gameText';
+import { t } from '../lib/i18n';
 
 const W = 120, H = 120;
 
@@ -99,9 +101,10 @@ export default function Sticker({ id, size = 120 }: { id: string; size?: number 
   const def = stickerById(id);
   const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
   if (!def) return null;
-  const fontSize = def.label.length > 11 ? 14 : def.label.length > 8 ? 15.5 : 17;
+  const label = gameName(def.label);
+  const fontSize = label.length > 14 ? 12 : label.length > 11 ? 14 : label.length > 8 ? 15.5 : 17;
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${W} ${H}`} accessibilityLabel={`${def.label} sticker`}>
+    <Svg width={size} height={size} viewBox={`0 0 ${W} ${H}`} accessibilityLabel={t('{name} sticker', { name: label })}>
       <Defs>
         <LinearGradient id={`f${gid}`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={def.from} />
@@ -119,7 +122,7 @@ export default function Sticker({ id, size = 120 }: { id: string; size?: number 
         <Rect x={12} y={14} width={96} height={90} rx={22} fill={`url(#f${gid})`} />
         <Path d="M14 36 C14 22 22 16 34 16 L86 16 C98 16 106 22 106 34 C80 26 44 28 14 36 Z" fill={`url(#g${gid})`} />
         <G x={0} y={14}><Glyph icon={def.icon} /></G>
-        <SvgText x={60} y={95} textAnchor="middle" fontSize={fontSize} fontWeight="900" fill="#FFFFFF" letterSpacing={0.2}>{def.label}</SvgText>
+        <SvgText x={60} y={95} textAnchor="middle" fontSize={fontSize} fontWeight="900" fill="#FFFFFF" letterSpacing={0.2}>{label}</SvgText>
       </G>
     </Svg>
   );

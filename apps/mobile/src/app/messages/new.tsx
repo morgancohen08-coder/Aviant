@@ -11,6 +11,7 @@ import Emblem from '../../components/Emblem';
 import { Button, Card, Column, ErrorText, Loading, P, Screen, TopBar } from '../../components/ui';
 import { addMembers, createGroup, friends, thread, type Friend } from '../../lib/chat';
 import { colors, space } from '../../theme';
+import { t } from '../../lib/i18n';
 
 export default function NewGroup() {
   const { to } = useLocalSearchParams<{ to?: string }>();
@@ -38,7 +39,7 @@ export default function NewGroup() {
   const shown = (list ?? []).filter((f) => !inGroup.has(f.seed));
   return (
     <Screen>
-      <TopBar title={to ? 'Add to group' : 'New group'} onBack={back} />
+      <TopBar title={to ? t('Add to group') : t('New group')} onBack={back} />
       {!list ? <Loading /> : (
         <FlatList
           data={shown}
@@ -48,16 +49,16 @@ export default function NewGroup() {
             <Column>
               {to ? null : (
                 <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-                  <TextInput testID="group-title" accessibilityLabel="Group name" placeholder="Group name" placeholderTextColor={colors.muted} value={title} onChangeText={setTitle} maxLength={MAX_GROUP_TITLE}
+                  <TextInput testID="group-title" accessibilityLabel={t('Group name')} placeholder={t('Group name')} placeholderTextColor={colors.muted} value={title} onChangeText={setTitle} maxLength={MAX_GROUP_TITLE}
                     style={{ fontSize: 20, fontWeight: '700', color: colors.text, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.raised, borderWidth: 1.5, borderColor: colors.line }} />
                 </View>
               )}
               <Text style={{ marginHorizontal: space.lg, marginTop: space.lg, marginBottom: space.xs, color: colors.muted, fontWeight: '700', fontSize: 13 }}>
-                Friends{picked.length ? ` · ${picked.length}` : ''}
+                {t('Friends')}{picked.length ? ` · ${picked.length}` : ''}
               </Text>
             </Column>
           }
-          ListEmptyComponent={<Column><Card><P muted>No friends to add yet.</P></Card></Column>}
+          ListEmptyComponent={<Column><Card><P muted>{t('No friends to add yet.')}</P></Card></Column>}
           renderItem={({ item: f }) => {
             const on = picked.includes(f.seed);
             return (
@@ -81,7 +82,7 @@ export default function NewGroup() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.lg, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }}>
         <Column>
           <ErrorText>{error}</ErrorText>
-          <Button testID="create-group" title={to ? 'Add' : 'Start group'} icon={to ? 'person-add-outline' : 'people-outline'} onPress={go} disabled={!ready || busy} />
+          <Button testID="create-group" title={to ? t('Add') : t('Start group')} icon={to ? 'person-add-outline' : 'people-outline'} onPress={go} disabled={!ready || busy} />
         </Column>
       </View>
     </Screen>

@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import { space, type } from '../theme';
 import Stamp, { stampTilt } from './Stamp';
+import { t, tn } from '../lib/i18n';
 
 export interface DropAirport { ident: string; name: string }
 
@@ -86,15 +87,15 @@ export function StampCollect({ airports, still, onDone }: { airports: DropAirpor
   const size = airports.length > 4 ? 110 : 140;
   return (
     <Animated.View testID="stamp-collect" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: dim }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={finish}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Continue')} onPress={finish}
         style={{ flex: 1, backgroundColor: 'rgba(6, 10, 24, 0.88)', alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
         <Text style={[type.title, { color: '#FFFFFF', textAlign: 'center' }]}>
-          {airports.length === 1 ? 'New stamp in your passport' : `${airports.length} new stamps in your passport`}
+          {tn(airports.length, 'New stamp in your passport', '{n} new stamps in your passport')}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.lg, marginTop: space.xl, maxWidth: 520 }}>
           {airports.map((a, i) => <CollectedStamp key={a.ident} airport={a} index={i} still={still} size={size} />)}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,0.7)', marginTop: space.xl, fontWeight: '600' }}>Tap to continue</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.7)', marginTop: space.xl, fontWeight: '600' }}>{t('Tap to continue')}</Text>
       </Pressable>
     </Animated.View>
   );

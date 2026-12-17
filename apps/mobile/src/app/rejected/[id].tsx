@@ -11,6 +11,8 @@ import { Button, Loading, P, Screen } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { fmtDate } from '../../lib/time';
 import { colors, space } from '../../theme';
+import { t } from '../../lib/i18n';
+import { adsbReasonText } from '../../lib/trackErrors';
 
 interface Rejection { registration: string; reason: string; started_at: string | null }
 
@@ -29,19 +31,21 @@ export default function Rejected() {
   return (
     <Screen>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md }}>
-        <Ionicons name="close-circle" size={96} color={colors.danger} accessibilityLabel="Not verified" />
-        <Text testID="rejected-title" style={{ fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center' }}>Flight deleted</Text>
+        <Ionicons name="close-circle" size={96} color={colors.danger} accessibilityLabel={t('Not verified')} />
+        <Text testID="rejected-title" style={{ fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center' }}>{t('Flight deleted')}</Text>
         {r ? (
           <>
-            <P center>{r.reason}</P>
+            <P center>{adsbReasonText(r.reason)}</P>
             <P center muted>
-              ADS-B showed {r.registration}{r.started_at ? ` on ${fmtDate(r.started_at)}` : ''} flying somewhere else, so this upload was removed. If the registration was mistyped, upload the file again with the right one.
+              {r.started_at
+                ? t('ADS-B showed {registration} on {date} flying somewhere else, so this upload was removed. If the registration was mistyped, upload the file again with the right one.', { registration: r.registration, date: fmtDate(r.started_at) })
+                : t('ADS-B showed {registration} flying somewhere else, so this upload was removed. If the registration was mistyped, upload the file again with the right one.', { registration: r.registration })}
             </P>
           </>
-        ) : <P center muted>This flight was removed.</P>}
+        ) : <P center muted>{t('This flight was removed.')}</P>}
         <View style={{ alignSelf: 'stretch', gap: space.sm, marginTop: space.md }}>
-          <Button testID="rejected-upload" title="Upload again" icon="cloud-upload-outline" onPress={() => router.replace('/flights')} />
-          <Button testID="rejected-ok" title="OK" kind="plain" onPress={done} />
+          <Button testID="rejected-upload" title={t('Upload again')} icon="cloud-upload-outline" onPress={() => router.replace('/flights')} />
+          <Button testID="rejected-ok" title={t('OK')} kind="plain" onPress={done} />
         </View>
       </View>
     </Screen>

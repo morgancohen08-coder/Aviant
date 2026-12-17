@@ -13,6 +13,7 @@ import { Rect, Svg } from 'react-native-svg';
 import { Button, Card, Column, ErrorText, Loading, P, Screen, Section, TopBar } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { colors, space, type } from '../theme';
+import { locale, t } from '../lib/i18n';
 
 type Counts = Record<string, number>;
 interface Day { day: string; signups: number; flights: number }
@@ -22,8 +23,7 @@ interface Stats {
   daily: Day[];
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shortDay = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const fmt = (n: number | undefined) => compactNumber(Number(n ?? 0));
 
 export default function AdminScreen() {
@@ -35,7 +35,7 @@ export default function AdminScreen() {
     setBusy(true);
     const { data: d, error: e } = await supabase.rpc('admin_stats');
     setBusy(false);
-    if (e) { setError(/Only admins/.test(e.message) ? 'Not available.' : e.message); return; }
+    if (e) { setError(/Only admins/.test(e.message) ? t('Not available.') : e.message); return; }
     setError(''); setData(d as Stats);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -45,94 +45,94 @@ export default function AdminScreen() {
 
   return (
     <Screen>
-      <TopBar title="Stats" onBack={back} />
+      <TopBar title={t('Stats')} onBack={back} />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={<RefreshControl refreshing={busy && !!data} onRefresh={load} />}>
         <Column>
           {!data ? (
-            error ? <Card><ErrorText>{error}</ErrorText><Button title="Back" kind="plain" onPress={back} /></Card> : <Loading />
+            error ? <Card><ErrorText>{error}</ErrorText><Button title={t('Back')} kind="plain" onPress={back} /></Card> : <Loading />
           ) : (
             <>
-              <Section title="Accounts">
+              <Section title={t('Accounts')}>
                 <Grid>
-                  <Stat testID="admin-users" label="Total" value={fmt(u.total)} />
-                  <Stat label="Last 24 h" value={fmt(u.last_24h)} />
-                  <Stat label="Today (Z)" value={fmt(u.today)} />
-                  <Stat label="7 days" value={fmt(u.last_7d)} />
-                  <Stat label="30 days" value={fmt(u.last_30d)} />
-                  <Stat label="Set up" value={fmt(u.onboarded)} />
+                  <Stat testID="admin-users" label={t('Total')} value={fmt(u.total)} />
+                  <Stat label={t('Last 24 h')} value={fmt(u.last_24h)} />
+                  <Stat label={t('Today (Z)')} value={fmt(u.today)} />
+                  <Stat label={t('7 days')} value={fmt(u.last_7d)} />
+                  <Stat label={t('30 days')} value={fmt(u.last_30d)} />
+                  <Stat label={t('Set up')} value={fmt(u.onboarded)} />
                 </Grid>
               </Section>
 
-              <Section title="Sign-ups per day (Z)">
+              <Section title={t('Sign-ups per day (Z)')}>
                 <Card><Bars days={data.daily} pick="signups" unit="sign-ups" /></Card>
               </Section>
 
-              <Section title="Active pilots">
+              <Section title={t('Active pilots')}>
                 <Grid>
-                  <Stat label="Last hour" value={fmt(a.last_hour)} />
-                  <Stat label="24 h" value={fmt(a.last_24h)} />
-                  <Stat label="7 days" value={fmt(a.last_7d)} />
-                  <Stat label="30 days" value={fmt(a.last_30d)} />
+                  <Stat label={t('Last hour')} value={fmt(a.last_hour)} />
+                  <Stat label={t('24 h')} value={fmt(a.last_24h)} />
+                  <Stat label={t('7 days')} value={fmt(a.last_7d)} />
+                  <Stat label={t('30 days')} value={fmt(a.last_30d)} />
                 </Grid>
               </Section>
 
-              <Section title="Flights">
+              <Section title={t('Flights')}>
                 <Grid>
-                  <Stat label="Uploaded" value={fmt(f.total)} />
-                  <Stat label="Last 24 h" value={fmt(f.last_24h)} />
-                  <Stat label="7 days" value={fmt(f.last_7d)} />
-                  <Stat label="Pilots flying" value={fmt(u.with_flight)} />
-                  <Stat label="Scored" value={fmt(f.scored)} />
-                  <Stat label="Held" value={fmt(f.held)} />
-                  <Stat label="Rejected" value={fmt(f.rejected)} />
-                  <Stat label="Duplicates" value={fmt(f.duplicate)} />
-                  <Stat label="Errors" value={fmt(f.error)} />
-                  <Stat label="Hours" value={fmt(f.airborne_hours)} />
-                  <Stat label="Km" value={fmt(f.airborne_km)} />
+                  <Stat label={t('Uploaded')} value={fmt(f.total)} />
+                  <Stat label={t('Last 24 h')} value={fmt(f.last_24h)} />
+                  <Stat label={t('7 days')} value={fmt(f.last_7d)} />
+                  <Stat label={t('Pilots flying')} value={fmt(u.with_flight)} />
+                  <Stat label={t('Scored')} value={fmt(f.scored)} />
+                  <Stat label={t('Held')} value={fmt(f.held)} />
+                  <Stat label={t('Rejected')} value={fmt(f.rejected)} />
+                  <Stat label={t('Duplicates')} value={fmt(f.duplicate)} />
+                  <Stat label={t('Errors')} value={fmt(f.error)} />
+                  <Stat label={t('Hours')} value={fmt(f.airborne_hours)} />
+                  <Stat label={t('Km')} value={fmt(f.airborne_km)} />
                 </Grid>
               </Section>
 
-              <Section title="Flights per day (Z)">
+              <Section title={t('Flights per day (Z)')}>
                 <Card><Bars days={data.daily} pick="flights" unit="flights" /></Card>
               </Section>
 
-              <Section title="ADS-B">
+              <Section title={t('ADS-B')}>
                 <Grid>
-                  <Stat label="Verified" value={fmt(v.verified)} />
-                  <Stat label="No data" value={fmt(v.no_data)} />
-                  <Stat label="Mismatch" value={fmt(v.rejected)} />
-                  <Stat label="Error" value={fmt(v.error)} />
-                  <Stat label="Not checked" value={fmt(v.unchecked)} />
+                  <Stat label={t('Verified')} value={fmt(v.verified)} />
+                  <Stat label={t('No data')} value={fmt(v.no_data)} />
+                  <Stat label={t('Mismatch')} value={fmt(v.rejected)} />
+                  <Stat label={t('Error')} value={fmt(v.error)} />
+                  <Stat label={t('Not checked')} value={fmt(v.unchecked)} />
                 </Grid>
               </Section>
 
-              <Section title="Social">
+              <Section title={t('Social')}>
                 <Grid>
-                  <Stat label="Posts" value={fmt(s.posts)} />
-                  <Stat label="Posts 7 d" value={fmt(s.posts_last_7d)} />
-                  <Stat label="Likes" value={fmt(s.likes)} />
-                  <Stat label="Comments" value={fmt(s.comments)} />
-                  <Stat label="Follows" value={fmt(s.follows)} />
-                  <Stat label="Messages" value={fmt(s.messages)} />
-                  <Stat label="Messages 7 d" value={fmt(s.messages_last_7d)} />
-                  <Stat label="Clubs" value={fmt(s.clubs)} />
-                  <Stat label="Ranked" value={fmt(u.ranked_opt_in)} />
-                  <Stat label="Findable" value={fmt(u.findable)} />
-                  <Stat label="Public" value={fmt(u.public_account)} />
+                  <Stat label={t('Posts')} value={fmt(s.posts)} />
+                  <Stat label={t('Posts 7 d')} value={fmt(s.posts_last_7d)} />
+                  <Stat label={t('Likes')} value={fmt(s.likes)} />
+                  <Stat label={t('Comments')} value={fmt(s.comments)} />
+                  <Stat label={t('Follows')} value={fmt(s.follows)} />
+                  <Stat label={t('Messages')} value={fmt(s.messages)} />
+                  <Stat label={t('Messages 7 d')} value={fmt(s.messages_last_7d)} />
+                  <Stat label={t('Clubs')} value={fmt(s.clubs)} />
+                  <Stat label={t('Ranked')} value={fmt(u.ranked_opt_in)} />
+                  <Stat label={t('Findable')} value={fmt(u.findable)} />
+                  <Stat label={t('Public')} value={fmt(u.public_account)} />
                 </Grid>
               </Section>
 
-              <Section title="Worker">
+              <Section title={t('Worker')}>
                 <Grid>
-                  <Stat label="In queue" value={fmt(j.pending)} />
-                  <Stat label="Failed 7 d" value={fmt(j.failed)} />
-                  <Stat label="Flights waiting" value={fmt(f.in_queue)} />
+                  <Stat label={t('In queue')} value={fmt(j.pending)} />
+                  <Stat label={t('Failed 7 d')} value={fmt(j.failed)} />
+                  <Stat label={t('Flights waiting')} value={fmt(f.in_queue)} />
                 </Grid>
               </Section>
 
               <View style={{ marginTop: space.lg, marginHorizontal: space.lg }}>
                 <ErrorText>{error}</ErrorText>
-                <Button testID="admin-refresh" title={busy ? 'Refreshing…' : 'Refresh'} kind="plain" icon="refresh" onPress={load} disabled={busy} />
+                <Button testID="admin-refresh" title={busy ? t('Refreshing…') : t('Refresh')} kind="plain" icon="refresh" onPress={load} disabled={busy} />
                 <P muted center>{new Date(data.generated_at).toISOString().slice(0, 16).replace('T', ' ')}Z</P>
               </View>
             </>

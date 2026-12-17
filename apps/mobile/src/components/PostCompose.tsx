@@ -7,6 +7,7 @@ import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'reac
 import { Icon } from './ui';
 import { MAX_CAPTION, MAX_PHOTOS, pickPhotos, shrinkPhoto, type ReadyPhoto } from '../lib/posts';
 import { colors, space, type } from '../theme';
+import { t } from '../lib/i18n';
 
 /** Photos picked so far, and a way to add more (picked and shrunk on the phone). */
 export function usePostPhotos(onError: (message: string) => void) {
@@ -37,14 +38,14 @@ export function PhotoTiles({ photos, preparing, onAdd, onRemove, size = 76 }: {
       {photos.map((p, i) => (
         <View key={p.uri + i}>
           <Image testID="compose-photo" source={{ uri: p.uri }} style={tile} />
-          <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`} hitSlop={8} onPress={() => onRemove(i)}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Remove photo {n}', { n: i + 1 })} hitSlop={8} onPress={() => onRemove(i)}
             style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="close" size={16} color={colors.card} />
           </Pressable>
         </View>
       ))}
       {photos.length < MAX_PHOTOS ? (
-        <Pressable testID="add-photos" accessibilityRole="button" accessibilityLabel="Add photos" onPress={onAdd} disabled={preparing}
+        <Pressable testID="add-photos" accessibilityRole="button" accessibilityLabel={t('Add photos')} onPress={onAdd} disabled={preparing}
           style={[tile, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}>
           {preparing ? <ActivityIndicator color={colors.accent} /> : <Icon name="add" size={28} color={colors.accent} />}
         </Pressable>
@@ -56,7 +57,7 @@ export function PhotoTiles({ photos, preparing, onAdd, onRemove, size = 76 }: {
 export function CaptionBox({ value, onChange, minHeight = 96, autoFocus }: { value: string; onChange: (v: string) => void; minHeight?: number; autoFocus?: boolean }) {
   return (
     <View>
-      <TextInput testID="caption" accessibilityLabel="Caption" placeholder="Caption" placeholderTextColor={colors.muted}
+      <TextInput testID="caption" accessibilityLabel={t('Caption')} placeholder={t('Caption')} placeholderTextColor={colors.muted}
         value={value} onChangeText={onChange} maxLength={MAX_CAPTION} multiline autoFocus={autoFocus}
         style={{ minHeight, textAlignVertical: 'top', borderWidth: 1.5, borderColor: colors.line, borderRadius: 14, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.raised }} />
       {value.length > MAX_CAPTION - 100 ? (

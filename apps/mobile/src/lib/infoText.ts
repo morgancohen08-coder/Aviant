@@ -4,61 +4,62 @@
  * step with the real rules in packages/core/src/config.ts and CLAUDE.md.
  */
 import type { IconName } from '../components/ui';
+import { N_ } from './i18n';
 
 export interface InfoSection { title: string; icon: IconName; paragraphs?: string[]; bullets?: string[] }
 
 export const INFO_SECTIONS: InfoSection[] = [
   {
-    title: 'Beta', icon: 'flask',
+    title: N_('Beta'), icon: 'flask',
     paragraphs: [
-      'When the beta ends, all data is wiped so everyone starts even at launch: flights, maps, scores, posts, messages, coins and items. Every pilot who joined during the beta keeps a Beta tester tag.',
+      N_('When the beta ends, all data is wiped so everyone starts even at launch: flights, maps, scores, posts, messages, coins and items. Every pilot who joined during the beta keeps a Beta tester tag.'),
     ],
   },
   {
-    title: 'How Aviant works', icon: 'airplane',
+    title: N_('How Aviant works'), icon: 'airplane',
     paragraphs: [
-      'Fly with your phone or ForeFlight recording, then upload the track (GPX or KML) after you land. Aviant turns where you flew into hexes on the map.',
-      'Start recording before takeoff and stop after landing.',
+      N_('Fly with your phone or ForeFlight recording, then upload the track (GPX or KML) after you land. Aviant turns where you flew into hexes on the map.'),
+      N_('Start recording before takeoff and stop after landing.'),
     ],
   },
   {
-    title: 'Your map', icon: 'map',
+    title: N_('Your map'), icon: 'map',
     paragraphs: [
-      'Every hex you fly over stays on your personal map for good. Land at an airport and it goes in your passport. Touch-and-goes and low passes don\'t count, only a full stop.',
+      N_('Every hex you fly over stays on your personal map for good. Land at an airport and it goes in your passport. Touch-and-goes and low passes don\'t count, only a full stop.'),
     ],
   },
   {
-    title: 'Ranked map', icon: 'trophy',
+    title: N_('Ranked map'), icon: 'trophy',
     paragraphs: [
-      'The last pilot to fly over a hex holds it. You score hex-days, one for each day you hold a hex, and the map resets each month (Zulu time). Region crowns go to whoever holds the most hex-days in a named region that week.',
+      N_('The last pilot to fly over a hex holds it. You score hex-days, one for each day you hold a hex, and the map resets each month (Zulu time). Region crowns go to whoever holds the most hex-days in a named region that week.'),
     ],
   },
   {
-    title: 'Clubs', icon: 'shield',
+    title: N_('Clubs'), icon: 'shield',
     paragraphs: [
-      'Club members build up armor on a hex (up to 5) and rival pilots wear it down. Anyone can start a club and share a code.',
+      N_('Club members build up armor on a hex (up to 5) and rival pilots wear it down. Anyone can start a club and share a code.'),
     ],
   },
   {
-    title: 'Fair for everyone', icon: 'people',
+    title: N_('Fair for everyone'), icon: 'people',
     paragraphs: [
-      'Faster aircraft earn less distance per mile, so a trainer isn\'t outpaced by a turboprop. Leaderboards count days flown, not hours. Nothing you can buy affects standings; the shop is cosmetic only.',
+      N_('Faster aircraft earn less distance per mile, so a trainer isn\'t outpaced by a turboprop. Leaderboards count days flown, not hours. Nothing you can buy affects standings; the shop is cosmetic only.'),
     ],
   },
   {
-    title: 'Flying safely comes first', icon: 'shield-checkmark',
+    title: N_('Flying safely comes first'), icon: 'shield-checkmark',
     bullets: [
-      'Nothing to do in the cockpit, and you upload once you\'re on the ground.',
-      'Speed and altitude never earn you more points.',
-      'There are no streaks or countdowns, so there\'s no reason to fly in poor weather or when tired.',
-      'Points taper after 4 hours of flying in any 12 hours and stop at 5. Each flight stops counting 12 hours after it lands.',
-      'Aviant is a game, not a navigation tool or official logbook.',
+      N_('Nothing to do in the cockpit, and you upload once you\'re on the ground.'),
+      N_('Speed and altitude never earn you more points.'),
+      N_('There are no streaks or countdowns, so there\'s no reason to fly in poor weather or when tired.'),
+      N_('Points taper after 4 hours of flying in any 12 hours and stop at 5. Each flight stops counting 12 hours after it lands.'),
+      N_('Aviant is a game, not a navigation tool or official logbook.'),
     ],
   },
   {
-    title: 'Private by default', icon: 'lock-closed',
+    title: N_('Private by default'), icon: 'lock-closed',
     paragraphs: [
-      'Your tracks and tail number stay hidden until you choose to share. Your account is private, and you decide whether others can find you.',
+      N_('Your tracks and tail number stay hidden until you choose to share. Your account is private, and you decide whether others can find you.'),
     ],
   },
 ];

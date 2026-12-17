@@ -6,6 +6,7 @@ import { APP_NAME } from '../brand';
 import { supabase } from '../lib/supabase';
 import { colors } from '../theme';
 import { Button, ErrorText, Field, Loading } from './ui';
+import { t } from '../lib/i18n';
 
 interface Pending { factorId: string; qr: string; secret: string; uri: string }
 
@@ -35,7 +36,7 @@ export default function TwoStepSettings() {
     }
     const { data, error: e } = await supabase.auth.mfa.enroll({ factorType: 'totp', issuer: APP_NAME, friendlyName: APP_NAME });
     setBusy(false);
-    if (e || !data) { setError(e?.message ?? 'Couldn\'t start. Try again.'); return; }
+    if (e || !data) { setError(e?.message ?? t("Couldn't start. Try again.")); return; }
     setPending({ factorId: data.id, qr: qrSvgMarkup(data.totp.qr_code), secret: data.totp.secret, uri: data.totp.uri });
   };
 
@@ -44,7 +45,7 @@ export default function TwoStepSettings() {
     setBusy(true); setError('');
     const { error: e } = await supabase.auth.mfa.challengeAndVerify({ factorId: pending.factorId, code });
     setBusy(false);
-    if (e) { setError(e.code === 'mfa_verification_failed' ? 'That code didn\'t match. Try the newest one.' : e.message); setCode(''); return; }
+    if (e) { setError(e.code === 'mfa_verification_failed' ? t("That code didn't match. Try the newest one.") : e.message); setCode(''); return; }
     setPending(null); setCode('');
     await load();
   };
@@ -70,11 +71,11 @@ export default function TwoStepSettings() {
   if (on) {
     return (
       <View testID="two-step-on">
-        <Text style={{ color: colors.text, fontSize: 15, marginBottom: 8 }}>On: sign-in asks for a code from your authenticator app.</Text>
+        <Text style={{ color: colors.text, fontSize: 15, marginBottom: 8 }}>{t('On: sign-in asks for a code from your authenticator app.')}</Text>
         <ErrorText>{error}</ErrorText>
         {confirmOff
-          ? <Button title="Yes, turn off two-step sign-in" kind="danger" onPress={turnOff} disabled={busy} />
-          : <Button testID="two-step-off" title="Turn off" kind="plain" icon="lock-open-outline" onPress={() => setConfirmOff(true)} />}
+          ? <Button title={t('Yes, turn off two-step sign-in')} kind="danger" onPress={turnOff} disabled={busy} />
+          : <Button testID="two-step-off" title={t('Turn off')} kind="plain" icon="lock-open-outline" onPress={() => setConfirmOff(true)} />}
       </View>
     );
   }
@@ -82,18 +83,20 @@ export default function TwoStepSettings() {
   if (pending) {
     return (
       <View testID="two-step-setup">
-        <Text style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>1. In an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), scan this code{Platform.OS === 'web' ? '' : ' or tap Open in authenticator app'}.</Text>
+        <Text style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>{Platform.OS === 'web'
+          ? t('1. In an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), scan this code.')
+          : t('1. In an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), scan this code or tap Open in authenticator app.')}</Text>
         <View style={{ alignSelf: 'center', backgroundColor: '#FFFFFF', padding: 10, borderRadius: 12, marginVertical: 12 }}>
-          <SvgXml xml={pending.qr} width={180} height={180} accessibilityLabel="QR code for your authenticator app" />
+          <SvgXml xml={pending.qr} width={180} height={180} accessibilityLabel={t('QR code for your authenticator app')} />
         </View>
-        {Platform.OS !== 'web' ? <Button title="Open in authenticator app" kind="plain" icon="open-outline" onPress={() => Linking.openURL(pending.uri).catch(() => setError('No authenticator app opened it. Type the key below into one instead.'))} /> : null}
-        <Text style={{ color: colors.muted, fontSize: 13, marginTop: 4 }}>Or type this key:</Text>
+        {Platform.OS !== 'web' ? <Button title={t('Open in authenticator app')} kind="plain" icon="open-outline" onPress={() => Linking.openURL(pending.uri).catch(() => setError(t('No authenticator app opened it. Type the key below into one instead.')))} /> : null}
+        <Text style={{ color: colors.muted, fontSize: 13, marginTop: 4 }}>{t('Or type this key:')}</Text>
         <Text selectable testID="two-step-secret" style={{ color: colors.text, fontSize: 15, fontWeight: '700', letterSpacing: 1, marginBottom: 12, fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }) }}>{pending.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
-        <Text style={{ color: colors.text, fontSize: 15, marginBottom: 4 }}>2. Type the 6-digit code it shows.</Text>
-        <Field testID="two-step-setup-code" label="Code" value={code} onChangeText={(t) => setCode(cleanCode(t))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={7} />
+        <Text style={{ color: colors.text, fontSize: 15, marginBottom: 4 }}>{t('2. Type the 6-digit code it shows.')}</Text>
+        <Field testID="two-step-setup-code" label={t('Code')} value={code} onChangeText={(v) => setCode(cleanCode(v))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={7} />
         <ErrorText>{error}</ErrorText>
-        <Button testID="two-step-confirm" title="Turn on" onPress={confirm} disabled={busy || code.length !== 6} />
-        <Button title="Cancel" kind="plain" onPress={cancel} disabled={busy} />
+        <Button testID="two-step-confirm" title={t('Turn on')} onPress={confirm} disabled={busy || code.length !== 6} />
+        <Button title={t('Cancel')} kind="plain" onPress={cancel} disabled={busy} />
       </View>
     );
   }
@@ -101,7 +104,7 @@ export default function TwoStepSettings() {
   return (
     <View>
       <ErrorText>{error}</ErrorText>
-      <Button testID="two-step-start" title="Turn on two-step sign-in" kind="plain" icon="shield-checkmark-outline" onPress={start} disabled={busy} />
+      <Button testID="two-step-start" title={t('Turn on two-step sign-in')} kind="plain" icon="shield-checkmark-outline" onPress={start} disabled={busy} />
     </View>
   );
 }

@@ -19,6 +19,7 @@ import { Circle, Defs, G, LinearGradient, Polygon, Polyline, Rect, Stop, Svg, Te
 import { APP_NAME } from '../brand';
 import { heroGradient } from '../theme';
 import { EmblemShapes } from './Emblem';
+import { N_, t } from '../lib/i18n';
 
 export interface Story {
   kind: 'flight' | 'rank' | 'milestone';
@@ -39,11 +40,11 @@ export interface Story {
 export type StoryStyle = 'sky' | 'midnight' | 'sunset' | 'paper' | 'clear';
 interface Look { bg: string[] | null; ink: string; soft: number; grid: number; shadow: boolean; tone: Record<'new' | 'taken' | 'known', string>; hexStroke: string; ring: string }
 export const STORY_STYLES: { id: StoryStyle; label: string; swatch: string[] }[] = [
-  { id: 'sky', label: 'Sky', swatch: [] },
-  { id: 'midnight', label: 'Midnight', swatch: ['#0B1230', '#1C2B6B'] },
-  { id: 'sunset', label: 'Sunset', swatch: ['#FF7A59', '#C2348A'] },
-  { id: 'paper', label: 'Paper', swatch: ['#FFFFFF', '#EEF2FA'] },
-  { id: 'clear', label: 'Clear', swatch: [] },
+  { id: 'sky', label: N_('Sky'), swatch: [] },
+  { id: 'midnight', label: N_('Midnight'), swatch: ['#0B1230', '#1C2B6B'] },
+  { id: 'sunset', label: N_('Sunset'), swatch: ['#FF7A59', '#C2348A'] },
+  { id: 'paper', label: N_('Paper'), swatch: ['#FFFFFF', '#EEF2FA'] },
+  { id: 'clear', label: N_('Clear'), swatch: [] },
 ];
 function look(style: StoryStyle): Look {
   const warm = { new: '#FFC83D', taken: '#FF6A4D', known: 'rgba(255,255,255,0.55)' };
