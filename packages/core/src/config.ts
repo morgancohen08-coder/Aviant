@@ -206,6 +206,8 @@ export const gameConfig = {
     passCoverageShare: 0.3,
     /** Share of paired fixes that must match for a pass. */
     passMatchShare: 0.9,
+    /** Lookups per flight before a failing provider (bad token, no credits, outage) stops being retried. */
+    maxAttempts: 6,
   },
 
   airports: {

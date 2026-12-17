@@ -37,12 +37,18 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FR24_API_TOKEN: ${{ secrets.FR24_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - name: Deploy the worker to Fly
         run: |
           if [ -z "$FLY_API_TOKEN" ]; then echo "::notice::FLY_API_TOKEN isn't set, so the worker wasn't updated."; exit 0; fi
+          # ADS-B checks: a FR24_API_TOKEN repository secret is handed to the worker
+          # (staged, so this deploy applies it). Never echoed; read from stdin.
+          if [ -n "$FR24_API_TOKEN" ]; then
+            printf 'FR24_API_TOKEN=%s\n' "$FR24_API_TOKEN" | flyctl secrets import --app "$FLY_APP" --stage
+          fi
           flyctl deploy --app "$FLY_APP" --remote-only --ha=false --wait-timeout 300
 
   web:
