@@ -153,9 +153,10 @@ describe.runIf(cfg)('backend (local Supabase)', () => {
       const pilot = await env.newPilot();
       const { flightId } = await env.upload(pilot, 'cybw-cyqf.gpx', 'C-WRNG');
       await work();
-      expect((await latestCheck(flightId)).result).toBe('fail');
-      // The personal map still counts: ADS-B never takes territory away on its own.
-      expect((await flight(flightId)).status).toBe('scored');
+      // Deleted (Morgan, 17 Dec): only the reason is kept, for the pilot's red X page.
+      expect(await flight(flightId)).toBeUndefined();
+      const rej = await env.db.query('select registration from public.adsb_rejections where flight_id = $1', [flightId]);
+      expect(rej.rows).toEqual([{ registration: 'C-WRNG' }]);
     });
 
     it('records no data for an aircraft the provider doesn’t know', async () => {

@@ -79,7 +79,7 @@ export default function GetFlightsIn() {
             <Card testID="guide-file">
               <Step n={1} icon="folder-open" title="Have the GPX or KML file handy" />
               <Step n={2} icon="cloud-upload" title="Flights tab › Choose track file">
-                Add the registration if you like (it stays private) so the ADS-B check can confirm the flight.
+                Add the registration (it stays private) so ADS-B can confirm the flight. Only confirmed flights count for ranked, club and the boards; the rest go on your personal map.
               </Step>
             </Card>
           ) : null}

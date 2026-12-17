@@ -124,6 +124,14 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
   }
   if (climb.departureOk === false || climb.arrivalOk === false) track.flags.push('WEAK_CLIMB');
 
+  // ADS-B before anything is written: a flight that doesn't match is deleted
+  // outright (Morgan), leaving only the reason for the pilot.
+  const check = flight.registration && deps.adsb ? await checkAdsb(deps, flightId, flight.registration, track) : null;
+  if (check?.result === 'fail' && gameConfig.adsb.deleteOnFail) {
+    await deleteUnverified(db, flightId, flight.registration!, check.reason, track.startTime);
+    return 'deleted';
+  }
+
   const status = isSuspicious(track.flags) ? 'flagged' : 'scored';
   // The class is never lower than the pilot's claim, the register's type, or the track's speed.
   const registryClass = flight.registration ? await lookupRegistryClass(db, flight.registration) : null;
@@ -213,8 +221,8 @@ export async function processFlight(deps: ProcessDeps, flightId: string): Promis
 
   // ADS-B first: a failed check keeps the flight out of competitive scoring; a pass can clear a hold.
   let final: string = status;
-  if (flight.registration && deps.adsb) {
-    await verifyWithAdsb(deps, flightId, flight.registration, track);
+  if (check) {
+    await recordCheck(db, flightId, deps.adsb!.name, flight.registration!, check);
     if (status === 'flagged' && await clearHoldIfAdsbPassed(db, flightId)) final = 'scored';
   }
   if (final === 'scored') await scoreFlightCompetitive(db, flightId, seasonClock(deps));
@@ -228,7 +236,12 @@ export async function retryAdsb(deps: ProcessDeps, flightId: string): Promise<st
   const f = rows[0];
   if (!f || !f.registration || !deps.adsb || !['scored', 'flagged'].includes(f.status)) return 'skipped';
   const { track } = processTrackFile(await deps.storage.download(f.file_path), { now: deps.now?.() });
-  await verifyWithAdsb(deps, flightId, f.registration, track);
+  const check = await checkAdsb(deps, flightId, f.registration, track);
+  if (check.result === 'fail' && gameConfig.adsb.deleteOnFail) {
+    await deleteUnverified(deps.db, flightId, f.registration, check.reason, track.startTime);
+    return 'deleted';
+  }
+  await recordCheck(deps.db, flightId, deps.adsb.name, f.registration, check);
   const cleared = f.status === 'flagged' && await clearHoldIfAdsbPassed(deps.db, flightId);
   if (f.status === 'scored' || cleared) await scoreFlightCompetitive(deps.db, flightId, seasonClock(deps));
   return cleared ? 'checked, hold cleared' : 'checked';
@@ -255,25 +268,22 @@ async function markDuplicate(db: pg.Pool, flightId: string, of: string, sha?: st
   return 'duplicate';
 }
 
-/** Fetch, compare in memory, store only the outcome. The ADS-B track is never written anywhere. */
-async function verifyWithAdsb(deps: ProcessDeps, flightId: string, registration: string, track: ValidatedTrack) {
+interface AdsbOutcome { result: string; reason: string; match: number | null; coverage: number | null }
+
+/** Fetch and compare in memory. The ADS-B track is never written anywhere. */
+async function checkAdsb(deps: ProcessDeps, flightId: string, registration: string, track: ValidatedTrack): Promise<AdsbOutcome> {
   const provider = deps.adsb!;
-  let result: string, reason: string, match: number | null = null, coverage: number | null = null;
   const ageDays = ((deps.now?.() ?? Date.now()) - track.endTime) / 86_400_000;
   if (provider.historyDays !== undefined && ageDays > provider.historyDays) {
     // Past the provider's history: nothing to find, so don't spend a lookup on it.
-    result = 'no_data';
-    reason = `ADS-B history goes back ${provider.historyDays} days, so this older flight can't be checked.`;
-  } else try {
+    return { result: 'no_data', reason: `ADS-B history goes back ${provider.historyDays} days, so this older flight can't be checked.`, match: null, coverage: null };
+  }
+  try {
     const margin = 10 * 60_000;
     const positions = await provider.fetchTrack(registration, track.startTime - margin, track.endTime + margin);
     const cmp = compareWithAdsb(track, positions);
-    ({ result, reason } = cmp);
-    match = cmp.matchShare;
-    coverage = cmp.coverageShare;
+    return { result: cmp.result, reason: cmp.reason, match: cmp.matchShare, coverage: cmp.coverageShare };
   } catch (e) {
-    result = 'error';
-    reason = 'The ADS-B check could not be completed. We will try again later.';
     console.error(`ADS-B check failed for flight ${flightId}:`, e instanceof Error ? e.message : e);
     // Retry hourly, but not forever: a bad token or an empty credit balance would otherwise loop.
     const { rows } = await deps.db.query<{ n: number }>(
@@ -283,13 +293,34 @@ async function verifyWithAdsb(deps: ProcessDeps, flightId: string, registration:
         `insert into public.jobs (kind, payload, run_after) values ('verify_adsb', jsonb_build_object('flight_id', $1::text), now() + interval '1 hour')`,
         [flightId],
       );
-    } else reason = 'The ADS-B check could not be completed.';
+      return { result: 'error', reason: 'The ADS-B check could not be completed. We will try again later.', match: null, coverage: null };
+    }
+    return { result: 'error', reason: 'The ADS-B check could not be completed.', match: null, coverage: null };
   }
-  await deps.db.query(
+}
+
+/** Store only the outcome. */
+async function recordCheck(db: pg.Pool, flightId: string, provider: string, registration: string, c: AdsbOutcome) {
+  await db.query(
     `insert into public.adsb_checks (flight_id, provider, registration, result, reason, match_share, coverage_share)
      values ($1, $2, $3, $4, $5, $6, $7)`,
-    [flightId, provider.name, registration, result, reason, match, coverage],
+    [flightId, provider, registration, c.result, c.reason, c.match, c.coverage],
   );
+}
+
+/**
+ * ADS-B shows the aircraft somewhere else: delete the flight (its hexes,
+ * airports and file go with it, as when a pilot deletes one) and keep only
+ * when, which registration and why, for the pilot's red X page.
+ */
+async function deleteUnverified(db: pg.Pool, flightId: string, registration: string, reason: string, startMs: number) {
+  await db.query(
+    `insert into public.adsb_rejections (flight_id, owner, registration, reason, started_at)
+     select f.id, f.owner, $2, $3, to_timestamp($4 / 1000.0) from public.flights f where f.id = $1
+     on conflict (flight_id) do nothing`,
+    [flightId, normalizeRegistration(registration), reason, startMs],
+  );
+  await db.query(`delete from public.flights where id = $1`, [flightId]);
 }
 
 function airbornePath(track: ValidatedTrack) {

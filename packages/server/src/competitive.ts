@@ -16,9 +16,16 @@ export function seasonClosed(season: string, nowMs: number): boolean {
   return seasonKey(nowMs - S.lateUploadGraceDays * 86_400_000) > season;
 }
 
-const ELIGIBLE = `f.status = 'scored' and f.aircraft_class is not null
+/**
+ * Only ADS-B-verified flights count competitively (Morgan, 17 Dec), but only
+ * while a provider is configured: the worker switches this on at start-up when
+ * it has one, so local runs and tests without a provider still score.
+ */
+export const adsbRule = { required: false };
+
+const eligible = () => `f.status = 'scored' and f.aircraft_class is not null
   and coalesce((select c.result from public.adsb_checks c where c.flight_id = f.id order by c.checked_at desc limit 1), 'none')
-      ${S.requireAdsbPass ? "= 'pass'" : "<> 'fail'"}`;
+      ${adsbRule.required ? "= 'pass'" : "<> 'fail'"}`;
 
 interface FlightRow {
   id: string;
@@ -81,7 +88,7 @@ export async function rescoreDays(db: pg.Pool | pg.PoolClient, owner: string, da
     const all = (await db.query<FlightRow>(
       `select f.id, f.started_at, f.ended_at, f.airborne_sec, f.aircraft_class, f.distance_profile
        from public.flights f
-       where f.id in (select fp.flight_id from public.flight_pilots fp where fp.pilot = $1) and ${ELIGIBLE}
+       where f.id in (select fp.flight_id from public.flight_pilots fp where fp.pilot = $1) and ${eligible()}
          and f.started_at >= to_timestamp($2 / 1000.0) and f.started_at < to_timestamp($3 / 1000.0)
        order by f.started_at, f.id`,
       [owner, dayStart - 48 * H - S.taperWindowHours * H, dayStart + 24 * H],
@@ -244,4 +251,26 @@ export async function recomputeSeason(db: pg.Pool | pg.PoolClient, season: strin
        select $1, unnest($2::bigint[]), unnest($3::uuid[]), unnest($4::int[]), to_timestamp(unnest($5::float8[]) / 1000.0)`,
       [season, clubs.map((c) => c.cell), clubs.map((c) => c.team), clubs.map((c) => c.armor), clubs.map((c) => c.at)]);
   }
+}
+
+/**
+ * Switch "verified flights only" on when the worker has an ADS-B provider (off
+ * otherwise), tell the database (the boards read `require_adsb_pass`), and when
+ * the rule changes, rescore every pilot's flights from the last two months so
+ * ranked, club and boards follow it.
+ */
+export async function publishAdsbRule(db: pg.Pool, providerConfigured: boolean): Promise<void> {
+  const on = providerConfigured && S.requireAdsbPass;
+  adsbRule.required = on;
+  const { rows } = await db.query<{ v: boolean | null }>(
+    `select (select (value #>> '{}')::boolean from public.game_settings where key = 'require_adsb_pass') as v`);
+  if ((rows[0]?.v ?? false) === on) return;
+  await db.query(
+    `insert into public.game_settings (key, value) values ('require_adsb_pass', to_jsonb($1::boolean))
+     on conflict (key) do update set value = excluded.value`, [on]);
+  await db.query(
+    `insert into public.jobs (kind, payload)
+     select 'rescore_days', jsonb_build_object('owner', fp.pilot, 'from', f.started_at, 'to', f.ended_at)
+     from public.flights f join public.flight_pilots fp on fp.flight_id = f.id
+     where f.status = 'scored' and f.started_at >= date_trunc('month', now()) - interval '1 month'`);
 }

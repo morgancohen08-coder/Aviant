@@ -48,6 +48,8 @@ export interface MapOverlay {
   airports?: { lon: number; lat: number; isNew: boolean }[];
   /** Fixed view; when set, the map doesn't refit as the hexes change. */
   fitTo?: [number, number, number, number] | null;
+  /** Route colour; grey for a flight ADS-B didn't confirm (personal map only). */
+  routeColor?: string;
 }
 
 /**

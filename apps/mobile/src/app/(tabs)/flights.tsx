@@ -41,6 +41,9 @@ export default function Flights() {
   const pilot = useMyPilot();
   const { session } = useSession();
   const [flights, setFlights] = useState<Row[]>([]);
+  // Flights the server deleted because ADS-B showed the aircraft elsewhere, and whether only verified flights count.
+  const [rejections, setRejections] = useState<{ flight_id: string; registration: string; started_at: string | null }[]>([]);
+  const [adsbRequired, setAdsbRequired] = useState(false);
   const [crewOf, setCrewOf] = useState<Record<string, string>>({});
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [joinCode, setJoinCode] = useState('');
@@ -73,6 +76,10 @@ export default function Flights() {
         setWaitingFor(null); setNote('');
         // With the take-off screen up, the reveal opens once the aircraft has lifted off.
         if (loaderHiddenRef.current) router.push(`/flight/${waitingFor}?fresh=1`); else setCleared(waitingFor);
+      } else if (!status && (await supabase.from('adsb_rejections').select('flight_id').eq('flight_id', waitingFor).maybeSingle()).data) {
+        // ADS-B showed the aircraft elsewhere: the server deleted it. Red X page instead of the reveal.
+        setWaitingFor(null); setNote(''); setLoaderHidden(true);
+        router.push(`/rejected/${waitingFor}`);
       } else if (!status || ['rejected', 'duplicate', 'error'].includes(status) || ++polls.current > 90) {
         setWaitingFor(null); setNote('');
         load();
@@ -93,6 +100,12 @@ export default function Flights() {
       ...((crew.data ?? []) as CrewFlight[]).map((f) => ({ ...f, kind: 'crew' as const })),
     ].sort((a, b) => (b.started_at ?? '').localeCompare(a.started_at ?? ''));
     setFlights(rows);
+    const [rej, req] = await Promise.all([
+      supabase.from('adsb_rejections').select('flight_id, registration, started_at').order('created_at', { ascending: false }).limit(20),
+      supabase.rpc('adsb_required'),
+    ]);
+    setRejections((rej.data ?? []) as typeof rejections);
+    setAdsbRequired(req.data === true);
     setCrewOf(Object.fromEntries(((onMine.data ?? []) as { flight_id: string; crew_name: string }[]).map((r) => [r.flight_id, r.crew_name])));
   }, []);
 
@@ -150,6 +163,15 @@ export default function Flights() {
         contentContainerStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center', paddingBottom: 24 }}
         ListHeaderComponent={
           <>
+          {rejections.map((r) => (
+            <Card key={r.flight_id}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Icon name="close-circle" size={22} color={colors.danger} />
+                <Text style={{ flex: 1, color: colors.text, fontWeight: '700' }}>{r.started_at ? fmtDate(r.started_at) : 'A flight'}: deleted, ADS-B didn't match {r.registration}</Text>
+              </View>
+              <Button testID="rejection-why" title="Why" kind="plain" onPress={() => router.push(`/rejected/${r.flight_id}`)} />
+            </Card>
+          ))}
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
               <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -208,7 +230,9 @@ export default function Flights() {
                     <Stat testID="flight-new-airports" value={f.new_airport_count ?? 0} label="new airports" />
                   </View>
                   <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6 }}>{classLabel(f.aircraft_class)}{f.class_bumped ? ' (moved up from your choice by the track or register)' : ''}</Text>
-                  {f.adsb_checks?.[0]?.result === 'pass' ? <Text testID="adsb-verified" style={{ color: colors.ok, fontSize: 13, fontWeight: '700', marginTop: 4 }}>✓ ADS-B verified</Text> : null}
+                  {f.adsb_checks?.[0]?.result === 'pass'
+                    ? <Text testID="adsb-verified" style={{ color: colors.ok, fontSize: 13, fontWeight: '700', marginTop: 4 }}>✓ ADS-B verified</Text>
+                    : adsbRequired ? <Text testID="adsb-unverified" style={{ color: colors.muted, fontSize: 13, fontWeight: '700', marginTop: 4 }}>Personal map only: not ADS-B verified</Text> : null}
                 </>
               ) : null}
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}

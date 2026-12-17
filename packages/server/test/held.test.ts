@@ -32,12 +32,14 @@ describe.runIf(cfg)('held flights (local Supabase)', () => {
     expect(await points(flightId)).toBeGreaterThan(0);
   });
 
-  it('keeps the hold when ADS-B shows the aircraft somewhere else, or there is no registration', async () => {
+  it('deletes a held flight when ADS-B shows the aircraft somewhere else, and keeps the hold with no registration', async () => {
     const pilot = await env.newPilot();
     const { flightId: elsewhere } = await env.upload(pilot, 'fabricated-straight-line.gpx', 'C-ELSE');
     await work();
-    expect((await flight(elsewhere)).status).toBe('flagged');
+    expect(await flight(elsewhere)).toBeUndefined(); // adsb.deleteOnFail
     expect(await points(elsewhere)).toBe(0);
+    const rejected = await env.db.query('select reason from public.adsb_rejections where flight_id = $1', [elsewhere]);
+    expect(rejected.rows).toHaveLength(1);
     const other = await env.newPilot();
     const { flightId: noReg } = await env.upload(other, 'fabricated-straight-line.gpx');
     await work();

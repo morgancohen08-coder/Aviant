@@ -64,7 +64,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
         <RunwayLayer view={view} zoom={zoom} />
         {overlay ? (
           <GeoJSONSource id="overlay" data={overlayGeoJSON(overlay) as GeoJSON.FeatureCollection}>
-            <Layer type="line" id="route" filter={['==', ['get', 'role'], 'route'] as never} paint={{ 'line-color': colors.text, 'line-width': 3 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
+            <Layer type="line" id="route" filter={['==', ['get', 'role'], 'route'] as never} paint={{ 'line-color': overlay.routeColor ?? colors.text, 'line-width': 3 }} layout={{ 'line-cap': 'round', 'line-join': 'round' }} />
             <Layer type="circle" id="airports" filter={['==', ['get', 'role'], 'airport'] as never} paint={{ 'circle-radius': 8, 'circle-color': ['case', ['get', 'isNew'], colors.fresh, colors.card] as never, 'circle-stroke-color': colors.text, 'circle-stroke-width': 2.5 }} />
             <Layer type="circle" id="head" layout={{ visibility: headMarker ? 'none' : 'visible' }} filter={['==', ['get', 'role'], 'head'] as never} paint={{ 'circle-radius': 7, 'circle-color': colors.accent, 'circle-stroke-color': colors.card, 'circle-stroke-width': 2.5 }} />
           </GeoJSONSource>

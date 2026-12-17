@@ -24,6 +24,7 @@ function Gate() {
       <Stack.Protected guard={!!session && !!onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="flight/[id]" />
+        <Stack.Screen name="rejected/[id]" />
         <Stack.Screen name="review" />
         <Stack.Screen name="import" />
         <Stack.Screen name="emblem" options={{ presentation: 'modal' }} />
