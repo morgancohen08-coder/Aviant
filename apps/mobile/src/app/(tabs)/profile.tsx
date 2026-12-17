@@ -39,6 +39,7 @@ export default function Profile() {
   const [draftName, setDraftName] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [nameError, setNameError] = useState('');
+  const [beta, setBeta] = useState(false);
   const [wear, setWear] = useState<{ title: string | null; frame: string | null }>({ title: null, frame: null });
   const [colour, setColour] = useState<string | null>(null);
   const [club, setClub] = useState<ClubRow[]>([]);
@@ -93,8 +94,8 @@ export default function Profile() {
 
   // Reloaded each time the tab opens.
   useFocusEffect(useCallback(() => {
-    supabase.from('profiles').select('display_name, title_id, frame_id, colour_id, bio').single().then(({ data }) => {
-      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); setColour(data.colour_id ?? null); setBio(data.bio ?? ''); }
+    supabase.from('profiles').select('display_name, title_id, frame_id, colour_id, bio, beta_tester').single().then(({ data }) => {
+      if (data) { setName(data.display_name); setWear({ title: data.title_id, frame: data.frame_id }); setColour(data.colour_id ?? null); setBio(data.bio ?? ''); setBeta(!!data.beta_tester); }
     });
     loadClub();
     followCounts().then(setFollows).catch(() => {});
@@ -174,7 +175,12 @@ export default function Profile() {
             </Pressable>
           )}
           {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: 2, letterSpacing: 0.3 }}>{title}</Text> : null}
-          {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
+          {stats || beta ? (
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
+              {beta ? <Chip icon="flask" label="Beta tester" /> : null}
+            </View>
+          ) : null}
           {follows ? <FollowCounts followers={follows.followers} following={follows.following} onPress={() => router.push('/followers')} /> : null}
         </View>
 

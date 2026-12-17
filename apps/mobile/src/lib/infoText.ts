@@ -9,6 +9,12 @@ export interface InfoSection { title: string; icon: IconName; paragraphs?: strin
 
 export const INFO_SECTIONS: InfoSection[] = [
   {
+    title: 'Beta', icon: 'flask',
+    paragraphs: [
+      'When the beta ends, all data is wiped so everyone starts even at launch: flights, maps, scores, posts, messages, coins and items. Every pilot who joined during the beta keeps a Beta tester tag.',
+    ],
+  },
+  {
     title: 'How Aviant works', icon: 'airplane',
     paragraphs: [
       'Fly with your phone or ForeFlight recording, then upload the track (GPX or KML) after you land. Aviant turns where you flew into hexes on the map.',
