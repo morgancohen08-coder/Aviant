@@ -160,7 +160,7 @@ Set-up, once:
 
    The project's address is worked out from `SUPABASE_DB_URL`. A step whose secret is missing is skipped with a note, never a failure.
 4. **Run it**: [Actions › Deploy](https://github.com/morgancohen08-coder/airspace/actions/workflows/deploy.yml) › **Run workflow**.
-5. **Supabase sign-in links**: Authentication › URL Configuration: **Site URL** `https://aviant.fly`, and under Redirect URLs add `https://aviant.fly/**` and `https://aviant.pages.dev/**`. On the web, sign-up asks for the confirmation link to return to the site it came from, so both must be listed.
+5. **Supabase sign-in links**: Authentication › URL Configuration: **Site URL** `https://aviant.fly`, and under Redirect URLs add `https://aviant.fly/**` and `https://aviant.pages.dev/**`. On the web, sign-up asks for the confirmation link to return to the site it came from, so both must be listed. Password reset links use the same list (web: back to the site they came from; from the phone app: the Site URL). Two-step sign-in needs **Authentication › Multi-Factor** › Authenticator app (TOTP) left on (the default, free); phone MFA stays off (paid add-on).
 6. **Custom domain**: Workers & Pages › `aviant` › **Custom domains** › **Set up a custom domain** › `aviant.fly` › **Activate domain**. Cloudflare adds the DNS record because the domain is on the same account.
 7. **Support email**: the domain's **Email** › **Email Routing** › **Get started**, add the custom address `support` forwarding to your own email, verify that email from the message Cloudflare sends, and let it add its DNS records.
 
