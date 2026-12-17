@@ -1,0 +1,50 @@
+# One-off, never merged: inventory, encrypted backup and wipe of the beta test data.
+# ops/wipe/mode picks the step: inventory (counts, backup, dry run rolled back) or wipe.
+name: Wipe test data
+on:
+  push:
+    branches: [claude/project-thread-a849iq]
+    paths: [ops/wipe/**, .github/workflows/wipe-test-data.yml]
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.6.0 }
+      - name: Postgres client
+        run: |
+          sudo apt-get install -y -q postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -q postgresql-client-17 >/dev/null
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Counts before
+        run: psql "$SUPABASE_DB_URL" -X -f ops/wipe/counts.sql
+      - name: Encrypted backup
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          pg_dump "$SUPABASE_DB_URL" --data-only --no-owner --no-privileges -n public -n auth -n storage -f dump.sql
+          gzip -9 dump.sql
+          openssl rand -out key.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:key.bin -in dump.sql.gz -out out/backup.sql.gz.enc
+          openssl pkeyutl -encrypt -pubin -inkey ops/wipe/backup-key.pub.pem -pkeyopt rsa_padding_mode:oaep -in key.bin -out out/backup.key.enc
+          shred -u key.bin dump.sql.gz
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: backup-${{ github.run_id }}, path: out/, retention-days: 3 }
+      - name: Dry run (rolled back)
+        if: hashFiles('ops/wipe/mode') != '' 
+        run: |
+          mode=$(cat ops/wipe/mode)
+          if [ "$mode" = wipe ]; then echo "Real run: skipping the dry run."; exit 0; fi
+          { echo 'begin;'; cat ops/wipe/wipe.sql; cat ops/wipe/counts.sql; echo 'rollback;'; } | psql "$SUPABASE_DB_URL" -X
+      - name: Wipe
+        run: |
+          mode=$(cat ops/wipe/mode)
+          if [ "$mode" != wipe ]; then echo "Inventory only."; exit 0; fi
+          { echo 'begin;'; cat ops/wipe/wipe.sql; echo 'commit;'; } | psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1
+          psql "$SUPABASE_DB_URL" -X -f ops/wipe/counts.sql
