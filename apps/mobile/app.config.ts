@@ -73,6 +73,15 @@ const config: ExpoConfig = {
     }))],
     // Photos for flight posts: picked from the library only (no camera, no video).
     ['expo-image-picker', { photosPermission: 'Aviant uses the photos you pick to add them to your flight posts.', cameraPermission: false, microphonePermission: false }],
+    // Auto-record (Settings › Record flights, off by default): "Always" location so
+    // flights record in the background. Android needs a foreground service for that.
+    ['expo-location', {
+      locationWhenInUsePermission: 'Aviant uses your location to record your flights when you turn on Record my flights automatically.',
+      locationAlwaysAndWhenInUsePermission: 'Aviant records your flights in the background, from before take-off to after landing, and uploads only the flights. Drives and other trips are deleted on your phone.',
+      isIosBackgroundLocationEnabled: true,
+      isAndroidBackgroundLocationEnabled: true,
+      isAndroidForegroundServiceEnabled: true,
+    }],
     // Share sheet: "Aviant" as a target for one track file.
     ['expo-sharing', {
       ios: { enabled: !localTest, activationRule: { supportsFileWithMaxCount: 1 } },

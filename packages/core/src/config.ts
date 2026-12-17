@@ -181,6 +181,30 @@ export const gameConfig = {
     futureToleranceSec: 3600,
   },
 
+  /**
+   * Recording flights in the background on the phone (native app only, opt-in
+   * in Settings). The phone only decides what to upload; the server still
+   * scores and checks every flight exactly like a file the pilot picked.
+   */
+  autoRecord: {
+    /** Ground speed that starts a recording: the take-off roll (kt). */
+    startSpeedKt: 35,
+    /** Fixes kept from before the start, so the recording begins on the ground (s). */
+    preRollSec: 300,
+    /** A recording ends after this long below startSpeedKt without climbing or descending (s). */
+    endGroundSec: 300,
+    /** "Without climbing or descending": the altitude stays within this band (ft). */
+    endGroundBandFt: 150,
+    /** No fix for this long (phone off, app stopped) ends the recording at its last fix (s). */
+    endGapSec: 900,
+    /** A recording never runs longer than this (h). */
+    maxHours: 16,
+    /** To be kept, it must climb this far above where it started (ft)... */
+    earlyClimbFt: 800,
+    /** ...within this long of first reaching startSpeedKt, which a drive up a mountain road doesn't (s). */
+    earlyClimbSec: 600,
+  },
+
   holds: {
     /**
      * A held flight (looks computer-made) is cleared when the pilot gave a

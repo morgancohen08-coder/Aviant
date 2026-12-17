@@ -35,3 +35,4 @@ export * from './shop.ts';
 export * from './sun.ts';
 export * from './pilot-names.ts';
 export * from './format.ts';
+export { newRecorder, recorderStep, recorderIdleCheck, keepRecording, recordingToGpx, type RecorderState, type RecorderEvent, type KeepVerdict } from './recorder.ts';
