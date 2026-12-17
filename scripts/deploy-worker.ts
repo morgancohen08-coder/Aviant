@@ -7,6 +7,7 @@
  *    typing, checks each one against your Supabase project, and stores them as Fly
  *    secrets (`fly secrets import`, read from stdin, so they never appear on screen,
  *    in the shell history or in this repository). Later runs ask whether to change them.
+ *    Optionally makes push keys and stores a Flightradar24 token (checked first) for ADS-B checks.
  * 4. Deploys with fly.toml (one machine, always on) and shows the worker's first log lines.
  */
 import { spawnSync } from 'node:child_process';
@@ -163,6 +164,27 @@ if (!have.has('VAPID_PUBLIC_KEY') || !have.has('VAPID_PRIVATE_KEY')) {
     const set = run(['secrets', 'import', '--app', app, '--stage'], `VAPID_PUBLIC_KEY=${k.publicKey}\nVAPID_PRIVATE_KEY=${k.privateKey}\nVAPID_SUBJECT=mailto:support@aviant.fly\n`);
     if (set.status !== 0) stop(`Couldn't store the push keys on Fly: ${set.stderr.trim()}`);
     console.log('  ✓ Push keys stored as Fly secrets.');
+  }
+}
+
+// 3c. ADS-B checks (optional): a Flightradar24 API token, tested with one cheap
+// lookup before it's stored. Without it flights score as usual, unchecked.
+if (!have.has('FR24_API_TOKEN')) {
+  if (await yes('\nTurn on ADS-B checks with a Flightradar24 API token? (y/N) ')) {
+    console.log(`
+  At fr24api.flightradar24.com, log in, open your account page and copy the API token
+  (subscribe to a plan first; Explorer is enough for the beta).`);
+    const token = await hidden('\nFR24_API_TOKEN: ');
+    const { Fr24Provider } = await import('../packages/server/src/fr24.ts');
+    try {
+      await new Fr24Provider(token).checkToken();
+      console.log('  ✓ Flightradar24 accepted the token.');
+    } catch (e) {
+      stop(`Flightradar24 refused the token (${e instanceof Error ? e.message : e}). Check you copied all of it and that the subscription is active.`);
+    }
+    const set = run(['secrets', 'import', '--app', app, '--stage'], `FR24_API_TOKEN=${token}\n`);
+    if (set.status !== 0) stop(`Couldn't store the token on Fly: ${set.stderr.trim()}`);
+    console.log('  ✓ Token stored as a Fly secret.');
   }
 }
 

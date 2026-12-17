@@ -70,7 +70,10 @@ for (const c of choices) {
   files[`app-icons/${c.id}.png`] = [1024, full(t)];
   files[`app-icons/${c.id}-preview.png`] = [120, full(t)];
   files[`app-icons/${c.id}-foreground.png`] = [512, mark({ ...t, scale: 0.6 })];
-  opaque.add(`app-icons/${c.id}.png`); opaque.add(`app-icons/${c.id}-preview.png`);
+  // The website can't switch its icon once installed: the colour picked in Safari
+  // is the Apple touch icon Add to Home Screen takes (lib/appIcon.web.ts).
+  files[`${web}/apple-touch-icon-${c.id}.png`] = [180, full(t)];
+  opaque.add(`app-icons/${c.id}.png`); opaque.add(`app-icons/${c.id}-preview.png`); opaque.add(`${web}/apple-touch-icon-${c.id}.png`);
 }
 
 const b = await chromium.launch();

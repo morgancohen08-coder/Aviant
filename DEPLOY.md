@@ -104,13 +104,23 @@ On start-up the worker syncs the regions from `packages/core/src/config.ts`. It 
 
 ## 3. Flightradar24 (optional)
 
-Set `FR24_API_TOKEN` on the worker host. Nothing else is needed. Without it, flights are scored as usual and ADS-B checks are skipped.
+1. At fr24api.flightradar24.com, log in with a Flightradar24 account and subscribe to **Explorer** (9 USD a month, no commitment; the FR24 terms allow commercial use and derived data on every plan, and forbid only flight-critical use, reselling the raw data and storing it past their limits).
+2. Copy the API token from the account page.
+3. No Terminal needed: on GitHub, open the repository's Settings › Secrets and variables › Actions › New repository secret, name it `FR24_API_TOKEN` and paste the token. The next deploy (any merge to main) hands it to the worker. Or run `npm run deploy:worker` and answer yes to "Turn on ADS-B checks", which also tests the token with one airport lookup (1 credit). On another host, set `FR24_API_TOKEN` yourself.
 
-The adapter is `packages/server/src/fr24.ts`. Its endpoints and headers come from Flightradar24's own SDKs, and it is tested against a stand-in. It has never been called with a real token. When you have a token, upload one real flight that has a registration and check the result on the flight.
+The token is on FR24's Key management page (log in at fr24api.flightradar24.com, then Key management › Create token). It's shown once, so paste it straight into GitHub.
 
-Two things are unverified: the registration format FR24 expects, and the altitude unit. Altitude isn't used, because the comparison is horizontal only.
+Without a token, flights are scored as usual and ADS-B checks are skipped.
 
-Each check uses API credits: one flight-summary call, plus one track call for each matching flight, up to 5. Check your plan's credit cost in the FR24 portal. We store only pass, fail or no data and the reason, never their positions.
+Plan limits (FR24 credit overview, read 17 Dec 2026): Explorer 30,000 credits a month (doubled for billing cycles that start by 31 Dec 2026), 10 requests a minute, 30 days of history; Essential (90 USD) 333,000, 30 a minute, 2 years. The worker spaces requests to the plan's rate and doesn't look up flights older than its history (they get "no data"). After upgrading, set `FR24_RATE_PER_MIN` and `FR24_HISTORY_DAYS` (Essential: 30 and 730) as Fly secrets.
+
+Cost: a check is one flight-summary call (2 credits per flight found, 1 if none) plus one track call (40 credits per flight), so about 42 credits, or roughly 700 checks a month on Explorer (1,400 while the credits are doubled). Only flights with a registration are checked. A failing lookup (bad token, credits used up, outage) is retried hourly up to `adsb.maxAttempts` (6) times, then left as an error.
+
+The adapter is `packages/server/src/fr24.ts`. Its endpoints and headers come from Flightradar24's own SDKs, and it is tested against a stand-in. It sends registrations as painted (C-GABC, N12345). Unverified until the first real call: that FR24 matches registrations in that form, and the altitude unit (unused, the comparison is horizontal only). After the token is set, upload one real flight with a registration and check the result on the flight.
+
+Coverage: FR24 sees an aircraft only when it transmits ADS-B (or Mode S for multilateration) within range of a receiver. Most US GA aircraft carry ADS-B Out; in Canada it's required only in higher airspace for now, so many Canadian GA flights will come back "no data". No data never takes anything away: the flight scores as usual. Aircraft whose owners asked FR24 to hide them (for example FAA LADD) also return no data.
+
+We store only pass, fail or no data and the reason, never FR24's positions.
 
 ## 3b. Push notifications (optional)
 

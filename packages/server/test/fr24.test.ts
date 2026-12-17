@@ -17,6 +17,10 @@ function stub(routes: Record<string, { status?: number; body: unknown }>) {
   return { calls, fetchFn };
 }
 
+/** A provider whose throttle doesn't really wait. */
+const fast = (token: string, fetchFn: ReturnType<typeof stub>['fetchFn']) =>
+  new Fr24Provider(token, fetchFn, undefined, { sleep: async () => {} });
+
 describe('Flightradar24 adapter', () => {
   it('finds the aircraft’s flights by registration, then fetches their tracks', async () => {
     const { calls, fetchFn } = stub({
@@ -27,7 +31,7 @@ describe('Flightradar24 adapter', () => {
         { timestamp: '2026-11-28T19:00:00Z', lat: 52, lon: -115, alt: 0, gspeed: 0, vspeed: 0, track: 0, squawk: '1200', source: 'ADSB' },
       ] }] },
     });
-    const pts = await new Fr24Provider('secret-token', fetchFn).fetchTrack(' c-gabc ', from, to);
+    const pts = await fast('secret-token', fetchFn).fetchTrack(' c-gabc ', from, to);
     expect(pts).toEqual([
       { lat: 51.0, lon: -114.3, altM: null, t: Date.parse('2026-11-28T15:29:00Z') },
       { lat: 51.1, lon: -114.4, altM: null, t: Date.parse('2026-11-28T15:30:00Z') },
@@ -44,12 +48,12 @@ describe('Flightradar24 adapter', () => {
 
   it('returns null when FR24 has no flight for the aircraft', async () => {
     const { fetchFn } = stub({ '/api/flight-summary/light': { body: { data: [] } } });
-    expect(await new Fr24Provider('t', fetchFn).fetchTrack('C-GABC', from, to)).toBeNull();
+    expect(await fast('t', fetchFn).fetchTrack('C-GABC', from, to)).toBeNull();
   });
 
   it('throws on errors (the worker retries later) without leaking the token', async () => {
     const { fetchFn } = stub({ '/api/flight-summary/light': { status: 402, body: { message: 'Not enough credits' } } });
-    const err = await new Fr24Provider('secret-token', fetchFn).fetchTrack('C-GABC', from, to).catch((e) => e);
+    const err = await fast('secret-token', fetchFn).fetchTrack('C-GABC', from, to).catch((e) => e);
     expect(err).toBeInstanceOf(Fr24Error);
     expect(err.status).toBe(402);
     expect(err.message).not.toContain('secret-token');
@@ -60,5 +64,37 @@ describe('Flightradar24 adapter', () => {
     expect(adsbFromEnv({ FR24_API_TOKEN: '  ' })).toBeUndefined();
     expect(adsbFromEnv({ FR24_API_TOKEN: 'abc' })?.name).toBe('flightradar24');
     expect(fr24Time(Date.parse('2026-01-02T03:04:05.678Z'))).toBe('2026-01-02T03:04:05');
+  });
+
+  it('defaults to the Explorer plan (30 days of history) and takes an upgrade from the environment', () => {
+    expect(adsbFromEnv({ FR24_API_TOKEN: 'abc' })?.historyDays).toBe(30);
+    expect(adsbFromEnv({ FR24_API_TOKEN: 'abc', FR24_HISTORY_DAYS: '730', FR24_RATE_PER_MIN: '30' })?.historyDays).toBe(730);
+    expect(adsbFromEnv({ FR24_API_TOKEN: 'abc', FR24_HISTORY_DAYS: 'lots' })?.historyDays).toBe(30);
+  });
+
+  it('sends Canadian registrations with the hyphen FR24 lists them by', async () => {
+    const { calls, fetchFn } = stub({ '/api/flight-summary/light': { body: { data: [] } } });
+    const p = fast('t', fetchFn);
+    await p.fetchTrack('cgabc', from, to);
+    await p.fetchTrack('n12345', from, to);
+    expect(calls.map((c) => new URL(c.url).searchParams.get('registrations'))).toEqual(['C-GABC', 'N12345']);
+  });
+
+  it('spaces requests out to stay under the plan’s per-minute limit', async () => {
+    const { fetchFn } = stub({ '/api/flight-summary/light': { body: { data: [] } } });
+    let clock = 0;
+    const waits: number[] = [];
+    const p = new Fr24Provider('t', fetchFn, undefined, {
+      ratePerMin: 10, now: () => clock, sleep: async (ms) => { waits.push(ms); clock += ms; },
+    });
+    for (let i = 0; i < 3; i++) await p.fetchTrack('C-GABC', from, to);
+    expect(waits).toEqual([6000, 6000]);
+  });
+
+  it('checks a token with one cheap airport lookup', async () => {
+    const good = stub({ '/api/static/airports/CYBW/light': { body: { icao: 'CYBW' } } });
+    await expect(fast('t', good.fetchFn).checkToken()).resolves.toBeUndefined();
+    const bad = stub({ '/api/static/airports/CYBW/light': { status: 401, body: { message: 'Unauthenticated' } } });
+    await expect(fast('t', bad.fetchFn).checkToken()).rejects.toMatchObject({ status: 401 });
   });
 });

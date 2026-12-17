@@ -259,7 +259,12 @@ async function markDuplicate(db: pg.Pool, flightId: string, of: string, sha?: st
 async function verifyWithAdsb(deps: ProcessDeps, flightId: string, registration: string, track: ValidatedTrack) {
   const provider = deps.adsb!;
   let result: string, reason: string, match: number | null = null, coverage: number | null = null;
-  try {
+  const ageDays = ((deps.now?.() ?? Date.now()) - track.endTime) / 86_400_000;
+  if (provider.historyDays !== undefined && ageDays > provider.historyDays) {
+    // Past the provider's history: nothing to find, so don't spend a lookup on it.
+    result = 'no_data';
+    reason = `ADS-B history goes back ${provider.historyDays} days, so this older flight can't be checked.`;
+  } else try {
     const margin = 10 * 60_000;
     const positions = await provider.fetchTrack(registration, track.startTime - margin, track.endTime + margin);
     const cmp = compareWithAdsb(track, positions);
@@ -270,10 +275,15 @@ async function verifyWithAdsb(deps: ProcessDeps, flightId: string, registration:
     result = 'error';
     reason = 'The ADS-B check could not be completed. We will try again later.';
     console.error(`ADS-B check failed for flight ${flightId}:`, e instanceof Error ? e.message : e);
-    await deps.db.query(
-      `insert into public.jobs (kind, payload, run_after) values ('verify_adsb', jsonb_build_object('flight_id', $1::text), now() + interval '1 hour')`,
-      [flightId],
-    );
+    // Retry hourly, but not forever: a bad token or an empty credit balance would otherwise loop.
+    const { rows } = await deps.db.query<{ n: number }>(
+      `select count(*)::int as n from public.adsb_checks where flight_id = $1 and result = 'error'`, [flightId]);
+    if ((rows[0]?.n ?? 0) + 1 < gameConfig.adsb.maxAttempts) {
+      await deps.db.query(
+        `insert into public.jobs (kind, payload, run_after) values ('verify_adsb', jsonb_build_object('flight_id', $1::text), now() + interval '1 hour')`,
+        [flightId],
+      );
+    } else reason = 'The ADS-B check could not be completed.';
   }
   await deps.db.query(
     `insert into public.adsb_checks (flight_id, provider, registration, result, reason, match_share, coverage_share)

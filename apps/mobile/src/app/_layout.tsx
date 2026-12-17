@@ -6,6 +6,10 @@ import { Loading } from '../components/ui';
 import { applyScheme, colors } from '../theme';
 import { useSunScheme } from '../lib/daylight';
 import { useSettings } from '../lib/settings';
+import { restoreIcon } from '../lib/appIcon';
+
+// The website's Home Screen icon colour picked on an earlier visit (no-op on phones).
+restoreIcon();
 
 function Gate() {
   const { session, loading, onboarded } = useSession();
