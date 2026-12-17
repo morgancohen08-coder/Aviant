@@ -19,6 +19,8 @@ import { avatarKind } from '../../components/Aircraft';
 interface Flight {
   id: string; status: string; created_at: string; started_at: string | null; hex_count: number | null; new_hex_count: number | null;
   new_airport_count: number | null; aircraft_class: string | null; class_bumped: boolean; rejection_message: string | null; registration: string | null; flags: string[] | null; hold_cleared_by: string | null; held_reviewed_at: string | null; held_review_note: string | null;
+  /** Latest ADS-B check only (result, never positions: those are discarded after the comparison). */
+  adsb_checks?: { result: string }[];
 }
 
 const STATUS: Record<string, { label: string; color: string }> = {
@@ -81,8 +83,9 @@ export default function Flights() {
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('flights')
-      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration,flags,hold_cleared_by,held_reviewed_at,held_review_note')
-      .order('created_at', { ascending: false }).limit(100);
+      .select('id,status,created_at,started_at,hex_count,new_hex_count,new_airport_count,aircraft_class,class_bumped,rejection_message,registration,flags,hold_cleared_by,held_reviewed_at,held_review_note,adsb_checks(result)')
+      .order('created_at', { ascending: false }).limit(100)
+      .order('checked_at', { referencedTable: 'adsb_checks', ascending: false }).limit(1, { referencedTable: 'adsb_checks' });
     if (e) { setError(e.message); return; }
     const [crew, onMine] = await Promise.all([supabase.rpc('my_crew_flights'), supabase.rpc('my_flight_crew')]);
     const rows: Row[] = [
@@ -205,6 +208,7 @@ export default function Flights() {
                     <Stat testID="flight-new-airports" value={f.new_airport_count ?? 0} label="new airports" />
                   </View>
                   <Text style={{ color: colors.muted, fontSize: 13, marginTop: 6 }}>{classLabel(f.aircraft_class)}{f.class_bumped ? ' (moved up from your choice by the track or register)' : ''}</Text>
+                  {f.adsb_checks?.[0]?.result === 'pass' ? <Text testID="adsb-verified" style={{ color: colors.ok, fontSize: 13, fontWeight: '700', marginTop: 4 }}>✓ ADS-B verified</Text> : null}
                 </>
               ) : null}
               {f.rejection_message ? <P muted>{f.rejection_message}</P> : null}
