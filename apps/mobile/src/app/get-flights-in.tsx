@@ -48,8 +48,8 @@ export default function GetFlightsIn() {
           </View>
           {src === 'foreflight' ? (
             <Card testID="guide-foreflight">
-              <Step n={1} icon="settings" title={t('Once: let ForeFlight record by itself')}>
-                {t('In ForeFlight\'s track log settings, turn on automatic start and stop. Logging then begins by itself during the take-off run and ends after landing, as long as ForeFlight is open on screen at take-off.')}
+              <Step n={1} icon="settings" title={t('Once: turn on track logging')}>
+                {t('In ForeFlight\'s track log settings, turn track logging on, with automatic start and stop. Without it nothing is recorded. Logging then begins by itself during the take-off run and ends after landing, as long as ForeFlight is open on screen at take-off.')}
               </Step>
               <Step n={2} icon="airplane" title={t('Fly as usual')}>
                 {t('Nothing to tap in the air. {app} never notifies you in flight.', { app: APP_NAME })}
@@ -65,13 +65,16 @@ export default function GetFlightsIn() {
           ) : null}
           {src === 'other' ? (
             <Card testID="guide-other">
-              <Step n={1} icon="download" title={t('Export GPX or KML after the flight')}>
+              <Step n={1} icon="settings" title={t('Before you fly: turn tracking on')}>
+                {t('In Garmin Pilot or whichever app you use, turn on track logging (automatic recording if it offers it) before take-off. Without it there is no track to add.')}
+              </Step>
+              <Step n={2} icon="download" title={t('Export GPX or KML after the flight')}>
                 {t('Garmin Pilot, SkyDemon, CloudAhoy, FltPlan Go and most GPS units can export a GPX or KML track.')}
               </Step>
-              <Step n={2} icon="share" title={t('Share it to {app}', { app: APP_NAME })}>
+              <Step n={3} icon="share" title={t('Share it to {app}', { app: APP_NAME })}>
                 {t('Use the app\'s Share or Open in… button and choose {app}. If it isn\'t listed, save the file and use Upload on the Flights tab.', { app: APP_NAME })}
               </Step>
-              <Step n={3} icon="alert-circle" title={t('Not supported yet')}>
+              <Step n={4} icon="alert-circle" title={t('Not supported yet')}>
                 {t('KMZ, CSV and IGC files. The app will say so; send us one and we\'ll add it.')}
               </Step>
             </Card>
