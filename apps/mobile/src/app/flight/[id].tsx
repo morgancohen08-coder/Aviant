@@ -32,6 +32,8 @@ import { fmtDate } from '../../lib/time';
 import { flightStory } from '../../lib/flightStory';
 import { CaptionBox, PhotoTiles, usePostPhotos } from '../../components/PostCompose';
 import { publishPost } from '../../lib/posts';
+import { useSession } from '../../lib/session';
+import { useUnverified } from '../../lib/verified';
 
 interface RevealData {
   flight: { id: string; status: string; started_at: string | null; airborne_km: number | null; airborne_sec: number | null; flags: string[] };
@@ -49,6 +51,8 @@ export default function Reveal() {
   // fresh: opened right after scoring, so the new stamps go into the collection on the way out.
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const [data, setData] = useState<RevealData | null>(null);
+  const { session } = useSession();
+  const unverified = useUnverified(id, session?.user.id);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(0);
   const [run, setRun] = useState(0);
@@ -148,7 +152,7 @@ export default function Reveal() {
     const dx = (b[0] - a[0]) * Math.cos((b[1] * Math.PI) / 180), dy = b[1] - a[1];
     return dx === 0 && dy === 0 ? 0 : (Math.atan2(dx, dy) * 180) / Math.PI;
   }, [frame]);
-  const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo }), [frame, fitTo]);
+  const overlay = useMemo(() => ({ route: frame?.lines ?? [], head: frame?.done ? null : frame?.head ?? null, airports: frame?.airports ?? [], fitTo, routeColor: unverified ? colors.muted : undefined }), [frame, fitTo, unverified]);
 
   // The share card: this flight's hexes as a shape, and its numbers. No route, times or registration.
   const story: Story | null = useMemo(() => (data && pilot ? flightStory(data, pilot) : null), [data, pilot]);
@@ -204,6 +208,9 @@ export default function Reveal() {
         ))}
         {frame.done && c.hexes > 0 && c.newHexes === 0 && c.takeovers === 0 ? (
           <Text style={{ marginTop: 6, color: colors.muted }}>No new hexes this time.</Text>
+        ) : null}
+        {unverified && frame.done ? (
+          <Text testID="reveal-unverified" style={{ marginTop: 6, color: colors.muted }}>{unverified.why}</Text>
         ) : null}
         {held && frame.done ? (
           <Text testID="reveal-held" style={{ marginTop: 6, color: colors.warn }}>{heldReason(data.flight.flags)}</Text>

@@ -89,6 +89,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
       if (src) {
         src.setData(markRegions(hexes) as GeoJSON.FeatureCollection);
         (m.getSource('overlay') as GeoJSONSource).setData(over);
+        m.setPaintProperty('route', 'line-color', overlay?.routeColor ?? colors.text);
         if (regionsChanged) { drawOutlines(true); (m.getSource('region-dots') as GeoJSONSource | undefined)?.setData(regionDots(regions)); }
       } else {
         // The whole hex grid, barely there, drawn into the basemap under its roads and
@@ -123,7 +124,7 @@ export default function HexMap({ hexes, overlay, padding = 40, headMarker, marke
         // Runway numbers need the basemap's fonts; a style without any (tests) gets the strips only.
         for (const l of runwayLayers()) if (l.type !== 'symbol' || m.getStyle().glyphs) m.addLayer({ ...l, source: 'runways' } as LayerSpecification);
         m.addSource('overlay', { type: 'geojson', data: over });
-        m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': colors.text, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+        m.addLayer({ id: 'route', type: 'line', source: 'overlay', filter: ['==', ['get', 'role'], 'route'], paint: { 'line-color': overlay?.routeColor ?? colors.text, 'line-width': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
         m.addLayer({ id: 'airports', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'airport'], paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'isNew'], colors.fresh, colors.card], 'circle-stroke-color': colors.text, 'circle-stroke-width': 2.5 } });
         m.addLayer({ id: 'head', type: 'circle', source: 'overlay', filter: ['==', ['get', 'role'], 'head'], layout: { visibility: headMarker ? 'none' : 'visible' }, paint: { 'circle-radius': 7, 'circle-color': colors.accent, 'circle-stroke-color': colors.card, 'circle-stroke-width': 2.5 } });
       }

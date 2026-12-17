@@ -3,7 +3,7 @@ import type { AdsbProvider } from '@airspace/core';
 import { adsbFromEnv } from './fr24.ts';
 import pg from 'pg';
 import { claimJob, completeJob, failJob, type Job } from './jobs.ts';
-import { daysBetween, recomputeSeason, rescoreDays, scoreFlightCompetitive, seasonClosed } from './competitive.ts';
+import { daysBetween, recomputeSeason, rescoreDays, scoreFlightCompetitive, seasonClosed, publishAdsbRule } from './competitive.ts';
 import { processFlight, retryAdsb, seasonClock, type ProcessDeps } from './process-flight.ts';
 import { FILE_BUCKETS, supabaseStorage, TRACKS_BUCKET } from './storage.ts';
 import { syncRegions } from './regions.ts';
@@ -114,6 +114,7 @@ export async function main(adsb?: AdsbProvider) {
   const deps: ProcessDeps = { db, storage: supabaseStorage(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')), adsb, push };
   await syncRegions(db);
   await publishWebPushKey(db, vapidFromEnv());
+  await publishAdsbRule(db, !!adsb);
   console.log(`Worker started${adsb ? ` with ADS-B provider ${adsb.name}` : ' (no ADS-B provider configured)'}; push: ${Object.keys(push).join(', ') || 'off'}`);
   for (;;) {
     const r = await runOnce(deps);

@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { gameConfig } from '@airspace/core';
-import { runUntilEmpty, type ProcessDeps } from '../src/index.ts';
+import { adsbRule, runUntilEmpty, type ProcessDeps } from '../src/index.ts';
 import { FakeAdsb, isolatedSeason, localSupabase, makeEnv, uploadText } from './helpers.ts';
 
 const cfg = localSupabase();
@@ -297,15 +297,29 @@ describe.runIf(cfg)('competitive scoring (local Supabase)', () => {
     expect((await env.db.query<{ n: number }>('select count(*)::int as n from public.season_holders where season = $1 and holder = $2', [SEASON, shy.id])).rows[0]!.n).toBeGreaterThan(0);
   });
 
-  it('excludes flights that failed the ADS-B check from points but keeps their personal hexes', async () => {
+  it('deletes a flight whose ADS-B track is somewhere else, keeping only the reason (Morgan)', async () => {
     const a = await pilot('Wrongtail');
     const { flightId } = await env.upload(a, 'cybw-cyqf.gpx', 'C-WRNG');
     await work();
-    const f = await flight(flightId);
-    expect(f.status).toBe('scored');
-    expect(await points(flightId)).toEqual([]);
+    expect(await flight(flightId)).toBeUndefined();
     const { count } = await a.client.from('personal_cells').select('*', { count: 'exact', head: true });
-    expect(count).toBe(f.hex_count);
+    expect(count).toBe(0);
+    const { data } = await a.client.from('adsb_rejections').select('registration, reason').eq('flight_id', flightId);
+    expect(data).toEqual([{ registration: 'C-WRNG', reason: expect.stringContaining("doesn't match") }]);
+  });
+
+  it('with verified-only on, a flight ADS-B couldn\'t confirm stays on the personal map without points', async () => {
+    adsbRule.required = true;
+    try {
+      const a = await pilot('Nodata');
+      const { flightId } = await env.upload(a, 'cybw-cyqf.gpx', 'C-NONE');
+      await work();
+      const f = await flight(flightId);
+      expect(f.status).toBe('scored');
+      expect(await points(flightId)).toEqual([]);
+      const { count } = await a.client.from('personal_cells').select('*', { count: 'exact', head: true });
+      expect(count).toBe(f.hex_count);
+    } finally { adsbRule.required = false; }
   });
 
   it('counts a flight that passed the ADS-B check', async () => {

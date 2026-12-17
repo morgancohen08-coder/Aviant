@@ -96,8 +96,8 @@ describe.runIf(cfg)('airports and aircraft types (local Supabase)', () => {
     const { data: board } = await far.client.rpc('leaderboard_airports', { p_airport: BOARD, p_season: SEASON });
     const by = Object.fromEntries(board.map((r: { display_name: string; new_airports: number }) => [r.display_name, r.new_airports]));
     expect(by).toEqual({ Explorer: 2, Local: 1 });
-    // The failed flight still fills Wrongtail's own collection.
-    expect(await stamps(cheat)).toEqual(['CYBW', 'CYQF']);
+    // The failed flight was deleted (Morgan), so it fills nothing.
+    expect(await stamps(cheat)).toEqual([]);
   });
 
   it('scores in the class the register gives the aircraft, even if the pilot claimed lower', async () => {

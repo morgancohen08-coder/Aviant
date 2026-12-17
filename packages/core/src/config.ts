@@ -139,7 +139,7 @@ export const BASE_KEEP_OUT: readonly { name: string; lat: number; lon: number; k
 ];
 
 export const gameConfig = {
-  version: '2026-12-14.6',
+  version: '2026-12-17.1',
   appName: 'Airspace', // placeholder name, change here only
 
   hex: {
@@ -208,6 +208,8 @@ export const gameConfig = {
     passMatchShare: 0.9,
     /** Lookups per flight before a failing provider (bad token, no credits, outage) stops being retried. */
     maxAttempts: 6,
+    /** A flight whose ADS-B track doesn't match is deleted, leaving only the reason (Morgan, 17 Dec). */
+    deleteOnFail: true,
   },
 
   airports: {
@@ -267,8 +269,11 @@ export const gameConfig = {
     timeZone: 'UTC',
     /** Flights uploaded later than this after the month ends count for the personal map only. */
     lateUploadGraceDays: 3,
-    /** Points never count from flights whose ADS-B check failed. Require a pass as well? */
-    requireAdsbPass: false,
+    /**
+     * Only flights ADS-B confirmed count for ranked, club and boards (Morgan, 17 Dec);
+     * the rest stay on the personal map. Applies while a provider is configured.
+     */
+    requireAdsbPass: true,
     /**
      * Fatigue taper (principle 1). Full points for hexes (and distance) flown
      * while the pilot has under `fullPointsAirborneHours` of airborne time from
