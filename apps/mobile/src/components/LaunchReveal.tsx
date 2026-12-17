@@ -5,8 +5,9 @@
  *
  * The cover is six big solid half-planes around a hex hole, scaled from the hex's
  * centre, so the hole's edges stay sharp at any size on every platform (no SVG is
- * scaled up). The mark sits where the web launch screen and index.html's static
- * splash draw it (32 % of the short side, centred), so the hand-over doesn't jump.
+ * scaled up). Waits for the app to settle first (`waitForQuiet`) and runs on the
+ * native driver, so it plays in full. The website has its own version (LaunchReveal.web.tsx). The mark sits where the launch screens
+ * draw it (32 % of the short side, centred), so the hand-over doesn't jump.
  * Reduce motion (the app's switch or the phone's): a short fade instead.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -14,19 +15,12 @@ import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDim
 import { Defs, LinearGradient, Polygon, Polyline, Stop, Svg } from 'react-native-svg';
 import { colors, scheme } from '../theme';
 import { getSettings } from '../lib/settings';
+import { ARROW_MS, CELL, CROUCH_MS, HOLD_MS, launchGeometry, STILL_FADE_MS, waitForQuiet, ZOOM_DELAY_MS, ZOOM_MS, zoomAt } from '../lib/launch';
 
 const native = Platform.OS !== 'web';
-/** Shortest time the mark shows once React is up (the static splash already covered the download). */
-const HOLD_MS = 160;
-const ARROW_MS = 460;
-const ZOOM_DELAY_MS = 140;
-const ZOOM_MS = 560;
-const STILL_FADE_MS = 180;
 /** Rim width at the start; it grows with the zoom, like flying through the cell's frame. */
 const RIM = 1.5;
 
-// The mark's geometry, in the 1024 box the icons are drawn in (scripts/make-icons.mjs).
-const CELL = { x: 512, y: 655, r: 88 };
 const hexPoints = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, i) => {
   const a = (Math.PI / 180) * (60 * i - 90);
   return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
@@ -36,10 +30,10 @@ function tones() {
   return scheme === 'dark' ? { top: '#7FA6FF', bottom: '#3D6FFF', cell: '#2E4A99' } : { top: '#0F46E0', bottom: '#4F86FF', cell: '#9DBBFF' };
 }
 
-/** Exponential zoom: equal steps of progress feel like equal steps forward. */
+/** The zoom curve as an interpolation table. */
 function zoomCurve(max: number) {
-  const inputRange = Array.from({ length: 13 }, (_, i) => i / 12);
-  return { inputRange, outputRange: inputRange.map((p) => Math.pow(max, p)) };
+  const inputRange = Array.from({ length: 25 }, (_, i) => i / 24);
+  return { inputRange, outputRange: inputRange.map((p) => zoomAt(p, max)) };
 }
 
 /**
@@ -56,11 +50,6 @@ export default function LaunchReveal({ ready, children }: { ready: boolean; chil
   const still = useRef<Promise<boolean>>(null);
   if (!still.current) still.current = AccessibilityInfo.isReduceMotionEnabled().catch(() => false);
 
-  // index.html draws the same mark before the script loads; this cover takes over now.
-  useEffect(() => {
-    if (Platform.OS === 'web') globalThis.document?.getElementById('launch')?.remove();
-  }, []);
-
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
@@ -68,7 +57,9 @@ export default function LaunchReveal({ ready, children }: { ready: boolean; chil
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
-    setTimeout(async () => {
+    const begin = Date.now();
+    // Let the first screen render and the app settle, so the whole animation plays smoothly.
+    waitForQuiet().then(() => setTimeout(async () => {
       const reduce = getSettings().reduceMotion || (await still.current!);
       if (!live.current) return;
       setReduced(reduce);
@@ -81,27 +72,20 @@ export default function LaunchReveal({ ready, children }: { ready: boolean; chil
       Animated.parallel([
         // A small crouch, then the arrow climbs out of frame.
         Animated.sequence([
-          Animated.timing(arrow, { toValue: -0.06, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-          Animated.timing(arrow, { toValue: 1, duration: ARROW_MS - 90, easing: Easing.in(Easing.cubic), useNativeDriver: native }),
+          Animated.timing(arrow, { toValue: -0.06, duration: CROUCH_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+          Animated.timing(arrow, { toValue: 1, duration: ARROW_MS - CROUCH_MS, easing: Easing.in(Easing.cubic), useNativeDriver: native }),
         ]),
         Animated.sequence([
           Animated.delay(ZOOM_DELAY_MS),
-          Animated.timing(zoom, { toValue: 1, duration: ZOOM_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+          Animated.timing(zoom, { toValue: 1, duration: ZOOM_MS, easing: Easing.linear, useNativeDriver: native }),
         ]),
       ]).start(end);
-    }, HOLD_MS);
+    }, Math.max(0, HOLD_MS - (Date.now() - begin))));
   }, [ready, arrow, zoom, fade]);
 
   // Mark box, as on the launch screen: 32 % of the short side, centred.
-  const s = Math.min(W, H) * 0.32;
-  const k = s / 1024;
-  const cx = W / 2 + (CELL.x - 512) * k;
-  const cy = H / 2 + (CELL.y - 512) * k;
-  const R = CELL.r * k;
-  const apothem = R * Math.cos(Math.PI / 6);
-  const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+  const { s, cx, cy, R, apothem, far, maxScale } = launchGeometry(W, H);
   const L = Math.ceil(far * 2.2);
-  const maxScale = (far / apothem) * 1.08;
   const t = tones();
 
   const scale = zoom.interpolate(zoomCurve(maxScale));
