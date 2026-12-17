@@ -18,7 +18,7 @@ export default function FollowCounts({ followers, following, mutuals, mutualName
     </View>
   );
   return (
-    <View style={{ alignItems: 'center', marginTop: space.md, gap: 6 }}>
+    <View style={{ alignItems: 'center', marginTop: space.lg, gap: 6 }}>
       {onPress ? <Pressable accessibilityRole="button" accessibilityLabel="Followers and requests" onPress={onPress}>{row}</Pressable> : row}
       {mutuals !== undefined ? (
         <Text testID="mutuals" style={{ fontSize: 13, color: colors.muted, textAlign: 'center' }}>{mutualText(mutuals, mutualNames ?? [])}</Text>
