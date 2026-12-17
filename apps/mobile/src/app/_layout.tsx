@@ -7,6 +7,7 @@ import { Loading } from '../components/ui';
 import { applyScheme, colors } from '../theme';
 import { useSunScheme } from '../lib/daylight';
 import { useSettings } from '../lib/settings';
+import { applyLanguage, resolveLanguage } from '../lib/i18n';
 import { restoreIcon } from '../lib/appIcon';
 import LaunchReveal from '../components/LaunchReveal';
 
@@ -72,10 +73,13 @@ export default function RootLayout() {
   const sun = useSunScheme();
   const scheme = settings.appearance === 'system' ? sun ?? system : settings.appearance;
   applyScheme(scheme, 'sky');
+  // The language works the same way: picked in Settings, Auto follows the phone.
+  const lang = resolveLanguage(settings.language);
+  applyLanguage(lang);
   return (
     <SessionProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Opening><Gate key={scheme} /></Opening>
+      <Opening><Gate key={`${scheme}-${lang}`} /></Opening>
     </SessionProvider>
   );
 }

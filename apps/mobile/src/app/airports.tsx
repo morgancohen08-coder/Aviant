@@ -6,6 +6,7 @@ import Sheet from '../components/Sheet';
 import { supabase } from '../lib/supabase';
 import Stamp from '../components/Stamp';
 import { colors, space } from '../theme';
+import { t, tn } from '../lib/i18n';
 
 interface Stamp { airport_ident: string; first_time: string; airports: { name: string; municipality: string } | null }
 
@@ -21,7 +22,7 @@ export default function Airports() {
       .then(({ data, error: e }) => { if (e) setError(e.message); else setStamps(data as unknown as Stamp[]); });
   }, []));
   return (
-    <Sheet title="Your passport" testID="passport-sheet">
+    <Sheet title={t('Your passport')} testID="passport-sheet">
       <FlatList
         key={cols}
         data={stamps}
@@ -33,12 +34,12 @@ export default function Airports() {
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Icon name="ribbon" size={28} color={colors.fresh} />
-              <Title>{stamps.length} airports collected</Title>
+              <Title>{tn(stamps.length, '{n} airport collected', '{n} airports collected')}</Title>
             </View>
             <ErrorText>{error}</ErrorText>
           </Card>
         }
-        ListEmptyComponent={<Card><H>Your passport is empty</H></Card>}
+        ListEmptyComponent={<Card><H>{t('Your passport is empty')}</H></Card>}
         renderItem={({ item }) => (
           <View style={{ flex: 1 / cols, padding: 14, marginTop: 4 }}>
             <Stamp testID="stamp" ident={item.airport_ident} name={item.airports?.name} date={item.first_time.slice(0, 10)} />

@@ -9,6 +9,7 @@ import { AircraftArt, type AircraftKind } from './Aircraft';
 import { initials as toInitials, SHOP_GLYPHS, type Emblem as EmblemT, type EmblemFinish, type EmblemGlyph, type EmblemShape } from '@airspace/core';
 import { useId } from 'react';
 import { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Svg, Text as SvgText } from 'react-native-svg';
+import { N_, t } from '../lib/i18n';
 
 const SHAPES: Record<EmblemShape, (fill: string, stroke: string) => React.ReactElement> = {
   hex: (f, s) => <Polygon points="50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5" fill={f} stroke={s} strokeWidth={5} strokeLinejoin="round" />,

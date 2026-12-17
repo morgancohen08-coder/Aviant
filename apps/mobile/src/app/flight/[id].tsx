@@ -34,6 +34,7 @@ import { CaptionBox, PhotoTiles, usePostPhotos } from '../../components/PostComp
 import { publishPost } from '../../lib/posts';
 import { useSession } from '../../lib/session';
 import { useUnverified } from '../../lib/verified';
+import { t, tn } from '../../lib/i18n';
 
 interface RevealData {
   flight: { id: string; status: string; started_at: string | null; airborne_km: number | null; airborne_sec: number | null; flags: string[] };
@@ -79,7 +80,7 @@ export default function Reveal() {
     AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; setSystemStill(v); }).catch(() => {});
     supabase.rpc('my_flight_reveal', { p_flight: id }).then(({ data: d, error: e }) => {
       if (e) setError(e.message);
-      else if (!d) setError('Flight not found.');
+      else if (!d) setError(t('Flight not found.'));
       else {
         setData(d as RevealData);
         if ((d as RevealData).flight.status === 'scored') {
@@ -99,7 +100,7 @@ export default function Reveal() {
   // One polygon per cell, built once.
   const polygons = useMemo(() => {
     const m = new Map<string, HexFeatures['features'][number]>();
-    for (const c of plan?.cells ?? []) m.set(c.cell, cellsToGeoJSON([c.cell], { kind: c.taken ? 'taken' : c.isNew ? 'new' : 'known' }).features[0]!);
+    for (const c of plan?.cells ?? []) m.set(c.cell, cellsToGeoJSON([c.cell], { kind: c.taken ? t('taken') : c.isNew ? 'new' : 'known' }).features[0]!);
     return m;
   }, [plan]);
   const fitTo = useMemo(() => (plan ? routeBounds(plan.lines) : null), [plan]);
@@ -163,15 +164,15 @@ export default function Reveal() {
   const post = async () => {
     setPostError('');
     const n = pics.photos.length;
-    setPosting(n ? `Uploading photo 1 of ${n}…` : 'Posting…');
+    setPosting(n ? t('Uploading photo {k} of {n}…', { k: 1, n }) : t('Posting…'));
     try {
-      await publishPost(id, caption, showMap, pics.photos, (k) => setPosting(k < n ? `Uploading photo ${k + 1} of ${n}…` : 'Posting…'));
+      await publishPost(id, caption, showMap, pics.photos, (k) => setPosting(k < n ? t('Uploading photo {k} of {n}…', { k: k + 1, n }) : t('Posting…')));
       setCanPost(false);
       setPosting('');
       done();
     } catch (e) { setPostError((e as Error).message); setPosting(''); }
   };
-  if (error) return <Screen><View style={{ padding: 16 }}><ErrorText>{error}</ErrorText><Button title="Back" kind="plain" onPress={close} /></View></Screen>;
+  if (error) return <Screen><View style={{ padding: 16 }}><ErrorText>{error}</ErrorText><Button title={t('Back')} kind="plain" onPress={close} /></View></Screen>;
   if (!data || !frame) return <Screen><Loading /></Screen>;
 
   const c = frame.counters;
@@ -180,7 +181,7 @@ export default function Reveal() {
     <Screen>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{data.flight.started_at ? fmtDate(data.flight.started_at) : 'Your flight'}</Text>
+        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{data.flight.started_at ? fmtDate(data.flight.started_at) : t('Your flight')}</Text>
         <Text style={{ color: colors.muted }}>{data.flight.airborne_km ? `${Math.round(data.flight.airborne_km / 1.852)} NM` : ''}</Text>
       </View>
       <View style={{ flex: 1 }}>
@@ -189,25 +190,25 @@ export default function Reveal() {
       </View>
       <ScrollView style={{ maxHeight: 260, flexGrow: 0, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }} contentContainerStyle={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Stat testID="reveal-new" value={c.newHexes} label={c.newHexes === 1 ? 'new hex' : 'new hexes'} color={colors.accent} />
-          <Stat testID="reveal-taken" value={c.takeovers} label="taken" color={colors.rival} />
-          <Stat testID="reveal-airports" value={c.newAirports} label={c.newAirports === 1 ? 'new airport' : 'new airports'} color={colors.warn} />
+          <Stat testID="reveal-new" value={c.newHexes} label={tn(c.newHexes, 'new hex', 'new hexes')} color={colors.accent} />
+          <Stat testID="reveal-taken" value={c.takeovers} label={t('taken')} color={colors.rival} />
+          <Stat testID="reveal-airports" value={c.newAirports} label={tn(c.newAirports, 'new airport', 'new airports')} color={colors.warn} />
         </View>
         <Text testID="reveal-totals" style={{ marginTop: space.sm, color: colors.text, fontSize: 15 }}>
-          Your map: {c.totalHexes} {c.totalHexes === 1 ? 'hex' : 'hexes'} · {c.totalAirports} {c.totalAirports === 1 ? 'airport' : 'airports'}
+          {t('Your map: {hexes} · {airports}', { hexes: tn(c.totalHexes, '{n} hex', '{n} hexes'), airports: tn(c.totalAirports, '{n} airport', '{n} airports') })}
         </Text>
-        {frame.takenFrom.map((t) => (
-          <Text key={t.name ?? '-'} style={{ marginTop: 6, color: colors.rival, fontWeight: '700' }}>
-            Took {t.count} {t.count === 1 ? 'hex' : 'hexes'} from {t.name ?? 'another pilot'}
+        {frame.takenFrom.map((tf) => (
+          <Text key={tf.name ?? '-'} style={{ marginTop: 6, color: colors.rival, fontWeight: '700' }}>
+            {tn(tf.count, 'Took {n} hex from {name}', 'Took {n} hexes from {name}', { name: tf.name ?? t('another pilot') })}
           </Text>
         ))}
         {frame.airports.map((a) => (
           <Text key={a.ident} style={{ marginTop: 6, color: colors.text }}>
-            {a.isNew ? '★ New stamp: ' : '✓ '}{a.ident} {a.name}
+            {a.isNew ? t('★ New stamp: ') : '✓ '}{a.ident} {a.name}
           </Text>
         ))}
         {frame.done && c.hexes > 0 && c.newHexes === 0 && c.takeovers === 0 ? (
-          <Text style={{ marginTop: 6, color: colors.muted }}>No new hexes this time.</Text>
+          <Text style={{ marginTop: 6, color: colors.muted }}>{t('No new hexes this time.')}</Text>
         ) : null}
         {unverified && frame.done ? (
           <Text testID="reveal-unverified" style={{ marginTop: 6, color: colors.muted }}>{unverified.why}</Text>
@@ -226,29 +227,29 @@ export default function Reveal() {
                 {pics.photos.length || pics.preparing ? <PhotoTiles photos={pics.photos} preparing={pics.preparing} onAdd={pics.add} onRemove={pics.remove} size={56} /> : null}
                 {!captionOpen || !(pics.photos.length || pics.preparing) ? (
                   <View style={{ flexDirection: 'row', gap: space.md }}>
-                    {!captionOpen ? <View style={{ flex: 1 }}><Button testID="reveal-add-caption" title="Add caption" icon="create-outline" kind="plain" onPress={() => setCaptionOpen(true)} /></View> : null}
-                    {!(pics.photos.length || pics.preparing) ? <View style={{ flex: 1 }}><Button testID="reveal-add-photos" title="Add photos" icon="images-outline" kind="plain" onPress={pics.add} /></View> : null}
+                    {!captionOpen ? <View style={{ flex: 1 }}><Button testID="reveal-add-caption" title={t('Add caption')} icon="create-outline" kind="plain" onPress={() => setCaptionOpen(true)} /></View> : null}
+                    {!(pics.photos.length || pics.preparing) ? <View style={{ flex: 1 }}><Button testID="reveal-add-photos" title={t('Add photos')} icon="images-outline" kind="plain" onPress={pics.add} /></View> : null}
                   </View>
                 ) : null}
                 {drafted ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
-                    <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>Show route and airports</Text>
-                    <Switch testID="reveal-show-map" accessibilityLabel="Show route and airports" value={showMap} onValueChange={setShowMap} />
+                    <Text style={{ fontSize: 15, color: colors.text, flex: 1 }}>{t('Show route and airports')}</Text>
+                    <Switch testID="reveal-show-map" accessibilityLabel={t('Show route and airports')} value={showMap} onValueChange={setShowMap} />
                   </View>
                 ) : null}
                 {postError ? <ErrorText>{postError}</ErrorText> : null}
               </View>
             ) : null}
             <View style={{ flexDirection: 'row', gap: space.md }}>
-              <View style={{ flex: 1 }}><Button title="Replay" icon="refresh" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
+              <View style={{ flex: 1 }}><Button title={t('Replay')} icon="refresh" kind="plain" onPress={() => setRun((r) => r + 1)} /></View>
               <View style={{ flex: 1 }}><ShareStory testID="reveal-share" story={story} /></View>
             </View>
             {canPost && drafted
-              ? <Button testID="reveal-post" title={posting || 'Post and finish'} icon="paper-plane" onPress={post} disabled={!!posting || pics.preparing} />
-              : <Button testID="reveal-done" title="Done" onPress={done} />}
+              ? <Button testID="reveal-post" title={posting || t('Post and finish')} icon="paper-plane" onPress={post} disabled={!!posting || pics.preparing} />
+              : <Button testID="reveal-done" title={t('Done')} onPress={done} />}
           </>
         ) : (
-          <Button testID="reveal-skip" title="Skip" kind="plain" onPress={() => { skipped.current = true; setDrops([]); setProgress(1); }} />
+          <Button testID="reveal-skip" title={t('Skip')} kind="plain" onPress={() => { skipped.current = true; setDrops([]); setProgress(1); }} />
         )}
       </View>
       </KeyboardAvoidingView>

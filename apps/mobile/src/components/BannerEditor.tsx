@@ -13,6 +13,7 @@ import { colors, radius, space, type } from '../theme';
 import Banner from './Banner';
 import { Veil } from './Sheet';
 import { Button, ErrorText, Icon } from './ui';
+import { t, tMaybe } from '../lib/i18n';
 
 export interface BannerChoice { frame: string | null; colour: string | null }
 
@@ -45,8 +46,8 @@ export default function BannerEditor({ open, value, unlocked, hint, onClose, onS
     setSaving(false);
     if (e) setError(e); else onClose();
   };
-  const designs = [{ id: null, label: 'Plain', milestone: 'free' }, ...[...FRAMES].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id)))];
-  const colours = [{ id: null, label: draft.frame ? 'Design\'s own' : 'Default', milestone: 'free' }, ...[...COLOURS].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id)))];
+  const designs = [{ id: null, label: t('Plain'), milestone: 'free' }, ...[...FRAMES].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id)))];
+  const colours = [{ id: null, label: draft.frame ? t("Design's own") : t('Default'), milestone: 'free' }, ...[...COLOURS].sort((a, b) => Number(!unlocked.has(a.id)) - Number(!unlocked.has(b.id)))];
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1 }}>
@@ -57,8 +58,8 @@ export default function BannerEditor({ open, value, unlocked, hint, onClose, onS
           shadowColor: '#0B1430', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 16,
         }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm }}>
-            <Text style={[type.h, { color: colors.text, flex: 1, fontWeight: '800' }]} accessibilityRole="header">Banner</Text>
-            <Pressable testID="banner-editor-close" accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ padding: 8 }}>
+            <Text style={[type.h, { color: colors.text, flex: 1, fontWeight: '800' }]} accessibilityRole="header">{t('Banner')}</Text>
+            <Pressable testID="banner-editor-close" accessibilityRole="button" accessibilityLabel={t('Close')} onPress={onClose} hitSlop={12} style={{ padding: 8 }}>
               <Ionicons name="close-circle" size={28} color={colors.muted} />
             </Pressable>
           </View>
@@ -67,20 +68,20 @@ export default function BannerEditor({ open, value, unlocked, hint, onClose, onS
             <Banner testID="banner-preview" frame={draft.frame} colour={draft.colour}>{preview}</Banner>
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>
-            <Text style={[type.h, { color: colors.text, marginBottom: space.sm }]}>Design</Text>
+            <Text style={[type.h, { color: colors.text, marginBottom: space.sm }]}>{t('Design')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {designs.map((d) => (
-                <Choice key={d.id ?? 'plain'} testID={`banner-design-${d.id ?? 'plain'}`} label={d.label} width={tile}
+                <Choice key={d.id ?? 'plain'} testID={`banner-design-${d.id ?? 'plain'}`} label={tMaybe(d.label)} width={tile}
                   on={draft.frame === d.id} locked={!!d.id && !unlocked.has(d.id)} hint={hint(d.milestone)}
                   onPress={() => setDraft({ ...draft, frame: d.id })}>
                   <Banner frame={d.id} colour={draft.colour} height={tile * 0.42}>{null}</Banner>
                 </Choice>
               ))}
             </View>
-            <Text style={[type.h, { color: colors.text, marginTop: space.lg, marginBottom: space.sm }]}>Colour</Text>
+            <Text style={[type.h, { color: colors.text, marginTop: space.lg, marginBottom: space.sm }]}>{t('Colour')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {colours.map((c) => (
-                <Choice key={c.id ?? 'own'} testID={`banner-colour-${c.id ?? 'own'}`} label={c.label} width={tile}
+                <Choice key={c.id ?? 'own'} testID={`banner-colour-${c.id ?? 'own'}`} label={tMaybe(c.label)} width={tile}
                   on={draft.colour === c.id} locked={!!c.id && !unlocked.has(c.id)} hint={hint(c.milestone)}
                   onPress={() => setDraft({ ...draft, colour: c.id })}>
                   <Banner frame={draft.frame} colour={c.id} height={tile * 0.42}>{null}</Banner>
@@ -90,7 +91,7 @@ export default function BannerEditor({ open, value, unlocked, hint, onClose, onS
           </ScrollView>
           <View style={{ padding: space.lg, paddingTop: space.sm, borderTopWidth: 1, borderColor: colors.line }}>
             <ErrorText>{error}</ErrorText>
-            <Button testID="banner-save" title={saving ? 'Saving…' : 'Save'} icon="checkmark" disabled={saving} onPress={save} />
+            <Button testID="banner-save" title={saving ? t('Saving…') : t('Save')} icon="checkmark" disabled={saving} onPress={save} />
           </View>
         </View>
       </View>
@@ -104,7 +105,7 @@ function Choice({ label, on, locked, hint, onPress, children, width, testID }: {
 }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" disabled={locked} onPress={onPress}
-      accessibilityLabel={locked ? `${label} (locked${hint ? `, unlocks with ${hint}` : ''})` : label}
+      accessibilityLabel={locked ? (hint ? t('{label} (locked, unlocks with {hint})', { label, hint }) : t('{label} (locked)', { label })) : label}
       accessibilityState={{ selected: on, disabled: locked }} aria-selected={on}
       style={{ width, padding: 4, borderRadius: radius.card - 4, borderWidth: 2.5, borderColor: on ? colors.accent : 'transparent', opacity: locked ? 0.5 : 1 }}>
       <View pointerEvents="none">{children}</View>

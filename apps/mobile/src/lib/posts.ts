@@ -12,6 +12,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { PRIVACY_URL } from '../brand';
 import { supabase } from './supabase';
+import { t } from './i18n';
 
 export const MAX_PHOTOS = 4;
 export const MAX_CAPTION = 500;
@@ -59,7 +60,7 @@ export async function shrinkPhoto(asset: { uri: string; width: number; height: n
     const bytes = fromBase64(saved.base64 ?? '');
     if (bytes.length && bytes.length <= MAX_BYTES) return { uri: saved.uri, width: saved.width, height: saved.height, bytes };
   }
-  throw new Error('That photo is too large to post. Try another.');
+  throw new Error(t('That photo is too large to post. Try another.'));
 }
 
 /** Creates the post, uploads its photos, then publishes it. Cleans up if anything fails. */
@@ -161,9 +162,9 @@ export function aloft(sec: number | null): string {
 /** "2 h ago", "3 d ago", or the Zulu date. */
 export function ago(iso: string, now = Date.now()): string {
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 7 * 86_400) return `${Math.floor(s / 86_400)} d ago`;
+  if (s < 60) return t('just now');
+  if (s < 3600) return t('{n} min ago', { n: Math.floor(s / 60) });
+  if (s < 86_400) return t('{n} h ago', { n: Math.floor(s / 3600) });
+  if (s < 7 * 86_400) return t('{n} d ago', { n: Math.floor(s / 86_400) });
   return iso.slice(0, 10);
 }

@@ -7,10 +7,12 @@
  */
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { N_, t } from './i18n';
+import { adsbReasonText } from './trackErrors';
 
 export interface Unverified { why: string }
 
-const COUNTS = 'Only flights ADS-B confirms count for ranked, club and the boards.';
+const COUNTS = N_('Only flights ADS-B confirms count for ranked, club and the boards.');
 
 /** Why this flight of mine is personal map only, or null when it counts (or isn't mine). */
 export async function unverifiedReason(flightId: string, myId: string | undefined): Promise<Unverified | null> {
@@ -24,9 +26,9 @@ export async function unverifiedReason(flightId: string, myId: string | undefine
   const check = (checks as { result: string; reason: string | null }[] | null)?.[0];
   if (check?.result === 'pass') return null;
   const why = !flight.registration
-    ? 'No registration was added, so ADS-B couldn\'t confirm this flight.'
-    : check?.reason ?? 'The ADS-B check hasn\'t finished yet.';
-  return { why: `Personal map only. ${why} ${COUNTS}` };
+    ? t("No registration was added, so ADS-B couldn't confirm this flight.")
+    : check?.reason ? adsbReasonText(check.reason) : t("The ADS-B check hasn't finished yet.");
+  return { why: `${t('Personal map only.')} ${why} ${t(COUNTS)}` };
 }
 
 export function useUnverified(flightId: string | undefined, myId: string | undefined): Unverified | null {

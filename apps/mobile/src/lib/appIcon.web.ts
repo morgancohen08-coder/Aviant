@@ -7,6 +7,7 @@
  * The store app switches icons in place (appIcon.ts).
  */
 import icons from '../../app-icons.json';
+import { t } from './i18n';
 
 export type AppIconId = string;
 export const APP_ICONS = icons as { id: string; name: string; bg: string; top: string; bottom: string; cell: string }[];
@@ -50,5 +51,5 @@ export async function setIcon(id: AppIconId) {
 /** On start-up: put back the colour picked on an earlier visit. */
 export function restoreIcon() { if (!installed()) apply(stored()); }
 export const iconNote = (): string | null => installed()
-  ? 'To change it, remove Aviant from the Home Screen, pick a colour here in Safari, then add it again.'
-  : 'Used when you add Aviant to the Home Screen.';
+  ? t('To change it, remove Aviant from the Home Screen, pick a colour here in Safari, then add it again.')
+  : t('Used when you add Aviant to the Home Screen.');

@@ -981,15 +981,28 @@ try {
   await shot('12b-settings-dark');
   const saved = await page.evaluate(() => localStorage.getItem('aviant.settings.v1') ?? '');
   if (!saved.includes('"appearance":"dark"')) throw new Error(`dark not saved: ${saved}`);
-  await page.getByRole('button', { name: 'Auto', exact: true }).click();
+  await page.getByTestId('appearance').getByRole('button', { name: 'Auto', exact: true }).click();
   await page.waitForTimeout(500);
+  // Language: French and Spanish switch the whole app in place; Auto follows the browser (English here).
+  await page.getByTestId('language').getByRole('button', { name: 'Français', exact: true }).click();
+  await page.getByText('Apparence', { exact: true }).waitFor({ timeout: 5000 });
+  if (!page.url().includes('/settings')) throw new Error(`language change left Settings: ${page.url()}`);
+  if ((await page.evaluate(() => document.documentElement.lang)) !== 'fr-CA') throw new Error('html lang not fr-CA');
+  await shot('12c-settings-french');
+  await page.getByTestId('language').getByRole('button', { name: 'Español', exact: true }).click();
+  await page.getByText('Apariencia', { exact: true }).waitFor({ timeout: 5000 });
+  await page.locator('[role="tab"][aria-label="Vuelos"]').first().waitFor({ state: 'attached', timeout: 5000 });
+  await shot('12d-settings-spanish');
+  await page.getByTestId('language').getByRole('button', { name: 'Auto', exact: true }).click();
+  await page.getByText('Appearance', { exact: true }).waitFor({ timeout: 5000 });
+  if (!(await page.evaluate(() => localStorage.getItem('aviant.settings.v1') ?? '')).includes('"language":"system"')) throw new Error('language not saved');
   await tab('Flights');
   await page.locator('[role="tab"][aria-selected="true"]', { hasText: 'Flights' }).waitFor({ timeout: 5000 }).catch(() => { throw new Error('Flights tab should be selected in the glass bar'); });
   // Each flight has its own small share button.
   await page.getByTestId('flight-share').first().click();
   await page.getByTestId('story-card').waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).first().click();
-  step('settings from Profile: Auto follows the sun at the home airport, Dark applies in place, app icon picker; glass tab bar marks the tab; each flight shares');
+  step('settings from Profile: Auto follows the sun at the home airport, Dark applies in place, French and Spanish switch in place, app icon picker; glass tab bar marks the tab; each flight shares');
 
   // Reviewing held flights: the operator makes us a reviewer; we clear another pilot's held flight.
   const env2 = makeEnv(cfg);

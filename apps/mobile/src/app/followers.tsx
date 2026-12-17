@@ -9,6 +9,7 @@ import PilotRowView, { Pill } from '../components/PilotRowView';
 import { Card, Column, ErrorText, Loading, P, Screen, Section, TopBar } from '../components/ui';
 import { answerRequest, followers, followRequests, removeFollower, type PilotRow } from '../lib/social';
 import { space } from '../theme';
+import { t } from '../lib/i18n';
 
 export default function Followers() {
   const [requests, setRequests] = useState<PilotRow[] | null>(null);
@@ -22,28 +23,28 @@ export default function Followers() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
   return (
     <Screen>
-      <TopBar title="Followers" onBack={back} />
+      <TopBar title={t('Followers')} onBack={back} />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           {!requests ? <Loading /> : (
             <>
-              <Section title={`Requests (${requests.length})`}>
+              <Section title={t('Requests ({n})', { n: requests.length })}>
                 <Card testID="follow-requests">
                   {requests.length ? requests.map((r) => (
                     <PilotRowView key={r.seed} testID="follow-request" seed={r.seed} name={r.display_name} emblem={r.emblem}>
-                      <Pill testID="approve-request" primary title="Approve" onPress={() => act(() => answerRequest(r.seed, true))} />
-                      <Pill testID="decline-request" title="Decline" onPress={() => act(() => answerRequest(r.seed, false))} />
+                      <Pill testID="approve-request" primary title={t('Approve')} onPress={() => act(() => answerRequest(r.seed, true))} />
+                      <Pill testID="decline-request" title={t('Decline')} onPress={() => act(() => answerRequest(r.seed, false))} />
                     </PilotRowView>
-                  )) : <P muted>No requests.</P>}
+                  )) : <P muted>{t('No requests.')}</P>}
                 </Card>
               </Section>
-              <Section title={`Followers (${list.length})`}>
+              <Section title={t('Followers ({n})', { n: list.length })}>
                 <Card testID="followers">
                   {list.length ? list.map((f) => (
-                    <PilotRowView key={f.seed} seed={f.seed} name={f.display_name} emblem={f.emblem} sub={f.follows_back ? 'You follow each other' : undefined}>
-                      <Pill title="Remove" onPress={() => act(() => removeFollower(f.seed))} />
+                    <PilotRowView key={f.seed} seed={f.seed} name={f.display_name} emblem={f.emblem} sub={f.follows_back ? t('You follow each other') : undefined}>
+                      <Pill title={t('Remove')} onPress={() => act(() => removeFollower(f.seed))} />
                     </PilotRowView>
-                  )) : <P muted>No followers yet.</P>}
+                  )) : <P muted>{t('No followers yet.')}</P>}
                 </Card>
               </Section>
               <View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View>

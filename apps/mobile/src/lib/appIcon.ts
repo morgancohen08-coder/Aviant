@@ -4,6 +4,7 @@
  */
 import { getAppIconName, setAlternateAppIcon, supportsAlternateIcons } from 'expo-alternate-app-icons';
 import icons from '../../app-icons.json';
+import { t } from './i18n';
 
 export type AppIconId = string;
 export const APP_ICONS = icons as { id: string; name: string; bg: string; top: string; bottom: string; cell: string }[];
@@ -21,4 +22,4 @@ export async function setIcon(id: AppIconId) {
 }
 /** Nothing to restore: the phone remembers the icon itself. */
 export function restoreIcon() { /* native keeps it */ }
-export const iconNote = (): string | null => (canChangeIcon() ? null : 'Works in the installed app only.');
+export const iconNote = (): string | null => (canChangeIcon() ? null : t('Works in the installed app only.'));

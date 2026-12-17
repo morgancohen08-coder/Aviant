@@ -18,6 +18,7 @@ import Emblem from './Emblem';
 import FlightSketch from './FlightSketch';
 import PostShare from './PostShare';
 import { Button, ErrorText, Field, Icon } from './ui';
+import { t, tMaybe } from '../lib/i18n';
 
 export default function PostCard({ post, onChanged, openable = true, onComment }: { post: Post; onChanged?: () => void; openable?: boolean; onComment?: () => void }) {
   const [width, setWidth] = useState(0);
@@ -41,7 +42,7 @@ export default function PostCard({ post, onChanged, openable = true, onComment }
     likePost(post.id, on).catch(() => setLike(was));
   };
   const emblem = emblemOrDefault(post.emblem, post.seed);
-  const title = titleLabel(post.title_id);
+  const title = tMaybe(titleLabel(post.title_id));
   useEffect(() => {
     if (post.photos.length) photoUrls(post.photos.map((p) => p.path)).then(setUrls).catch(() => {});
   }, [post.id]);
@@ -57,21 +58,21 @@ export default function PostCard({ post, onChanged, openable = true, onComment }
   return (
     <View testID="post" onLayout={onLayout} style={{ backgroundColor: colors.card, borderRadius: radius.card, marginHorizontal: space.lg, marginTop: space.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${post.display_name}'s profile`} onPress={profile} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('{name}\'s profile', { name: post.display_name })} onPress={profile} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1 }}>
           <Emblem emblem={emblem} name={post.display_name} size={40} />
           <View style={{ flex: 1 }}>
             <Text testID="post-author" numberOfLines={1} style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{post.display_name}</Text>
             <Text numberOfLines={1} style={[type.small, { color: colors.muted }]}>{[title, ago(post.published_at)].filter(Boolean).join(' · ')}</Text>
           </View>
         </Pressable>
-        <Pressable testID="post-menu" accessibilityRole="button" accessibilityLabel="Post options" hitSlop={12} onPress={() => setMenu(true)} style={{ padding: 10 }}>
+        <Pressable testID="post-menu" accessibilityRole="button" accessibilityLabel={t('Post options')} hitSlop={12} onPress={() => setMenu(true)} style={{ padding: 10 }}>
           <Icon name="ellipsis-horizontal" color={colors.muted} />
         </Pressable>
       </View>
       {post.hidden ? (
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center', marginHorizontal: space.md, marginBottom: space.sm, padding: space.md, borderRadius: 12, backgroundColor: colors.raised }}>
           <Icon name="eye-off-outline" size={18} color={colors.warn} />
-          <Text style={{ color: colors.text, flex: 1 }}>Hidden from others while we review a report.</Text>
+          <Text style={{ color: colors.text, flex: 1 }}>{t('Hidden from others while we review a report.')}</Text>
         </View>
       ) : null}
 
@@ -95,7 +96,7 @@ export default function PostCard({ post, onChanged, openable = true, onComment }
         </View>
       ) : null}
 
-      <Pressable onPress={open} accessibilityRole={openable ? 'button' : undefined} accessibilityLabel={openable ? 'Open post' : undefined}
+      <Pressable onPress={open} accessibilityRole={openable ? 'button' : undefined} accessibilityLabel={openable ? t('Open post') : undefined}
         style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
         {post.show_map && post.cells?.length ? (
           <View style={{ borderRadius: 14, backgroundColor: colors.raised, overflow: 'hidden' }}>
@@ -105,28 +106,28 @@ export default function PostCard({ post, onChanged, openable = true, onComment }
         <View style={{ flex: 1, gap: 4 }}>
           {post.show_map && f.airports?.length ? <Text testID="post-route" numberOfLines={1} style={{ fontWeight: '800', fontSize: 15, color: colors.accent }}>{f.airports.join(' → ')}</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: 4 }}>
-            {nm !== null ? <Num value={`${nm} NM`} label="distance" /> : null}
-            {f.airborne_sec ? <Num value={aloft(f.airborne_sec)} label="aloft" /> : null}
-            {f.hexes !== null ? <Num value={String(f.hexes)} label="hexes" /> : null}
+            {nm !== null ? <Num value={`${nm} NM`} label={t('distance')} /> : null}
+            {f.airborne_sec ? <Num value={aloft(f.airborne_sec)} label={t('aloft')} /> : null}
+            {f.hexes !== null ? <Num value={String(f.hexes)} label={t('hexes')} /> : null}
           </View>
           {f.day ? <Text style={[type.small, { color: colors.muted }]}>Flown {f.day}</Text> : null}
         </View>
       </Pressable>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: space.md, paddingBottom: space.sm }}>
-        <Pressable testID="post-like" accessibilityRole="button" accessibilityLabel={like.on ? 'Unlike' : 'Like'} accessibilityState={{ selected: like.on }}
+        <Pressable testID="post-like" accessibilityRole="button" accessibilityLabel={like.on ? t('Unlike') : t('Like')} accessibilityState={{ selected: like.on }}
           onPress={toggleLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, minHeight: 44 }}>
           <Animated.View style={{ transform: [{ scale: pop }] }}>
             <Ionicons name={like.on ? 'heart' : 'heart-outline'} size={26} color={like.on ? colors.rival : colors.text} />
           </Animated.View>
           {like.n ? <Text testID="post-likes" style={[type.number, { fontWeight: '700', color: colors.text }]}>{compactNumber(like.n)}</Text> : null}
         </Pressable>
-        <Pressable testID="post-comment" accessibilityRole="button" accessibilityLabel={post.comments ? `${post.comments} comments` : 'Comment'}
+        <Pressable testID="post-comment" accessibilityRole="button" accessibilityLabel={post.comments ? `${post.comments} comments` : t('Comment')}
           onPress={() => (onComment ? onComment() : router.push(`/post/${post.id}?comment=1`))} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, minHeight: 44 }}>
           <Ionicons name="chatbubble-outline" size={24} color={colors.text} />
           {post.comments ? <Text testID="post-comments" style={[type.number, { fontWeight: '700', color: colors.text }]}>{compactNumber(post.comments)}</Text> : null}
         </Pressable>
-        <Pressable testID="post-share-button" accessibilityRole="button" accessibilityLabel="Share post" onPress={() => setSharing(true)}
+        <Pressable testID="post-share-button" accessibilityRole="button" accessibilityLabel={t('Share post')} onPress={() => setSharing(true)}
           style={{ paddingVertical: 8, minHeight: 44, justifyContent: 'center' }}>
           <Ionicons name="paper-plane-outline" size={24} color={colors.text} />
         </Pressable>
@@ -162,29 +163,29 @@ function PostMenu({ post, onClose, onChanged }: { post: Post; onClose: () => voi
   };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
+      <Pressable accessibilityLabel={t('Close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
         <Pressable testID="post-actions" onPress={() => {}} style={{ width: '100%', maxWidth: 520, backgroundColor: colors.card, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, padding: 20, gap: 10 }}>
           {done ? (
             <>
               <Text testID="post-actions-done" style={{ color: colors.text, fontSize: 15 }}>{done}</Text>
-              <Button title="Done" onPress={onClose} />
+              <Button title={t('Done')} onPress={onClose} />
             </>
           ) : post.is_mine ? (
             <>
-              <Button testID="edit-post" icon="create-outline" kind="plain" title="Edit caption" onPress={() => { onClose(); router.push(`/post/new?edit=${post.id}`); }} />
+              <Button testID="edit-post" icon="create-outline" kind="plain" title={t('Edit caption')} onPress={() => { onClose(); router.push(`/post/new?edit=${post.id}`); }} />
               {confirm
-                ? <Button testID="confirm-delete-post" icon="trash" kind="danger" title="Delete for good" onPress={() => run(() => deletePost(post.id), 'Post deleted.', true)} disabled={busy} />
-                : <Button testID="delete-post" icon="trash-outline" kind="danger" title="Delete post" onPress={() => setConfirm(true)} />}
-              <Button title="Cancel" kind="plain" onPress={onClose} />
+                ? <Button testID="confirm-delete-post" icon="trash" kind="danger" title={t('Delete for good')} onPress={() => run(() => deletePost(post.id), t('Post deleted.'), true)} disabled={busy} />
+                : <Button testID="delete-post" icon="trash-outline" kind="danger" title={t('Delete post')} onPress={() => setConfirm(true)} />}
+              <Button title={t('Cancel')} kind="plain" onPress={onClose} />
               <ErrorText>{error}</ErrorText>
             </>
           ) : (
             <>
-              <Button icon="person-circle-outline" title="View profile" onPress={() => { onClose(); router.push(`/pilot/${post.seed}`); }} />
-              <Field label="Anything we should know? (optional)" value={note} onChangeText={setNote} maxLength={500} />
-              <Button testID="report-post" icon="flag-outline" kind="plain" title="Report post" onPress={() => run(() => reportPost(post.id, note), 'Thanks. We\'ll look at it. The pilot isn\'t told who reported them.')} disabled={busy} />
+              <Button icon="person-circle-outline" title={t('View profile')} onPress={() => { onClose(); router.push(`/pilot/${post.seed}`); }} />
+              <Field label={t('Anything we should know? (optional)')} value={note} onChangeText={setNote} maxLength={500} />
+              <Button testID="report-post" icon="flag-outline" kind="plain" title={t('Report post')} onPress={() => run(() => reportPost(post.id, note), t("Thanks. We'll look at it. The pilot isn't told who reported them."))} disabled={busy} />
               <Button testID="block-from-post" icon="eye-off-outline" kind="plain" title={`Block ${post.display_name}`} onPress={() => run(() => setBlocked(post.seed, true), `${post.display_name} is blocked: you won't see each other's posts. Undo it in Profile › Blocked pilots.`, true)} disabled={busy} />
-              <Button title="Cancel" kind="plain" onPress={onClose} />
+              <Button title={t('Cancel')} kind="plain" onPress={onClose} />
               <ErrorText>{error}</ErrorText>
             </>
           )}

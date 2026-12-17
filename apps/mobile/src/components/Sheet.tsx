@@ -13,6 +13,7 @@ import { Animated, Platform, Pressable, Text, View, useWindowDimensions } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SPRING, useSolid, useStill } from '../lib/motion';
 import { colors, scheme, space, type } from '../theme';
+import { t } from '../lib/i18n';
 
 /** The dim over the blur; MapMenu uses the same. */
 export const veilTint = () => (scheme === 'dark' ? 'rgba(6,10,22,0.55)' : 'rgba(14,21,38,0.28)');
@@ -35,7 +36,7 @@ export function Veil({ onPress, testID, opacity }: { onPress?: () => void; testI
       ? <View style={[fill, { backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as object]} />
       : <BlurView intensity={25} tint={scheme === 'dark' ? 'dark' : 'light'} style={fill} />;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel="Close" onPress={onPress} style={fill}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={t('Close')} onPress={onPress} style={fill}>
       <Animated.View style={[fill, { opacity: opacity ?? 1 }]}>
         {blur}
         <View style={[fill, { backgroundColor: solid ? (scheme === 'dark' ? 'rgba(6,10,22,0.8)' : 'rgba(14,21,38,0.5)') : veilTint() }]} />
@@ -49,11 +50,11 @@ export default function Sheet({ title, children, testID }: { title: string; chil
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const still = useStill();
-  const t = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const anim = useRef(new Animated.Value(still ? 1 : 0)).current;
   useEffect(() => {
-    if (still) { t.setValue(1); return; }
-    Animated.spring(t, { ...SPRING, toValue: 1 }).start();
-  }, [still, t]);
+    if (still) { anim.setValue(1); return; }
+    Animated.spring(anim, { ...SPRING, toValue: 1 }).start();
+  }, [still, anim]);
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
       <Veil testID="sheet-veil" onPress={close} />
@@ -63,11 +64,11 @@ export default function Sheet({ title, children, testID }: { title: string; chil
         maxWidth: 720, marginHorizontal: 'auto',
         backgroundColor: colors.bg, borderRadius: 28, overflow: 'hidden',
         shadowColor: '#0B1430', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 16,
-        opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
+        opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
       }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm }}>
           <Text style={[type.h, { color: colors.text, flex: 1, fontWeight: '800' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
-          <Pressable testID="sheet-close" accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={12} style={{ padding: 8 }}>
+          <Pressable testID="sheet-close" accessibilityRole="button" accessibilityLabel={t('Close')} onPress={close} hitSlop={12} style={{ padding: 8 }}>
             <Ionicons name="close-circle" size={28} color={colors.muted} />
           </Pressable>
         </View>

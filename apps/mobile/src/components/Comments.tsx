@@ -13,6 +13,7 @@ import { addComment, ago, deleteComment, loadComments, MAX_COMMENT, reportCommen
 import { colors, radius, space, type } from '../theme';
 import Emblem from './Emblem';
 import { Button, ErrorText, Field } from './ui';
+import { t } from '../lib/i18n';
 
 export interface CommentsHandle { focus: () => void }
 
@@ -40,7 +41,7 @@ const Comments = forwardRef<CommentsHandle, { postId: string; onCount?: (n: numb
 
   return (
     <View testID="comments" style={{ marginHorizontal: space.lg, marginTop: space.lg, padding: space.md, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: space.sm }}>Comments</Text>
+      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: space.sm }}>{t('Comments')}</Text>
       {list === null ? null : list.length ? list.map((c) => (
         <View key={c.id} testID="comment" style={{ flexDirection: 'row', gap: space.md, paddingVertical: space.sm }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${c.name}'s profile`} onPress={() => router.push(`/pilot/${c.seed}`)}>
@@ -53,17 +54,17 @@ const Comments = forwardRef<CommentsHandle, { postId: string; onCount?: (n: numb
             </Text>
             <Text style={[type.small, { color: colors.muted }]}>{ago(c.at)}</Text>
           </View>
-          <Pressable testID="comment-menu" accessibilityRole="button" accessibilityLabel="Comment options" onPress={() => setPicked(c)} style={{ padding: 10, margin: -6 }}>
+          <Pressable testID="comment-menu" accessibilityRole="button" accessibilityLabel={t('Comment options')} onPress={() => setPicked(c)} style={{ padding: 10, margin: -6 }}>
             <Ionicons name="ellipsis-horizontal" size={16} color={colors.muted} />
           </Pressable>
         </View>
-      )) : <Text style={{ color: colors.muted, paddingVertical: space.sm }}>No comments yet.</Text>}
+      )) : <Text style={{ color: colors.muted, paddingVertical: space.sm }}>{t('No comments yet.')}</Text>}
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginTop: space.sm }}>
-        <TextInput ref={input} testID="comment-input" accessibilityLabel="Add a comment" placeholder="Add a comment" placeholderTextColor={colors.muted}
+        <TextInput ref={input} testID="comment-input" accessibilityLabel={t('Add a comment')} placeholder={t('Add a comment')} placeholderTextColor={colors.muted}
           value={text} onChangeText={setText} maxLength={MAX_COMMENT} multiline onSubmitEditing={send} blurOnSubmit
           style={{ flex: 1, minHeight: 44, maxHeight: 120, borderWidth: 1.5, borderColor: colors.line, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16, color: colors.text, backgroundColor: colors.raised }} />
-        <Pressable testID="comment-send" accessibilityRole="button" accessibilityLabel="Post comment" disabled={!text.trim() || busy} onPress={send}
+        <Pressable testID="comment-send" accessibilityRole="button" accessibilityLabel={t('Post comment')} disabled={!text.trim() || busy} onPress={send}
           style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, opacity: !text.trim() || busy ? 0.45 : pressed ? 0.8 : 1 })}>
           <Ionicons name="arrow-up" size={22} color={colors.accentText} />
         </Pressable>
@@ -82,29 +83,29 @@ function CommentActions({ c, onClose, onDeleted }: { c: PostComment; onClose: ()
   const [confirm, setConfirm] = useState(false);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
+      <Pressable accessibilityLabel={t('Close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.55)', justifyContent: 'flex-end', alignItems: 'center' }}>
         <Pressable testID="comment-actions" onPress={() => {}} style={{ width: '100%', maxWidth: 520, backgroundColor: colors.card, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, padding: 20, gap: 10 }}>
           {done ? (
             <>
               <Text testID="comment-reported" style={{ color: colors.text, fontSize: 15 }}>{done}</Text>
-              <Button title="Done" onPress={onClose} />
+              <Button title={t('Done')} onPress={onClose} />
             </>
           ) : (
             <>
               {c.can_delete ? (confirm
-                ? <Button testID="confirm-delete-comment" icon="trash" kind="danger" title="Delete for good"
+                ? <Button testID="confirm-delete-comment" icon="trash" kind="danger" title={t('Delete for good')}
                     onPress={() => deleteComment(c.id).then(onDeleted, (e) => setError((e as Error).message))} />
-                : <Button testID="delete-comment" icon="trash-outline" kind="danger" title="Delete comment" onPress={() => setConfirm(true)} />) : null}
+                : <Button testID="delete-comment" icon="trash-outline" kind="danger" title={t('Delete comment')} onPress={() => setConfirm(true)} />) : null}
               {!c.mine ? (
                 <>
-                  <Field label="Anything we should know? (optional)" value={note} onChangeText={setNote} maxLength={500} />
-                  <Button testID="report-comment" icon="flag-outline" kind="plain" title="Report comment" onPress={async () => {
+                  <Field label={t('Anything we should know? (optional)')} value={note} onChangeText={setNote} maxLength={500} />
+                  <Button testID="report-comment" icon="flag-outline" kind="plain" title={t('Report comment')} onPress={async () => {
                     const e = await reportComment(c.id, note);
-                    if (e) setError(e); else setDone('Thanks. We\'ll look at it. The pilot isn\'t told who reported them.');
+                    if (e) setError(e); else setDone(t("Thanks. We'll look at it. The pilot isn't told who reported them."));
                   }} />
                 </>
               ) : null}
-              <Button title="Cancel" kind="plain" onPress={onClose} />
+              <Button title={t('Cancel')} kind="plain" onPress={onClose} />
               <ErrorText>{error}</ErrorText>
             </>
           )}

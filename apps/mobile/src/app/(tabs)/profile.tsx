@@ -18,9 +18,11 @@ import Emblem from '../../components/Emblem';
 import ShareStory from '../../components/ShareStory';
 import type { Story } from '../../components/StoryCard';
 import Stamp from '../../components/Stamp';
+import { gameName, localMilestone } from '../../lib/gameText';
 import { useMyPilot } from '../../lib/pilot';
 import { Button, Card, Chip, Column, ErrorText, Field, H, Icon, P, Screen, Section, type IconName } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
+import { t, tn } from '../../lib/i18n';
 
 interface ClubRow { team_name: string; code: string; member_name: string; is_me: boolean; counts_from: string }
 interface StampRow { airport_ident: string; first_time: string; airports: { name: string } | null }
@@ -53,7 +55,7 @@ export default function Profile() {
   const [stamps, setStamps] = useState<StampRow[]>([]);
   const [showAll, setShowAll] = useState(false);
   const pilot = useMyPilot();
-  const all = stats ? milestones(stats) : [];
+  const all = stats ? milestones(stats).map(localMilestone) : [];
   const earned = all.filter((m) => m.earned);
   const unlocked = stats ? unlockedRewards(stats) : new Set<string>();
   // Locked ones closest to done come first, like an achievements list.
@@ -116,13 +118,13 @@ export default function Profile() {
   const saveName = async () => {
     setNameError('');
     const next = draftName.trim();
-    if (next.length < 2) { setNameError('Display names need at least 2 characters.'); return; }
+    if (next.length < 2) { setNameError(t('Display names need at least 2 characters.')); return; }
     const { data: u } = await supabase.auth.getUser();
     const { error: e } = await supabase.from('profiles').update({ display_name: next }).eq('id', u.user!.id);
     if (e) { setNameError(e.message); return; }
     setName(next); setEditingName(false);
   };
-  const title = titleLabel(wear.title);
+  const title = gameName(titleLabel(wear.title));
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
@@ -131,7 +133,7 @@ export default function Profile() {
         <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
           <Banner testID="profile-banner" frame={wear.frame} colour={colour}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-            <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel="Design your emblem" onPress={() => router.push('/emblem')}>
+            <Pressable testID="edit-emblem" accessibilityRole="button" accessibilityLabel={t('Design your emblem')} onPress={() => router.push('/emblem')}>
               {pilot ? <Emblem emblem={pilot.emblem} name={name || pilot.name} size={104} ring={colors.card} /> : <View style={{ width: 104, height: 104 }} />}
               <View style={{ position: 'absolute', right: -4, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card }}>
                 <Icon name="brush" size={15} color={colors.accentText} />
@@ -139,12 +141,12 @@ export default function Profile() {
             </Pressable>
             {/* Your aircraft, as it flies on your map. */}
             {pilot ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose your aircraft" onPress={() => router.push('/emblem')}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Choose your aircraft')} onPress={() => router.push('/emblem')}>
                 <AircraftAvatar testID="profile-avatar" kind={avatarKind(pilot.emblem)} color={pilot.emblem.color} size={104} heading={20} />
               </Pressable>
             ) : null}
             </View>
-            <Pressable testID="edit-banner" accessibilityRole="button" accessibilityLabel="Edit banner" onPress={() => setEditingBanner(true)} hitSlop={8}
+            <Pressable testID="edit-banner" accessibilityRole="button" accessibilityLabel={t('Edit banner')} onPress={() => setEditingBanner(true)} hitSlop={8}
               style={{ position: 'absolute', top: space.sm, right: space.sm, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.card }}>
               <Icon name="pencil" size={15} color={colors.accentText} />
             </Pressable>
@@ -157,18 +159,18 @@ export default function Profile() {
           {editingName ? (
             <View style={{ alignSelf: 'stretch' }}>
               <Card>
-                <TextInput testID="name-input" accessibilityLabel="Display name" value={draftName} onChangeText={(t) => setDraftName(t.slice(0, 40))} autoFocus autoCorrect={false}
+                <TextInput testID="name-input" accessibilityLabel={t('Display name')} value={draftName} onChangeText={(v) => setDraftName(v.slice(0, 40))} autoFocus autoCorrect={false}
                   onSubmitEditing={saveName} returnKeyType="done"
                   style={{ fontSize: 18, fontWeight: '700', color: colors.text, paddingVertical: space.sm }} />
                 <ErrorText>{nameError}</ErrorText>
                 <View style={{ flexDirection: 'row', gap: space.md }}>
-                  <View style={{ flex: 1 }}><Button title="Cancel" kind="plain" onPress={() => { setEditingName(false); setNameError(''); }} /></View>
-                  <View style={{ flex: 1 }}><Button testID="name-save" title="Save" icon="checkmark" onPress={saveName} /></View>
+                  <View style={{ flex: 1 }}><Button title={t('Cancel')} kind="plain" onPress={() => { setEditingName(false); setNameError(''); }} /></View>
+                  <View style={{ flex: 1 }}><Button testID="name-save" title={t('Save')} icon="checkmark" onPress={saveName} /></View>
                 </View>
               </Card>
             </View>
           ) : (
-            <Pressable testID="profile-name" accessibilityRole="button" accessibilityLabel={`Display name: ${name}. Edit`} onPress={() => { setDraftName(name); setEditingName(true); }}
+            <Pressable testID="profile-name" accessibilityRole="button" accessibilityLabel={t('Display name: {name}. Edit', { name })} onPress={() => { setDraftName(name); setEditingName(true); }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm }}>
               <Text style={[type.title, { color: colors.text, flexShrink: 1, textAlign: 'center' }]}>{name}</Text>
               <Icon name="pencil" size={16} color={colors.muted} />
@@ -177,8 +179,8 @@ export default function Profile() {
           {title ? <Text testID="profile-title" style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: space.xs, letterSpacing: 0.3 }}>{title}</Text> : null}
           {stats || beta ? (
             <View style={{ marginTop: space.md, flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
-              {stats ? <Chip icon="compass" label={`Explorer level ${explorerLevel(stats.hexes).level}`} /> : null}
-              {beta ? <Chip icon="flask" label="Beta tester" /> : null}
+              {stats ? <Chip icon="compass" label={t('Explorer level {n}', { n: explorerLevel(stats.hexes).level })} /> : null}
+              {beta ? <Chip icon="flask" label={t('Beta tester')} /> : null}
             </View>
           ) : null}
           {follows ? <FollowCounts followers={follows.followers} following={follows.following} onPress={() => router.push('/followers')} /> : null}
@@ -188,105 +190,105 @@ export default function Profile() {
         <View style={{ marginHorizontal: space.lg, marginTop: space.md }}>
           {editingBio ? (
             <Card>
-              <TextInput testID="bio-input" accessibilityLabel="Bio" value={draftBio} onChangeText={(t) => setDraftBio(t.slice(0, BIO_MAX))} multiline autoFocus
-                placeholder="Where you fly, what you fly, what you're chasing…" placeholderTextColor={colors.muted}
+              <TextInput testID="bio-input" accessibilityLabel={t('Bio')} value={draftBio} onChangeText={(v) => setDraftBio(v.slice(0, BIO_MAX))} multiline autoFocus
+                placeholder={t("Where you fly, what you fly, what you're chasing…")} placeholderTextColor={colors.muted}
                 style={{ minHeight: 84, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' }} />
               <Text style={[type.small, { color: colors.muted, textAlign: 'right' }]}>{draftBio.length}/{BIO_MAX}</Text>
               <ErrorText>{bioError}</ErrorText>
               <View style={{ flexDirection: 'row', gap: space.md }}>
-                <View style={{ flex: 1 }}><Button title="Cancel" kind="plain" onPress={() => { setEditingBio(false); setBioError(''); }} /></View>
-                <View style={{ flex: 1 }}><Button testID="bio-save" title="Save" icon="checkmark" onPress={saveBio} /></View>
+                <View style={{ flex: 1 }}><Button title={t('Cancel')} kind="plain" onPress={() => { setEditingBio(false); setBioError(''); }} /></View>
+                <View style={{ flex: 1 }}><Button testID="bio-save" title={t('Save')} icon="checkmark" onPress={saveBio} /></View>
               </View>
             </Card>
           ) : (
-            <Pressable testID="bio" accessibilityRole="button" accessibilityLabel={bio ? `Bio: ${bio}. Edit` : 'Add a bio'} onPress={() => { setDraftBio(bio); setEditingBio(true); }}
+            <Pressable testID="bio" accessibilityRole="button" accessibilityLabel={bio ? t('Bio: {bio}. Edit', { bio }) : t('Add a bio')} onPress={() => { setDraftBio(bio); setEditingBio(true); }}
               style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.sm }}>
-              <Text style={{ fontSize: 15, lineHeight: 21, color: bio ? colors.text : colors.accent, fontWeight: bio ? '500' : '700', textAlign: 'center', flexShrink: 1 }}>{bio || 'Add a bio'}</Text>
+              <Text style={{ fontSize: 15, lineHeight: 21, color: bio ? colors.text : colors.accent, fontWeight: bio ? '500' : '700', textAlign: 'center', flexShrink: 1 }}>{bio || t('Add a bio')}</Text>
               <Icon name="pencil" size={14} color={colors.muted} />
             </Pressable>
           )}
         </View>
 
         {stats ? (
-          <Section title="Your totals">
+          <Section title={t('Your totals')}>
             <Card testID="lifetime-stats">
               <ExplorerLevel hexes={stats.hexes} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                <Total icon="airplane" value={nf(stats.flights)} label={stats.flights === 1 ? 'flight' : 'flights'} />
-                <Total icon="grid" value={nf(stats.hexes)} label="hexes" />
-                <Total icon="ribbon" value={nf(stats.airports)} label={stats.airports === 1 ? 'airport' : 'airports'} />
-                <Total icon="navigate" value={nf(Math.round(stats.km / 1.852))} label="NM flown" />
-                <Total icon="time" value={String(stats.hours ?? 0)} label="hours aloft" />
-                <Total icon="sunny" value={nf(stats.days_flown ?? 0)} label={stats.days_flown === 1 ? 'day flown' : 'days flown'} />
-                <Total icon="calendar" value={nf(stats.months_flown)} label={stats.months_flown === 1 ? 'month flown' : 'months flown'} />
-                <Total icon="flag" value={nf(stats.takeovers)} label={stats.takeovers === 1 ? 'takeover' : 'takeovers'} />
-                <Total icon="map" value={nf(stats.regions)} label={stats.regions === 1 ? 'region' : 'regions'} />
-                <Total icon="people" value={nf(stats.crew_flights)} label="as crew" />
+                <Total icon="airplane" value={nf(stats.flights)} label={tn(stats.flights, 'flight', 'flights')} />
+                <Total icon="grid" value={nf(stats.hexes)} label={t('hexes')} />
+                <Total icon="ribbon" value={nf(stats.airports)} label={tn(stats.airports, 'airport', 'airports')} />
+                <Total icon="navigate" value={nf(Math.round(stats.km / 1.852))} label={t('NM flown')} />
+                <Total icon="time" value={String(stats.hours ?? 0)} label={t('hours aloft')} />
+                <Total icon="sunny" value={nf(stats.days_flown ?? 0)} label={tn(stats.days_flown ?? 0, 'day flown', 'days flown')} />
+                <Total icon="calendar" value={nf(stats.months_flown)} label={tn(stats.months_flown, 'month flown', 'months flown')} />
+                <Total icon="flag" value={nf(stats.takeovers)} label={tn(stats.takeovers, 'takeover', 'takeovers')} />
+                <Total icon="map" value={nf(stats.regions)} label={tn(stats.regions, 'region', 'regions')} />
+                <Total icon="people" value={nf(stats.crew_flights)} label={t('as crew')} />
               </View>
-              <Button testID="open-my-hexes" title="My hexes this month" icon="stats-chart" kind="plain" onPress={() => router.push('/my-hexes')} />
+              <Button testID="open-my-hexes" title={t('My hexes this month')} icon="stats-chart" kind="plain" onPress={() => router.push('/my-hexes')} />
             </Card>
           </Section>
         ) : null}
 
         {stats ? (
-          <Section title="Milestones" right={<Text testID="milestones-count" style={{ color: colors.muted, fontWeight: '700' }}>{earned.length} of {all.length}</Text>}>
+          <Section title={t('Milestones')} right={<Text testID="milestones-count" style={{ color: colors.muted, fontWeight: '700' }}>{t('{n} of {total}', { n: earned.length, total: all.length })}</Text>}>
             <Card testID="milestones">
               <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.line, marginBottom: space.md }}>
                 <View style={{ height: 8, borderRadius: 4, width: `${Math.round((earned.length / Math.max(1, all.length)) * 100)}%`, backgroundColor: colors.accent }} />
               </View>
               {listed.map((m) => <Achievement key={m.id} m={m} share={m.earned && pilot ? {
-                kind: 'milestone', kicker: 'Milestone unlocked', headline: m.title.length > 14 ? '★' : m.title, subtitle: m.title.length > 14 ? m.title : m.goal,
-                stats: [{ label: 'hexes', value: String(stats.hexes) }, { label: 'airports', value: String(stats.airports) }, { label: 'flights', value: String(stats.flights) }],
+                kind: 'milestone', kicker: t('Milestone unlocked'), headline: m.title.length > 14 ? '★' : m.title, subtitle: m.title.length > 14 ? m.title : m.goal,
+                stats: [{ label: t('hexes'), value: String(stats.hexes) }, { label: t('airports'), value: String(stats.airports) }, { label: t('flights'), value: String(stats.flights) }],
                 pilot,
               } : null} />)}
-              <Button testID="milestones-all" title={showAll ? 'Show fewer' : `Show all ${all.length}`} kind="plain" onPress={() => setShowAll((v) => !v)} />
+              <Button testID="milestones-all" title={showAll ? t('Show fewer') : t('Show all {n}', { n: all.length })} kind="plain" onPress={() => setShowAll((v) => !v)} />
             </Card>
           </Section>
         ) : null}
 
         {stats ? (
-          <Section title="Title">
+          <Section title={t('Title')}>
             <Card testID="wear">
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                <Pick label="None" on={!wear.title} onPress={() => equip({ ...wear, title: null })} />
-                {TITLES.map((t) => <Pick key={t.id} testID={`title-${t.id}`} label={t.label} level={t.level} on={wear.title === t.id} locked={!unlocked.has(t.id)} hint={`explorer level ${t.level}`} onPress={() => equip({ ...wear, title: t.id })} />)}
+                <Pick label={t('None')} on={!wear.title} onPress={() => equip({ ...wear, title: null })} />
+                {TITLES.map((ti) => <Pick key={ti.id} testID={`title-${ti.id}`} label={gameName(ti.label)} level={ti.level} on={wear.title === ti.id} locked={!unlocked.has(ti.id)} hint={t('explorer level {n}', { n: ti.level })} onPress={() => equip({ ...wear, title: ti.id })} />)}
               </View>
               <ErrorText>{wearError}</ErrorText>
             </Card>
           </Section>
         ) : null}
 
-        <Section title="Passport" right={<Pressable testID="open-passport" accessibilityRole="button" accessibilityLabel="See all stamps" hitSlop={8} style={{ paddingVertical: 8, paddingLeft: 8 }} onPress={() => router.push('/airports')}><Text style={{ color: colors.accent, fontWeight: '700' }}>See all {stats?.airports ?? ''}</Text></Pressable>}>
+        <Section title={t('Passport')} right={<Pressable testID="open-passport" accessibilityRole="button" accessibilityLabel={t('See all stamps')} hitSlop={8} style={{ paddingVertical: 8, paddingLeft: 8 }} onPress={() => router.push('/airports')}><Text style={{ color: colors.accent, fontWeight: '700' }}>{t('See all {n}', { n: stats?.airports ?? '' }).trim()}</Text></Pressable>}>
           <Card>
             {stamps.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'center' }}>
                 {stamps.map((st) => <Stamp key={st.airport_ident} ident={st.airport_ident} name={st.airports?.name} date={st.first_time.slice(0, 10)} size={130} />)}
               </View>
-            ) : <P muted>No stamps yet.</P>}
+            ) : <P muted>{t('No stamps yet.')}</P>}
           </Card>
         </Section>
 
-        <Section title="Club">
+        <Section title={t('Club')}>
         <Card>
           {club.length ? (
             <>
               <Text testID="club-name" style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{club[0]!.team_name}</Text>
-              <P muted>Club code: <Text testID="club-code" selectable style={{ fontWeight: '700', color: colors.text }}>{club[0]!.code}</Text></P>
+              <P muted>{t('Club code:')} <Text testID="club-code" selectable style={{ fontWeight: '700', color: colors.text }}>{club[0]!.code}</Text></P>
               {club.map((m) => (
                 <Text key={m.member_name + m.counts_from} style={{ fontSize: 15, color: colors.text, marginTop: 4 }}>
-                  {m.member_name}{m.is_me ? ' (you)' : ''}{Date.parse(m.counts_from) > Date.now() ? ` · counts from ${m.counts_from.slice(0, 10)}` : ''}
+                  {m.member_name}{m.is_me ? t(' (you)') : ''}{Date.parse(m.counts_from) > Date.now() ? t(' · counts from {date}', { date: m.counts_from.slice(0, 10) }) : ''}
                 </Text>
               ))}
               {confirmLeave
-                ? <Button testID="leave-club-confirm" title="Yes, leave the club" kind="danger" onPress={() => clubAction(() => supabase.rpc('leave_team'))} />
-                : <Button title="Leave club" kind="plain" onPress={() => setConfirmLeave(true)} />}
+                ? <Button testID="leave-club-confirm" title={t('Yes, leave the club')} kind="danger" onPress={() => clubAction(() => supabase.rpc('leave_team'))} />
+                : <Button title={t('Leave club')} kind="plain" onPress={() => setConfirmLeave(true)} />}
             </>
           ) : (
             <>
-              <Field label="Club code" value={clubCode} onChangeText={setClubCode} autoCapitalize="characters" />
-              <Button testID="join-club" title="Join club" disabled={!clubCode.trim()} onPress={() => clubAction(() => supabase.rpc('join_team', { p_code: clubCode }))} />
-              <Field label="Or start a club: name" value={clubName} onChangeText={setClubName} />
-              <Button testID="create-club" title="Start club" kind="plain" disabled={!clubName.trim()} onPress={() => clubAction(() => supabase.rpc('create_team', { p_name: clubName }))} />
+              <Field label={t('Club code')} value={clubCode} onChangeText={setClubCode} autoCapitalize="characters" />
+              <Button testID="join-club" title={t('Join club')} disabled={!clubCode.trim()} onPress={() => clubAction(() => supabase.rpc('join_team', { p_code: clubCode }))} />
+              <Field label={t('Or start a club: name')} value={clubName} onChangeText={setClubName} />
+              <Button testID="create-club" title={t('Start club')} kind="plain" disabled={!clubName.trim()} onPress={() => clubAction(() => supabase.rpc('create_team', { p_name: clubName }))} />
             </>
           )}
           <ErrorText>{clubError}</ErrorText>
@@ -329,28 +331,28 @@ function Achievement({ m, share }: { m: Milestone; share: Story | null }) {
         ) : null}
         {rewards.map((r) => (
           <Text key={r.id} style={{ fontSize: 12, fontWeight: '700', color: colors.accent, marginTop: 4 }}>
-            {r.kind === 'title' ? 'Title' : r.kind === 'colour' ? 'Banner colour' : 'Banner design'}: {r.label}
+            {r.kind === 'title' ? t('Title') : r.kind === 'colour' ? t('Banner colour') : t('Banner design')}: {gameName(r.label)}
           </Text>
         ))}
       </View>
-      {share ? <ShareStory compact testID="milestone-share" label={`Share "${m.title}"`} story={share} /> : null}
+      {share ? <ShareStory compact testID="milestone-share" label={t('Share "{title}"', { title: m.title })} story={share} /> : null}
     </View>
   );
 }
 
 /** For screen readers: which milestone opens a locked banner. */
 const MILESTONE_TITLES = new Map(milestones({ flights: 0, hexes: 0, airports: 0, months_flown: 0, km: 0, takeovers: 0, regions: 0, crew_flights: 0, in_club: false }).map((m) => [m.id, m.title]));
-const lockHint = (milestone: string) => MILESTONE_TITLES.get(milestone);
+const lockHint = (milestone: string) => gameName(MILESTONE_TITLES.get(milestone));
 
 function Pick({ label, on, locked, onPress, testID, swatch, hint, level }: { label: string; on: boolean; locked?: boolean; onPress: () => void; testID?: string; swatch?: [string, string]; hint?: string; level?: number }) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={locked ? `${label} (locked${hint ? `, unlocks with ${hint}` : ''})` : label} accessibilityState={{ selected: on, disabled: !!locked }} aria-selected={on} disabled={locked} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={locked ? (hint ? t('{label} (locked, unlocks with {hint})', { label, hint }) : t('{label} (locked)', { label })) : label} accessibilityState={{ selected: on, disabled: !!locked }} aria-selected={on} disabled={locked} onPress={onPress}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1.5,
         borderColor: on ? colors.accent : colors.line, backgroundColor: on ? colors.accentSoft : colors.card, opacity: locked ? 0.45 : 1 }}>
       {swatch ? <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: swatch[0], borderWidth: 3, borderColor: swatch[1] }} /> : null}
       {locked ? <Icon name="lock-closed" size={12} color={colors.muted} /> : null}
       <Text style={{ fontWeight: '700', color: on ? colors.accent : colors.text }}>{label}</Text>
-      {level ? <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted }}>Lv {level}</Text> : null}
+      {level ? <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted }}>{t('Lv {n}', { n: level })}</Text> : null}
     </Pressable>
   );
 }
@@ -360,14 +362,14 @@ function ExplorerLevel({ hexes }: { hexes: number }) {
   const lvl = explorerLevel(hexes);
   const upcoming = nextTitle(lvl.level);
   return (
-    <View testID="explorer-level" accessible accessibilityLabel={`Explorer level ${lvl.level}, ${lvl.next - hexes} new hexes to level ${lvl.level + 1}`}
+    <View testID="explorer-level" accessible accessibilityLabel={t('Explorer level {n}, {left} new hexes to level {next}', { n: lvl.level, left: lvl.next - hexes, next: lvl.level + 1 })}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.md }}>
       <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: colors.accentText, fontSize: 14, fontWeight: '900' }}>{lvl.level}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{lvl.next - hexes} new hexes to level {lvl.level + 1}</Text>
-        {upcoming ? <Text testID="next-title" style={{ fontSize: 13, fontWeight: '700', color: colors.accent, marginTop: 2 }}>{upcoming.label} at level {upcoming.level}</Text> : null}
+        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{t('{left} new hexes to level {next}', { left: lvl.next - hexes, next: lvl.level + 1 })}</Text>
+        {upcoming ? <Text testID="next-title" style={{ fontSize: 13, fontWeight: '700', color: colors.accent, marginTop: 2 }}>{t('{title} at level {n}', { title: gameName(upcoming.label), n: upcoming.level })}</Text> : null}
         <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 5 }}>
           <View style={{ height: 4, borderRadius: 2, width: `${Math.round(lvl.progress * 100)}%`, backgroundColor: colors.accent }} />
         </View>

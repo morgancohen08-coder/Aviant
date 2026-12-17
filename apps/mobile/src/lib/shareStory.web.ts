@@ -3,6 +3,7 @@
  * share files (phones), open the share sheet; otherwise download the image.
  */
 import type { RefObject } from 'react';
+import { t } from './i18n';
 
 export async function renderStoryPng(svg: SVGSVGElement): Promise<Blob> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -16,7 +17,7 @@ export async function renderStoryPng(svg: SVGSVGElement): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = 1080; canvas.height = 1920;
   canvas.getContext('2d')!.drawImage(img, 0, 0, 1080, 1920);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the image'))), 'image/png'));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('Could not make the image')))), 'image/png'));
 }
 
 export async function shareStory(ref: RefObject<unknown>, fileName: string): Promise<'shared' | 'downloaded' | 'unavailable'> {

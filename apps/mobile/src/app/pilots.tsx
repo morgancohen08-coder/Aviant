@@ -11,6 +11,7 @@ import { Card, Column, ErrorText, Icon, P, Section } from '../components/ui';
 import Sheet from '../components/Sheet';
 import { supabase } from '../lib/supabase';
 import { colors, radius, space, type } from '../theme';
+import { t, tMaybe, tn } from '../lib/i18n';
 
 interface PilotRow { seed: string; display_name: string; emblem: unknown; title_id: string | null; hexes: number; following?: boolean }
 
@@ -32,25 +33,25 @@ export default function Pilots() {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <Sheet title="Find pilots" testID="pilots-sheet">
+    <Sheet title={t('Find pilots')} testID="pilots-sheet">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.xl }}>
         <Column>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, margin: space.lg, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line }}>
             <Icon name="search" size={18} color={colors.muted} />
-            <TextInput testID="pilot-search" value={q} onChangeText={setQ} placeholder="Search by name" placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none"
-              accessibilityLabel="Search pilots by name" style={{ flex: 1, paddingVertical: 12, fontSize: 16, color: colors.text }} />
+            <TextInput testID="pilot-search" value={q} onChangeText={setQ} placeholder={t('Search by name')} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none"
+              accessibilityLabel={t('Search pilots by name')} style={{ flex: 1, paddingVertical: 12, fontSize: 16, color: colors.text }} />
           </View>
           <ErrorText>{error}</ErrorText>
           {results ? (
-            <Section title="Results">
+            <Section title={t('Results')}>
               <Card>
-                {results.length ? results.map((r) => <Row key={r.seed} r={r} />) : <P muted>No pilots found.</P>}
+                {results.length ? results.map((r) => <Row key={r.seed} r={r} />) : <P muted>{t('No pilots found.')}</P>}
               </Card>
             </Section>
           ) : null}
-          <Section title="Following">
+          <Section title={t('Following')}>
             <Card testID="following">
-              {following.length ? following.map((r) => <Row key={r.seed} r={{ ...r, following: true }} />) : <P muted>Nobody yet.</P>}
+              {following.length ? following.map((r) => <Row key={r.seed} r={{ ...r, following: true }} />) : <P muted>{t('Nobody yet.')}</P>}
             </Card>
           </Section>
         </Column>
@@ -60,14 +61,14 @@ export default function Pilots() {
 }
 
 function Row({ r }: { r: PilotRow }) {
-  const title = titleLabel(r.title_id);
+  const title = tMaybe(titleLabel(r.title_id));
   return (
     <Pressable testID="pilot-result" accessibilityRole="button" accessibilityLabel={`${r.display_name} profile`} onPress={() => router.push(`/pilot/${r.seed}`)}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, opacity: pressed ? 0.7 : 1 })}>
       <Emblem emblem={emblemOrDefault(r.emblem, r.seed)} name={r.display_name} size={42} ring={colors.card} />
       <View style={{ flex: 1 }}>
         <Text style={[type.h, { color: colors.text }]}>{r.display_name}</Text>
-        <Text style={[type.small, { color: colors.muted }]}>{title ? `${title} · ` : ''}{r.hexes} hexes</Text>
+        <Text style={[type.small, { color: colors.muted }]}>{title ? `${title} · ` : ''}{tn(r.hexes, '{n} hex', '{n} hexes')}</Text>
       </View>
       {r.following ? <Icon name="checkmark-circle" size={18} color={colors.accent} /> : null}
       <Icon name="chevron-forward" size={18} color={colors.muted} />

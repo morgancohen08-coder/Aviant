@@ -2,10 +2,11 @@
 import { Text, View } from 'react-native';
 import { Circle, Defs, LinearGradient, Path, Stop, Svg } from 'react-native-svg';
 import { colors } from '../theme';
+import { locale, t } from '../lib/i18n';
 
 export default function Coin({ size = 18 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityLabel="coins">
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityLabel={t('coins')}>
       <Defs>
         <LinearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor="#FFE27A" />
@@ -26,7 +27,7 @@ export function Coins({ amount, size = 16, testID, color }: { amount: number; si
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Coin size={size} />
-      <Text testID={testID} style={{ fontWeight: '800', fontSize: size * 0.95, color: color ?? colors.text, fontVariant: ['tabular-nums'] }}>{amount.toLocaleString('en')}</Text>
+      <Text testID={testID} style={{ fontWeight: '800', fontSize: size * 0.95, color: color ?? colors.text, fontVariant: ['tabular-nums'] }}>{amount.toLocaleString(locale())}</Text>
     </View>
   );
 }

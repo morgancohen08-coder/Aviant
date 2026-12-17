@@ -16,6 +16,7 @@ import { refreshBell } from '../lib/notifications';
 import { ago } from '../lib/posts';
 import { answerRequest, follow, notifications, readNotifications, type Notification } from '../lib/social';
 import { colors, radius, space } from '../theme';
+import { t } from '../lib/i18n';
 
 export default function Notifications() {
   const [list, setList] = useState<Notification[] | null>(null);
@@ -41,16 +42,16 @@ export default function Notifications() {
     : n.kind === 'post_like' && n.post ? `/post/${n.post}`
     : n.kind === 'post_comment' && n.post ? `/post/${n.post}?comment=1`
     : `/pilot/${n.seed}`);
-  const text = (n: Notification) => n.kind === 'follow_request' ? 'asked to follow you.'
-    : n.kind === 'post_like' ? 'liked your post.'
-    : n.kind === 'post_comment' ? (n.preview ? `commented: ${n.preview}` : 'commented on your post.')
-    : n.kind === 'follow_accepted' ? 'approved your follow request.'
-    : n.kind === 'new_follower' ? 'started following you.'
-    : n.preview ?? 'sent you a message.';
+  const text = (n: Notification) => n.kind === 'follow_request' ? t('asked to follow you.')
+    : n.kind === 'post_like' ? t('liked your post.')
+    : n.kind === 'post_comment' ? (n.preview ? t('commented: {text}', { text: n.preview }) : t('commented on your post.'))
+    : n.kind === 'follow_accepted' ? t('approved your follow request.')
+    : n.kind === 'new_follower' ? t('started following you.')
+    : n.preview ?? t('sent you a message.');
 
   return (
     <Screen>
-      <TopBar title="Notifications" onBack={back} />
+      <TopBar title={t('Notifications')} onBack={back} />
       {!list ? <Loading /> : (
         <FlatList
           testID="notifications"
@@ -59,14 +60,14 @@ export default function Notifications() {
           contentContainerStyle={{ paddingBottom: space.xl }}
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
           ListHeaderComponent={error ? <Column><View style={{ marginHorizontal: space.lg }}><ErrorText>{error}</ErrorText></View></Column> : undefined}
-          ListEmptyComponent={<Column><Card testID="notifications-empty"><P muted>No notifications yet.</P></Card></Column>}
+          ListEmptyComponent={<Column><Card testID="notifications-empty"><P muted>{t('No notifications yet.')}</P></Card></Column>}
           renderItem={({ item: n }) => {
             const unread = !n.read;
             return (
               <Column>
                 <View testID={`notification-${n.kind}`} style={{ marginHorizontal: space.lg, marginTop: space.sm, paddingVertical: space.sm, paddingHorizontal: space.md,
                   borderRadius: radius.card, backgroundColor: unread ? colors.raised : colors.card, borderWidth: 1, borderColor: colors.line }}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`${n.display_name}${n.group ? ` in ${n.group}` : ''} ${text(n)}`} onPress={() => open(n)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${n.display_name}${n.group ? t(' in {group}', { group: n.group }) : ''} ${text(n)}`} onPress={() => open(n)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                     <View>
                       <Emblem emblem={emblemOrDefault(n.emblem, n.seed)} name={n.display_name} size={42} />
                       {n.kind === 'message' || n.kind === 'post_like' || n.kind === 'post_comment' ? (
@@ -78,7 +79,7 @@ export default function Notifications() {
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={2} style={{ color: colors.text, fontSize: 15, lineHeight: 20 }}>
                         <Text style={{ fontWeight: '800' }}>{n.display_name}</Text>
-                        {n.group ? <>{' in '}<Text style={{ fontWeight: '800' }}>{n.group}</Text></> : null}{n.kind === 'message' ? ': ' : ' '}
+                        {n.group ? <>{t(' in ')}<Text style={{ fontWeight: '800' }}>{n.group}</Text></> : null}{n.kind === 'message' ? ': ' : ' '}
                         <Text style={{ fontWeight: unread && n.kind === 'message' ? '700' : '400' }}>{text(n)}</Text>
                       </Text>
                       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{ago(n.at)}</Text>
@@ -90,10 +91,10 @@ export default function Notifications() {
                       <View style={{ flexDirection: 'row', gap: space.sm, marginLeft: 42 + space.md, marginTop: 6 }}>
                         {n.kind === 'follow_request' ? (
                           <>
-                            <Pill testID="notification-approve" primary title="Approve" onPress={() => act(n.id, () => answerRequest(n.seed, true), 'Approved')} />
-                            <Pill testID="notification-decline" title="Decline" onPress={() => act(n.id, () => answerRequest(n.seed, false), 'Declined')} />
+                            <Pill testID="notification-approve" primary title={t('Approve')} onPress={() => act(n.id, () => answerRequest(n.seed, true), t('Approved'))} />
+                            <Pill testID="notification-decline" title={t('Decline')} onPress={() => act(n.id, () => answerRequest(n.seed, false), t('Declined'))} />
                           </>
-                        ) : <Pill testID="notification-follow-back" primary title="Follow back" onPress={() => act(n.id, () => follow(n.seed, true), 'Done')} />}
+                        ) : <Pill testID="notification-follow-back" primary title={t('Follow back')} onPress={() => act(n.id, () => follow(n.seed, true), t('Done'))} />}
                       </View>
                     ) : null}
                 </View>

@@ -20,6 +20,7 @@ import { loadPosts, type Post } from '../../lib/posts';
 import { Button, Card, Chip, Column, ErrorText, Icon, Loading, P, Screen, Section, TopBar, type IconName } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { colors, space, type } from '../../theme';
+import { locale, t, tMaybe, tn } from '../../lib/i18n';
 
 interface PublicProfile {
   bio?: string;
@@ -60,9 +61,9 @@ export default function PilotProfile() {
     if (e) { setP(before); setError(e.message); return; }
     load();
   };
-  if (!p) return <Screen><TopBar title="Pilot" onBack={back} />{error ? <Card><Icon name="lock-closed" color={colors.muted} /><P muted>{error}</P></Card> : <Loading />}</Screen>;
+  if (!p) return <Screen><TopBar title={t('Pilot')} onBack={back} />{error ? <Card><Icon name="lock-closed" color={colors.muted} /><P muted>{error}</P></Card> : <Loading />}</Screen>;
   const emblem = emblemOrDefault(p.emblem, p.seed);
-  const title = titleLabel(p.title_id);
+  const title = tMaybe(titleLabel(p.title_id));
   const c = p.counts;
   return (
     <Screen>
@@ -82,12 +83,12 @@ export default function PilotProfile() {
             {title ? <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15, marginTop: space.xs }}>{title}</Text> : null}
             {p.bio ? <Text testID="public-bio" style={{ fontSize: 15, lineHeight: 21, color: colors.text, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.md }}>{p.bio}</Text> : null}
             <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center', marginTop: space.md }}>
-              <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
-              {p.beta_tester ? <Chip icon="flask" label="Beta tester" /> : null}
+              <Chip icon="compass" label={t('Explorer level {n}', { n: explorerLevel(c.hexes).level })} />
+              {p.beta_tester ? <Chip icon="flask" label={t('Beta tester')} /> : null}
               {p.club ? <Chip icon="shield" label={p.club} /> : null}
-              {p.private ? <Chip icon="lock-closed" label="Private" /> : null}
-              {p.follows_you && !p.is_me ? <Chip icon="person" label="Follows you" /> : null}
-              {p.nickname ? <Chip icon="pricetag" label={`Your nickname: ${p.nickname}`} /> : null}
+              {p.private ? <Chip icon="lock-closed" label={t('Private')} /> : null}
+              {p.follows_you && !p.is_me ? <Chip icon="person" label={t('Follows you')} /> : null}
+              {p.nickname ? <Chip icon="pricetag" label={t('Your nickname: {name}', { name: p.nickname })} /> : null}
             </View>
             <FollowCounts followers={p.followers ?? c.followers} following={p.following_count ?? 0}
               mutuals={p.is_me ? undefined : p.mutuals} mutualNames={p.mutual_names} />
@@ -95,43 +96,43 @@ export default function PilotProfile() {
           {!p.is_me ? (
             <View style={{ marginHorizontal: space.lg }}>
               {p.following
-                ? <Button testID="unfollow" kind="plain" icon="checkmark" title="Following" onPress={() => follow(false)} disabled={busy} />
+                ? <Button testID="unfollow" kind="plain" icon="checkmark" title={t('Following')} onPress={() => follow(false)} disabled={busy} />
                 : p.requested
-                  ? <Button testID="cancel-request" kind="plain" icon="time-outline" title="Requested" onPress={() => follow(false)} disabled={busy} />
-                  : <Button testID="follow" icon="person-add" title={p.private ? 'Ask to follow' : 'Follow'} onPress={() => follow(true)} disabled={busy} />}
-              {!p.is_me ? <Button testID="message-pilot" kind="plain" icon="chatbubble-ellipses-outline" title="Message" onPress={() => router.push(`/messages/${p.seed}`)} /> : null}
+                  ? <Button testID="cancel-request" kind="plain" icon="time-outline" title={t('Requested')} onPress={() => follow(false)} disabled={busy} />
+                  : <Button testID="follow" icon="person-add" title={p.private ? t('Ask to follow') : t('Follow')} onPress={() => follow(true)} disabled={busy} />}
+              {!p.is_me ? <Button testID="message-pilot" kind="plain" icon="chatbubble-ellipses-outline" title={t('Message')} onPress={() => router.push(`/messages/${p.seed}`)} /> : null}
               <ErrorText>{error}</ErrorText>
             </View>
           ) : null}
-          <Section title="Totals">
+          <Section title={t('Totals')}>
             <Card testID="public-totals">
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                <Total icon="airplane" value={c.flights} label={c.flights === 1 ? 'flight' : 'flights'} />
-                <Total icon="grid" value={c.hexes} label="hexes" />
-                <Total icon="ribbon" value={c.airports} label={c.airports === 1 ? 'airport' : 'airports'} />
-                <Total icon="calendar" value={c.months_flown} label={c.months_flown === 1 ? 'month flown' : 'months flown'} />
-                <Total icon="map" value={c.regions} label={c.regions === 1 ? 'region' : 'regions'} />
+                <Total icon="airplane" value={c.flights} label={tn(c.flights, 'flight', 'flights')} />
+                <Total icon="grid" value={c.hexes} label={t('hexes')} />
+                <Total icon="ribbon" value={c.airports} label={tn(c.airports, 'airport', 'airports')} />
+                <Total icon="calendar" value={c.months_flown} label={tn(c.months_flown, 'month flown', 'months flown')} />
+                <Total icon="map" value={c.regions} label={tn(c.regions, 'region', 'regions')} />
               </View>
             </Card>
           </Section>
           {map && map.cells.length ? (
-            <Section title="Map">
+            <Section title={t('Map')}>
               <View testID="pilot-map" style={{ height: 300, marginHorizontal: space.lg, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.line }}>
                 <HexMap hexes={hexes} overlay={overlay} padding={30} />
               </View>
               <Text testID="pilot-map-count" style={{ color: colors.muted, fontSize: 13, marginHorizontal: space.lg, marginTop: space.sm }}>
-                {map.cells.length.toLocaleString('en')} {map.cells.length === 1 ? 'hex' : 'hexes'} · {map.airports.length} {map.airports.length === 1 ? 'airport' : 'airports'}
+                {tn(map.cells.length, '{n} hex', '{n} hexes', { n: map.cells.length.toLocaleString(locale()) })} · {tn(map.airports.length, '{n} airport', '{n} airports')}
               </Text>
             </Section>
           ) : null}
           {posts.length ? (
-            <Section title="Posts">
+            <Section title={t('Posts')}>
               {posts.map((post) => <PostCard key={post.id} post={post} onChanged={load} />)}
             </Section>
           ) : !p.is_me && !p.following && p.private ? (
-            <Card testID="private-posts"><View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}><Icon name="lock-closed" color={colors.muted} /><P muted>Posts are for approved followers.</P></View></Card>
+            <Card testID="private-posts"><View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}><Icon name="lock-closed" color={colors.muted} /><P muted>{t('Posts are for approved followers.')}</P></View></Card>
           ) : null}
-          {!p.is_me ? <View style={{ marginHorizontal: space.lg }}><Button kind="plain" icon="flag-outline" title="Report or block" onPress={() => setTarget({ kind: 'pilot', seed: p.seed, name: p.display_name })} /></View> : null}
+          {!p.is_me ? <View style={{ marginHorizontal: space.lg }}><Button kind="plain" icon="flag-outline" title={t('Report or block')} onPress={() => setTarget({ kind: 'pilot', seed: p.seed, name: p.display_name })} /></View> : null}
         </Column>
       </ScrollView>
       <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={back} />

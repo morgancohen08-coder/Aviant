@@ -1,5 +1,5 @@
 /**
- * A "Share" button that opens a preview of the story card and shares it as an
+ * A t('Share') button that opens a preview of the story card and shares it as an
  * image. `compact` is a small round icon button for a row (an achievement, a
  * flight); `load` builds the card only when the button is pressed.
  */
@@ -11,8 +11,9 @@ import { colors, type } from '../theme';
 import StoryCard, { STORY_STYLES, type Story, type StoryStyle } from './StoryCard';
 import { heroGradient } from '../theme';
 import { Button, ErrorText } from './ui';
+import { t } from '../lib/i18n';
 
-export default function ShareStory({ story: given, load, label = 'Share', testID, compact }: {
+export default function ShareStory({ story: given, load, label = t('Share'), testID, compact }: {
   story?: Story | null; load?: () => Promise<Story>; label?: string; testID?: string; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +42,7 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
     setError(''); setNote('');
     try {
       const r = await shareStory(ref, `${story!.kind}-${Date.now()}.png`);
-      setNote(r === 'downloaded' ? 'Saved the image. Post it from your photos.' : r === 'unavailable' ? 'Sharing isn\'t available here.' : '');
+      setNote(r === 'downloaded' ? t('Saved the image. Post it from your photos.') : r === 'unavailable' ? t("Sharing isn't available here.") : '');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -69,30 +70,30 @@ export default function ShareStory({ story: given, load, label = 'Share', testID
               {STORY_STYLES.map((s) => {
                 const sw = s.id === 'sky' ? heroGradient() : s.swatch;
                 return (
-                  <Pressable key={s.id} testID={`story-style-${s.id}`} accessibilityRole="button" accessibilityLabel={`${s.label} card style`} accessibilityState={{ selected: style === s.id }} onPress={() => setStyle(s.id)} style={{ alignItems: 'center', gap: 4 }}>
+                  <Pressable key={s.id} testID={`story-style-${s.id}`} accessibilityRole="button" accessibilityLabel={t('{name} card style', { name: t(s.label) })} accessibilityState={{ selected: style === s.id }} onPress={() => setStyle(s.id)} style={{ alignItems: 'center', gap: 4 }}>
                     <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 3, borderColor: style === s.id ? '#FFFFFF' : 'rgba(255,255,255,0.25)', overflow: 'hidden', backgroundColor: sw[0] ?? 'transparent' }}>
                       {sw.length > 1 ? <View style={{ position: 'absolute', right: 0, bottom: 0, width: 22, height: 44, backgroundColor: sw[sw.length - 1] }} /> : null}
                       {s.id === 'clear' ? <Checker small /> : null}
                     </View>
-                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: style === s.id ? '800' : '600' }}>{s.label}</Text>
+                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: style === s.id ? '800' : '600' }}>{t(s.label)}</Text>
                   </Pressable>
                 );
               })}
             </View>
             {story.route?.length ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: 300, marginTop: 14 }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Show route</Text>
-                <Switch testID="story-route" accessibilityLabel="Show route" value={showRoute} onValueChange={setShowRoute} />
+                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>{t('Show route')}</Text>
+                <Switch testID="story-route" accessibilityLabel={t('Show route')} value={showRoute} onValueChange={setShowRoute} />
               </View>
             ) : null}
             <View style={{ width: 300, marginTop: 12 }}>
-              <Button testID="story-share" title="Share image" icon="share-outline" onPress={share} />
+              <Button testID="story-share" title={t('Share image')} icon="share-outline" onPress={share} />
               <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{ padding: 14, alignItems: 'center' }}>
-                <Text style={[type.h, { color: '#FFFFFF' }]}>Close</Text>
+                <Text style={[type.h, { color: '#FFFFFF' }]}>{t('Close')}</Text>
               </Pressable>
               {note ? <Text style={{ color: '#FFFFFF', textAlign: 'center' }}>{note}</Text> : null}
               <ErrorText>{error}</ErrorText>
-              <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 12, marginTop: 4 }}>{style === 'clear' ? 'Clear has a see-through background: lay it over your own photo. ' : ''}{story.route?.length && showRoute ? 'Shows the route shape and your numbers, with no map, place names, times or registration.' : 'Shows your hexes and numbers only: no route, times or registration.'}</Text>
+              <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 12, marginTop: 4 }}>{style === 'clear' ? t('Clear has a see-through background: lay it over your own photo.') + ' ' : ''}{story.route?.length && showRoute ? t('Shows the route shape and your numbers, with no map, place names, times or registration.') : t('Shows your hexes and numbers only: no route, times or registration.')}</Text>
             </View>
           </ScrollView>
         </View>

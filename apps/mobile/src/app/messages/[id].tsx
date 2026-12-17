@@ -18,12 +18,14 @@ import ChatAvatar from '../../components/ChatAvatar';
 import Emblem from '../../components/Emblem';
 import PilotActions, { type Target } from '../../components/PilotActions';
 import Sticker from '../../components/Sticker';
+import { gameName } from '../../lib/gameText';
 import { Button, ErrorText, Field, Loading, Screen } from '../../components/ui';
 import { chatPhotoUrls, isSeed, msgTime, openDirect, react, reportMessage, sendPhoto, sendSticker, sendText, thread, type Member, type Message, type SharedPost, type Thread } from '../../lib/chat';
 import { refreshBell } from '../../lib/notifications';
 import { supabase } from '../../lib/supabase';
 import { photoUrls as postPhotoUrls, pickPhotos, shrinkPhoto } from '../../lib/posts';
 import { colors, radius, scheme, shade, space } from '../../theme';
+import { t, tn } from '../../lib/i18n';
 
 const POLL_MS = 5000;
 const EMOJI = ['😀', '😂', '😍', '😎', '🤩', '😅', '🙌', '👏', '👍', '🙏', '💪', '🔥', '❤️', '✈️', '🛩️', '🚁', '🪂', '🛫', '🛬', '🌤️', '☀️', '🌧️', '🌬️', '🌈', '🗺️', '📍', '⛽', '☕', '🍔', '🎉', '🏆', '👀'];
@@ -33,7 +35,7 @@ type Panel = null | 'tray' | 'stickers' | 'emoji';
 export default function Chat() {
   const { id: param } = useLocalSearchParams<{ id: string }>();
   const [conv, setConv] = useState<string | null>(isSeed(param) ? null : param);
-  const [t, setT] = useState<Thread | null>(null);
+  const [th, setT] = useState<Thread | null>(null);
   const [older, setOlder] = useState<Message[]>([]);
   const [more, setMore] = useState(false);
   const [text, setText] = useState('');
@@ -60,8 +62,8 @@ export default function Chat() {
     });
   }, [param]);
   // In a direct chat you can't write in, say which side of the follow is missing.
-  const other = t?.kind === 'direct' ? t.members.find((m) => !m.is_me) : undefined;
-  const closed = !!t && t.kind === 'direct' && !t.can_message;
+  const other = th?.kind === 'direct' ? th.members.find((m) => !m.is_me) : undefined;
+  const closed = !!th && th.kind === 'direct' && !th.can_message;
   useEffect(() => {
     if (!closed || !other) return;
     supabase.rpc('pilot_profile', { p_seed: other.seed }).then(({ data }) => setWhy(whyNot({ ...(data as FollowState | null ?? {}), display_name: other.name })));
@@ -87,7 +89,7 @@ export default function Chat() {
     return () => clearInterval(timer);
   }, [load]));
 
-  const all = useMemo(() => [...older, ...(t?.messages ?? [])], [older, t]);
+  const all = useMemo(() => [...older, ...(th?.messages ?? [])], [older, th]);
   const lastId = all[all.length - 1]?.id;
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 60); }, [lastId]);
   const photoPaths = all.flatMap((m) => (m.photo ? [m.photo.path] : [])).join('|');
@@ -114,11 +116,11 @@ export default function Chat() {
     run(async () => sendPhoto(conv!, await shrinkPhoto(picked[0]!)));
   };
 
-  if (!t && pre) {
+  if (!th && pre) {
     return (
       <Screen>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12} style={{ padding: 6 }}><Ionicons name="chevron-back" size={24} color={colors.accent} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} hitSlop={12} style={{ padding: 6 }}><Ionicons name="chevron-back" size={24} color={colors.accent} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`${pre.display_name}'s profile`} onPress={() => router.push(`/pilot/${pre.seed}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 }}>
             <ChatAvatar pilot={{ seed: pre.seed, name: pre.display_name, emblem: pre.emblem }} size={38} />
             <Text testID="chat-title" numberOfLines={1} style={{ fontSize: 17, fontWeight: '800', color: colors.text, flex: 1 }}>{pre.display_name}</Text>
@@ -127,25 +129,25 @@ export default function Chat() {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, backgroundColor: colors.bg }}>
           <ChatAvatar pilot={{ seed: pre.seed, name: pre.display_name, emblem: pre.emblem }} size={72} />
           <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{pre.display_name}</Text>
-          <Text style={{ color: colors.muted }}>No messages yet.</Text>
+          <Text style={{ color: colors.muted }}>{t('No messages yet.')}</Text>
         </View>
         <Text testID="cannot-message" style={{ padding: space.lg, color: colors.muted, textAlign: 'center', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>{why}</Text>
       </Screen>
     );
   }
-  if (!t) return <Screen><Header /><View style={{ padding: space.lg }}>{error ? <ErrorText>{error}</ErrorText> : <Loading />}</View></Screen>;
-  const group = t.kind === 'group';
-  const bySeed = new Map(t.members.map((m) => [m.seed, m]));
+  if (!th) return <Screen><Header /><View style={{ padding: space.lg }}>{error ? <ErrorText>{error}</ErrorText> : <Loading />}</View></Screen>;
+  const group = th.kind === 'group';
+  const bySeed = new Map(th.members.map((m) => [m.seed, m]));
   const runs = chatRuns(all);
   const lastMine = [...all].reverse().find((m) => m.mine);
   return (
     <Screen>
-      <Header t={t} />
+      <Header th={th} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
         <ScrollView ref={scroll} testID="messages" style={{ backgroundColor: colors.bg }}
           contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.lg, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-          {more ? <Button title="Earlier messages" kind="plain" icon="time-outline" onPress={loadOlder} /> : null}
-          {all.length === 0 ? <Empty t={t} /> : null}
+          {more ? <Button title={t('Earlier messages')} kind="plain" icon="time-outline" onPress={loadOlder} /> : null}
+          {all.length === 0 ? <Empty th={th} /> : null}
           {all.map((m, i) => {
             const r = runs[i]!;
             const who = bySeed.get(m.seed);
@@ -156,37 +158,37 @@ export default function Chat() {
                   onActions={() => setPicked(m)} onPhoto={(u) => setViewing(u)} />
                 {m === lastMine ? (
                   <Text testID="receipt" style={{ alignSelf: 'flex-end', color: colors.muted, fontSize: 12, fontWeight: '600', marginTop: 3, marginRight: 6 }}>
-                    {receipt(m.id, t.members, group)}
+                    {receipt(m.id, th.members, group)}
                   </Text>
                 ) : null}
               </View>
             );
           })}
         </ScrollView>
-        {t.can_message ? (
+        {th.can_message ? (
           <Composer text={text} setText={setText} send={send} sending={sending} panel={panel} setPanel={setPanel} onPhoto={photo} onSticker={sticker} />
         ) : (
           <Text testID="cannot-message" style={{ padding: space.lg, color: colors.muted, textAlign: 'center', borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
-            {group ? 'You\'re not in this group any more.' : why || 'You can message pilots who follow you and whom you follow.'}
+            {group ? t("You're not in this group any more.") : why || t('You can message pilots who follow you and whom you follow.')}
           </Text>
         )}
         {error ? <View style={{ paddingHorizontal: space.lg, backgroundColor: colors.card }}><ErrorText>{error}</ErrorText></View> : null}
       </KeyboardAvoidingView>
-      {picked ? <MessageActions m={picked} canReact={t.can_message} onClose={() => setPicked(null)} onReact={reactNow} /> : null}
+      {picked ? <MessageActions m={picked} canReact={th.can_message} onClose={() => setPicked(null)} onReact={reactNow} /> : null}
       {viewing ? <PhotoViewer url={viewing} onClose={() => setViewing(null)} /> : null}
       <PilotActions target={target} onClose={() => setTarget(null)} onBlocked={() => router.replace('/messages')} />
     </Screen>
   );
 
-  function Header({ t: h }: { t?: Thread }) {
+  function Header({ th: h }: { th?: Thread }) {
     const other = h && h.kind === 'direct' ? h.members.find((m) => !m.is_me) : undefined;
     const others = h ? h.members.filter((m) => !m.is_me) : [];
-    const sub = !h ? '' : h.kind === 'group' ? `${h.members.length} pilots` : other?.nickname ? other.display_name : '';
+    const sub = !h ? '' : h.kind === 'group' ? tn(h.members.length, '{n} pilot', '{n} pilots') : other?.nickname ? other.display_name : '';
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.line }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12} style={{ padding: 6 }}><Ionicons name="chevron-back" size={24} color={colors.accent} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} hitSlop={12} style={{ padding: 6 }}><Ionicons name="chevron-back" size={24} color={colors.accent} /></Pressable>
         {h ? (
-          <Pressable testID="chat-info" accessibilityRole="button" accessibilityLabel={`${h.title}, chat details`} onPress={() => router.push(`/messages/info/${h.id}`)}
+          <Pressable testID="chat-info" accessibilityRole="button" accessibilityLabel={t('{name}, chat details', { name: h.title })} onPress={() => router.push(`/messages/info/${h.id}`)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flex: 1 }}>
             <ChatAvatar pilot={other} group={h.kind === 'group' ? others : undefined} size={38} />
             <View style={{ flex: 1 }}>
@@ -196,7 +198,7 @@ export default function Chat() {
           </Pressable>
         ) : <View style={{ flex: 1 }} />}
         {h && other ? (
-          <Pressable testID="conversation-menu" accessibilityRole="button" accessibilityLabel="Report or block" hitSlop={12} onPress={() => setTarget({ kind: 'pilot', seed: other.seed, name: other.display_name })} style={{ padding: 10 }}>
+          <Pressable testID="conversation-menu" accessibilityRole="button" accessibilityLabel={t('Report or block')} hitSlop={12} onPress={() => setTarget({ kind: 'pilot', seed: other.seed, name: other.display_name })} style={{ padding: 10 }}>
             <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
           </Pressable>
         ) : null}
@@ -210,20 +212,20 @@ interface FollowState { display_name?: string; is_me?: boolean; following?: bool
 
 /** Which side of the follow is missing, in words. */
 function whyNot(p: FollowState): string {
-  const name = p.display_name ?? 'This pilot';
-  return p.requested ? `Your follow request is waiting for ${name} to approve it. Once you follow each other, you can message.`
-    : p.following === false ? `Follow ${name}, and once you follow each other, you can message.`
-    : p.follows_you === false ? `${name} needs to follow you back before you can message.`
-    : 'You can message pilots who follow you and whom you follow.';
+  const name = p.display_name ?? t('This pilot');
+  return p.requested ? t('Your follow request is waiting for {name} to approve it. Once you follow each other, you can message.', { name })
+    : p.following === false ? t('Follow {name}, and once you follow each other, you can message.', { name })
+    : p.follows_you === false ? t('{name} needs to follow you back before you can message.', { name })
+    : t('You can message pilots who follow you and whom you follow.');
 }
 
-function Empty({ t }: { t: Thread }) {
-  const others = t.members.filter((m) => !m.is_me);
+function Empty({ th }: { th: Thread }) {
+  const others = th.members.filter((m) => !m.is_me);
   return (
     <View style={{ alignItems: 'center', marginTop: space.xxl, gap: space.md }}>
-      <ChatAvatar pilot={t.kind === 'direct' ? others[0] : undefined} group={t.kind === 'group' ? others : undefined} size={72} />
-      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{t.title}</Text>
-      <Text style={{ color: colors.muted }}>No messages yet.</Text>
+      <ChatAvatar pilot={th.kind === 'direct' ? others[0] : undefined} group={th.kind === 'group' ? others : undefined} size={72} />
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{th.title}</Text>
+      <Text style={{ color: colors.muted }}>{t('No messages yet.')}</Text>
     </View>
   );
 }
@@ -253,14 +255,14 @@ function Row({ m, first, last, group, who, url, onActions, onPhoto }: {
   const photoW = Math.min(260, width * 0.62);
   const ratio = m.photo?.w && m.photo?.h ? m.photo.w / m.photo.h : 4 / 3;
   const photoH = Math.min(photoW / ratio, 340);
-  const name = who?.name ?? 'A pilot';
-  const said = m.removed ? 'Message removed' : m.kind === 'sticker' ? 'Sticker' : m.kind === 'photo' ? 'Photo'
-    : m.kind === 'post' ? (m.post ? `Shared ${m.post.name}'s post` : 'Shared a post') : m.body ?? '';
+  const name = who?.name ?? t('A pilot');
+  const said = m.removed ? t('Message removed') : m.kind === 'sticker' ? t('Sticker') : m.kind === 'photo' ? t('Photo')
+    : m.kind === 'post' ? (m.post ? t('Shared {name}\'s post', { name: m.post.name }) : t('Shared a post')) : m.body ?? '';
   const holdOpens = Platform.OS !== 'web';
   const reacts = summarise(m.reactions);
 
   const content = m.removed ? (
-    <Text style={{ color: mine ? colors.accentText : colors.muted, fontSize: 15, fontStyle: 'italic' }}>Message removed</Text>
+    <Text style={{ color: mine ? colors.accentText : colors.muted, fontSize: 15, fontStyle: 'italic' }}>{t('Message removed')}</Text>
   ) : m.kind === 'post' ? <SharedPostCard post={m.post ?? null} width={photoW} />
     : m.kind === 'sticker' && m.sticker ? <Sticker id={m.sticker} size={128} />
     : m.kind === 'photo' ? (
@@ -276,7 +278,7 @@ function Row({ m, first, last, group, who, url, onActions, onPhoto }: {
         {showAvatar ? (last && who ? <ChatAvatar pilot={who} size={AVATAR} /> : <View style={{ width: AVATAR }} />) : null}
         <View style={{ flexShrink: 1, marginBottom: reacts.length ? 12 : 0 }}>
           <Pressable testID={mine ? 'my-message' : 'their-message'} accessibilityRole="button"
-            accessibilityLabel={`${mine ? 'You' : name}: ${said}, ${msgTime(m.at)}`} accessibilityHint="Opens reactions and options"
+            accessibilityLabel={`${mine ? t('You') : name}: ${said}, ${msgTime(m.at)}`} accessibilityHint={t('Opens reactions and options')}
             onLongPress={onActions} delayLongPress={300}
             onPress={() => (m.kind === 'photo' && url ? onPhoto(url) : m.kind === 'post' && m.post ? router.push(`/post/${m.post.id}`) : !holdOpens ? onActions() : undefined)}
             style={({ pressed }) => [bare ? {} : {
@@ -316,12 +318,12 @@ function Composer({ text, setText, send, sending, panel, setPanel, onPhoto, onSt
   return (
     <View style={{ backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, paddingHorizontal: space.sm, paddingVertical: space.sm, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <Pressable testID="chat-attach" accessibilityRole="button" accessibilityLabel={panel === 'tray' ? 'Close attachments' : 'Photo or sticker'}
+        <Pressable testID="chat-attach" accessibilityRole="button" accessibilityLabel={panel === 'tray' ? t('Close attachments') : t('Photo or sticker')}
           onPress={() => setPanel(panel === 'tray' || panel === 'stickers' ? null : 'tray')} style={[round(panel === 'tray' || panel === 'stickers'), { marginBottom: 2 }]}>
           <Ionicons name={panel === 'tray' || panel === 'stickers' ? 'close' : 'add'} size={26} color={colors.accent} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 22, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, paddingLeft: 14, paddingRight: 4 }}>
-          <TextInput testID="message-input" accessibilityLabel="Message" placeholder="Message" placeholderTextColor={colors.muted} value={text} onChangeText={setText}
+          <TextInput testID="message-input" accessibilityLabel={t('Message')} placeholder={t('Message')} placeholderTextColor={colors.muted} value={text} onChangeText={setText}
             multiline maxLength={MAX_MESSAGE} onFocus={() => panel === 'emoji' || panel === 'stickers' ? null : setPanel(null)}
             onKeyPress={(e) => {
               // Enter sends on the web (Shift+Enter for a new line).
@@ -329,25 +331,25 @@ function Composer({ text, setText, send, sending, panel, setPanel, onPhoto, onSt
               if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.shiftKey) { (e as unknown as { preventDefault: () => void }).preventDefault(); send(); }
             }}
             style={{ flex: 1, maxHeight: 120, minHeight: 42, paddingVertical: 10, fontSize: 16, color: colors.text }} />
-          <Pressable testID="chat-emoji" accessibilityRole="button" accessibilityLabel={panel === 'emoji' ? 'Close emoji' : 'Emoji'} onPress={() => setPanel(panel === 'emoji' ? null : 'emoji')} style={[round(panel === 'emoji'), { width: 36, height: 36, marginBottom: 3 }]}>
+          <Pressable testID="chat-emoji" accessibilityRole="button" accessibilityLabel={panel === 'emoji' ? t('Close emoji') : t('Emoji')} onPress={() => setPanel(panel === 'emoji' ? null : 'emoji')} style={[round(panel === 'emoji'), { width: 36, height: 36, marginBottom: 3 }]}>
             <Ionicons name={panel === 'emoji' ? 'happy' : 'happy-outline'} size={22} color={colors.accent} />
           </Pressable>
         </View>
-        <Pressable testID="send-message" accessibilityRole="button" accessibilityLabel="Send" onPress={send} disabled={!can}
+        <Pressable testID="send-message" accessibilityRole="button" accessibilityLabel={t('Send')} onPress={send} disabled={!can}
           style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: can ? colors.accent : colors.raised, alignItems: 'center', justifyContent: 'center', marginBottom: 1 }}>
           <Ionicons name="arrow-up" size={22} color={can ? colors.accentText : colors.faint} />
         </Pressable>
       </View>
       {panel === 'tray' ? (
         <View style={{ flexDirection: 'row', gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.md, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-          <Tile testID="attach-photo" icon="image" label="Photo" tint={colors.accent} onPress={onPhoto} />
-          <Tile testID="attach-sticker" icon="sparkles" label="Sticker" tint={colors.rival} onPress={() => setPanel('stickers')} />
+          <Tile testID="attach-photo" icon="image" label={t('Photo')} tint={colors.accent} onPress={onPhoto} />
+          <Tile testID="attach-sticker" icon="sparkles" label={t('Sticker')} tint={colors.rival} onPress={() => setPanel('stickers')} />
         </View>
       ) : null}
       {panel === 'stickers' ? (
         <ScrollView testID="sticker-panel" style={{ maxHeight: 260 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, padding: space.sm, maxWidth: 720, alignSelf: 'center' }}>
           {STICKERS.map((s) => (
-            <Pressable key={s.id} testID={`sticker-${s.id}`} accessibilityRole="button" accessibilityLabel={`Send ${s.label} sticker`} onPress={() => onSticker(s.id)}
+            <Pressable key={s.id} testID={`sticker-${s.id}`} accessibilityRole="button" accessibilityLabel={t('Send {name} sticker', { name: gameName(s.label) })} onPress={() => onSticker(s.id)}
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}>
               <Sticker id={s.id} size={84} />
             </Pressable>
@@ -388,19 +390,19 @@ function MessageActions({ m, canReact, onClose, onReact }: { m: Message; canReac
   const pick = (e: string) => onReact(m, e === mineEmoji ? null : e);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
+      <Pressable accessibilityLabel={t('Close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,20,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
         <Pressable testID="message-actions" onPress={() => {}} style={{ width: '100%', maxWidth: 520, backgroundColor: colors.card, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, padding: 20, gap: 8 }}>
           {done ? (
             <>
               <Text testID="message-reported" style={{ color: colors.text, fontSize: 15 }}>{done}</Text>
-              <Button title="Done" onPress={onClose} />
+              <Button title={t('Done')} onPress={onClose} />
             </>
           ) : (
             <>
               {canReact && !m.removed ? (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 6, borderRadius: 999, backgroundColor: colors.raised }}>
                   {REACTIONS.map((e, i) => (
-                    <Pressable key={e} testID={`react-${i}`} accessibilityRole="button" accessibilityLabel={e === mineEmoji ? `Remove ${e}` : `React ${e}`} accessibilityState={{ selected: e === mineEmoji }}
+                    <Pressable key={e} testID={`react-${i}`} accessibilityRole="button" accessibilityLabel={e === mineEmoji ? t('Remove {emoji}', { emoji: e }) : t('React {emoji}', { emoji: e })} accessibilityState={{ selected: e === mineEmoji }}
                       onPress={() => pick(e)} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
                         backgroundColor: e === mineEmoji ? colors.accentSoft : 'transparent', transform: [{ scale: pressed ? 1.25 : 1 }] })}>
                       <Text style={{ fontSize: 28 }}>{e}</Text>
@@ -411,15 +413,15 @@ function MessageActions({ m, canReact, onClose, onReact }: { m: Message; canReac
               {!m.mine && !m.removed ? (
                 reporting ? (
                   <>
-                    <Field label="Anything we should know? (optional)" value={note} onChangeText={setNote} maxLength={500} />
-                    <Button testID="report-message" icon="flag-outline" kind="danger" title="Report message" onPress={async () => {
+                    <Field label={t('Anything we should know? (optional)')} value={note} onChangeText={setNote} maxLength={500} />
+                    <Button testID="report-message" icon="flag-outline" kind="danger" title={t('Report message')} onPress={async () => {
                       const e = await reportMessage(m.id, note);
-                      if (e) setError(e); else setDone('Thanks. We\'ll look at it. The pilot isn\'t told who reported them.');
+                      if (e) setError(e); else setDone(t("Thanks. We'll look at it. The pilot isn't told who reported them."));
                     }} />
                   </>
-                ) : <Button testID="report-message-start" icon="flag-outline" kind="plain" title="Report" onPress={() => setReporting(true)} />
+                ) : <Button testID="report-message-start" icon="flag-outline" kind="plain" title={t('Report')} onPress={() => setReporting(true)} />
               ) : null}
-              <Button title="Cancel" kind="plain" onPress={onClose} />
+              <Button title={t('Cancel')} kind="plain" onPress={onClose} />
               <ErrorText>{error}</ErrorText>
             </>
           )}
@@ -432,7 +434,7 @@ function MessageActions({ m, canReact, onClose, onReact }: { m: Message; canReac
 function PhotoViewer({ url, onClose }: { url: string; onClose: () => void }) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable testID="photo-viewer" accessibilityRole="button" accessibilityLabel="Close photo" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable testID="photo-viewer" accessibilityRole="button" accessibilityLabel={t('Close photo')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' }}>
         <Image source={{ uri: url }} style={{ width: '100%', height: '85%' }} resizeMode="contain" />
         <View style={{ position: 'absolute', top: 48, right: 20, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="close" size={24} color="#FFFFFF" />
@@ -452,7 +454,7 @@ function SharedPostCard({ post, width }: { post: SharedPost | null; width: numbe
     return (
       <View testID="shared-post-unavailable" style={{ width, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Ionicons name="lock-closed" size={16} color={colors.muted} />
-        <Text style={{ color: colors.muted, fontSize: 14, flex: 1 }}>This post isn't available.</Text>
+        <Text style={{ color: colors.muted, fontSize: 14, flex: 1 }}>{t("This post isn't available.")}</Text>
       </View>
     );
   }
@@ -467,7 +469,7 @@ function SharedPostCard({ post, width }: { post: SharedPost | null; width: numbe
       {post.photo ? (url ? <Image source={{ uri: url }} style={{ width, height: width / ratio }} resizeMode="cover" /> : <View style={{ width, height: width / ratio, backgroundColor: colors.raised }} />) : null}
       <View style={{ padding: 10, gap: 4 }}>
         {nm !== null || post.hexes !== null ? (
-          <Text style={{ fontWeight: '800', color: colors.text }}>{[nm !== null ? `${nm} NM` : null, post.hexes !== null ? `${post.hexes} hexes` : null].filter(Boolean).join(' · ')}</Text>
+          <Text style={{ fontWeight: '800', color: colors.text }}>{[nm !== null ? `${nm} NM` : null, post.hexes !== null ? tn(post.hexes, '{n} hex', '{n} hexes') : null].filter(Boolean).join(' · ')}</Text>
         ) : null}
         {post.caption ? <Text numberOfLines={3} style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>{post.caption}</Text> : null}
       </View>

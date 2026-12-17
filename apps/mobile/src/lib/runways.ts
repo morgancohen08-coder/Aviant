@@ -1,6 +1,7 @@
 import { runwaysGeoJSON, runwaysInBox, unpackRunways, type Runway } from '@airspace/core';
 import { colors, scheme } from '../theme';
 import { loadRunwayRows } from './runwayData';
+import { t } from './i18n';
 
 /**
  * Cartoon airport diagrams: every runway in the map's coverage as a thick

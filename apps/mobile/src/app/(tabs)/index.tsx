@@ -14,15 +14,16 @@ import { supabase } from '../../lib/supabase';
 import { currentSeason, shiftSeason } from '../../lib/time';
 import { useLoginReplay } from '../../lib/mapReplay';
 import { useStill } from '../../lib/motion';
+import { N_, t, tn } from '../../lib/i18n';
 
 /** How long the ranked and club count shows before it fades (Morgan: no bar over the map). */
 const TOAST_MS = 3500;
 
 type Mode = 'personal' | 'ranked' | 'club';
 const MODES: { value: Mode; label: string; icon: IconName }[] = [
-  { value: 'personal', label: 'Personal', icon: 'compass' },
-  { value: 'ranked', label: 'Ranked', icon: 'trophy' },
-  { value: 'club', label: 'Club', icon: 'shield' },
+  { value: 'personal', label: N_('Personal'), icon: 'compass' },
+  { value: 'ranked', label: N_('Ranked'), icon: 'trophy' },
+  { value: 'club', label: N_('Club'), icon: 'shield' },
 ];
 
 /**
@@ -80,7 +81,7 @@ export default function MyMap() {
       if (req !== latest.current) return;
       setOptIn(!!prof?.competitive_opt_in);
       // Held flights (they look computer-made) are on the personal map only: say so, or the map looks broken.
-      if (held) heldNote = `${held === 1 ? '1 of your flights' : `${held} of your flights`} this month ${held === 1 ? 'is' : 'are'} held for review (the track looks computer-made), so ${held === 1 ? 'it isn\'t' : 'they aren\'t'} on this map. See Flights.`;
+      if (held) heldNote = tn(held, '{n} of your flights this month is held for review (the track looks computer-made), so it isn\'t on this map. See Flights.', '{n} of your flights this month are held for review (the track looks computer-made), so they aren\'t on this map. See Flights.');
     }
     const setHintWithHeld = (h: string) => setHint([heldNote, h].filter(Boolean).join(' '));
     if (m === 'personal') {
@@ -90,7 +91,7 @@ export default function MyMap() {
       const cells = (data ?? []).map((r: { cell: string }) => r.cell);
       setHexes(hexGeoJSON(cells));
       setMyCells(new Set(cells.map(textToH3)));
-      setSummary(cells.length === 0 ? 'No hexes yet. Upload a flight to start your map.' : `${cells.length} hexes flown`);
+      setSummary(cells.length === 0 ? t('No hexes yet. Upload a flight to start your map.') : tn(cells.length, '{n} hex flown', '{n} hexes flown'));
       return;
     }
     if (m === 'ranked') {
@@ -101,8 +102,8 @@ export default function MyMap() {
       const mine = rows.filter((r) => r.is_me).length;
       setMyCells(new Set(rows.filter((r) => r.is_me).map((r) => textToH3(r.cell))));
       setHexes(ownedGeoJSON(rows.map((r) => ({ cell: r.cell, mine: r.is_me }))));
-      showToast(rows.length === 0 ? 'Nobody owns a hex this month yet.' : `You own ${mine} of ${rows.length} hexes`);
-      setHintWithHeld(mine === 0 && !heldNote ? 'None of your flights this month own a hex. Flights from earlier months are under ‹.' : '');
+      showToast(rows.length === 0 ? t('Nobody owns a hex this month yet.') : t('You own {mine} of {total} hexes', { mine, total: rows.length }));
+      setHintWithHeld(mine === 0 && !heldNote ? t('None of your flights this month own a hex. Flights from earlier months are under ‹.') : '');
       return;
     }
     const { data, error: e } = await supabase.rpc('club_map', { p_season: s }).select('cell::text, team_name, armor, is_mine');
@@ -115,14 +116,14 @@ export default function MyMap() {
     setMyCells(new Set(mine.map((r) => textToH3(r.cell))));
     const { data: team } = await supabase.rpc('my_team');
     if (req !== latest.current) return;
-    const me = ((team ?? []) as { team_name: string; is_me: boolean; counts_from: string }[]).find((t) => t.is_me);
-    if (!me) setHintWithHeld('You\'re not in a club. Start one or join with a code in Profile.');
-    else if (Date.parse(me.counts_from) > Date.now()) setHintWithHeld(`Your ${me.team_name} membership counts from ${me.counts_from.slice(0, 10)} 00:00Z (the next Monday), so earlier flights aren't on the club map.`);
-    else setHintWithHeld(mine.length === 0 && !heldNote ? 'None of your club\'s flights this month hold a hex. Flights from earlier months are under ‹.' : '');
+    const me = ((team ?? []) as { team_name: string; is_me: boolean; counts_from: string }[]).find((m) => m.is_me);
+    if (!me) setHintWithHeld(t("You're not in a club. Start one or join with a code in Profile."));
+    else if (Date.parse(me.counts_from) > Date.now()) setHintWithHeld(t('Your {club} membership counts from {date} 00:00Z (the next Monday), so earlier flights aren\'t on the club map.', { club: me.team_name, date: me.counts_from.slice(0, 10) }));
+    else setHintWithHeld(mine.length === 0 && !heldNote ? t('None of your club\'s flights this month hold a hex. Flights from earlier months are under ‹.') : '');
     const myClub = mine[0]?.team_name;
-    showToast(rows.length === 0 ? 'No club hexes this month yet.'
-      : myClub ? `${myClub} holds ${mine.length} of ${rows.length} club hexes`
-      : `${rows.length} club hexes`);
+    showToast(rows.length === 0 ? t('No club hexes this month yet.')
+      : myClub ? t('{club} holds {mine} of {total} club hexes', { club: myClub, mine: mine.length, total: rows.length })
+      : tn(rows.length, '{n} club hex', '{n} club hexes'));
   }, []);
 
   useFocusEffect(useCallback(() => { load(mode, season); }, [mode, season, load]));
@@ -162,22 +163,22 @@ export default function MyMap() {
         {replay ? (
           <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 12, left: 0, right: 0, alignItems: 'center' }}>
             <View testID="map-replay" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>Since your last visit</Text>
-              <Pressable testID="skip-replay" accessibilityRole="button" accessibilityLabel="Skip" onPress={skip}
+              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{t('Since your last visit')}</Text>
+              <Pressable testID="skip-replay" accessibilityRole="button" accessibilityLabel={t('Skip')} onPress={skip}
                 style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.accent }}>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: colors.accentText }}>Skip</Text>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: colors.accentText }}>{t('Skip')}</Text>
               </Pressable>
             </View>
           </View>
         ) : null}
         {/* Floating controls over the map (out of the way while the replay plays). */}
         <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 0, right: 0, display: replay ? 'none' : 'flex' }}>
-          <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES} floating />
+          <Segmented testID="map-mode" value={mode} onChange={setMode} options={MODES.map((m) => ({ ...m, label: t(m.label) }))} floating />
           {mode !== 'personal' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 10, marginTop: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setSeason(shiftSeason(season, -1))} style={{ padding: 6 }}><Icon name="chevron-back" color={colors.accent} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Previous month')} onPress={() => setSeason(shiftSeason(season, -1))} style={{ padding: 6 }}><Icon name="chevron-back" color={colors.accent} /></Pressable>
               <Text testID="map-season" style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{season}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={season >= currentSeason()} onPress={() => setSeason(shiftSeason(season, 1))} style={{ padding: 6 }}><Icon name="chevron-forward" color={season >= currentSeason() ? colors.line : colors.accent} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Next month')} disabled={season >= currentSeason()} onPress={() => setSeason(shiftSeason(season, 1))} style={{ padding: 6 }}><Icon name="chevron-forward" color={season >= currentSeason() ? colors.line : colors.accent} /></Pressable>
             </View>
           ) : null}
           {toast && mode !== 'personal' ? (
@@ -196,17 +197,17 @@ export default function MyMap() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <Icon name="map" color={colors.accent} />
                   <Text testID="region-name" style={{ flex: 1, fontSize: 17, fontWeight: '800', color: colors.text }}>{sel.name}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Close region" onPress={() => setRegion(null)} hitSlop={12}><Icon name="close-circle" color={colors.muted} /></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Close region')} onPress={() => setRegion(null)} hitSlop={12}><Icon name="close-circle" color={colors.muted} /></Pressable>
                 </View>
                 <Text testID="region-mine" style={{ fontSize: 14, color: colors.text, marginTop: 6 }}>
-                  {mode === 'personal' ? 'You\'ve flown' : mode === 'ranked' ? 'You hold' : 'Your club holds'} {selCells.filter((c) => myCells.has(c)).length} of its {selCells.length} hexes{mode === 'personal' ? '' : ' this month'}.
+                  {((v) => mode === 'personal' ? t('You\'ve flown {mine} of its {total} hexes.', v) : mode === 'ranked' ? t('You hold {mine} of its {total} hexes this month.', v) : t('Your club holds {mine} of its {total} hexes this month.', v))({ mine: selCells.filter((c) => myCells.has(c)).length, total: selCells.length })}
                 </Text>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, marginTop: 10, letterSpacing: 0.6 }}>THIS WEEK</Text>
-                {standings === null ? <Text style={{ color: colors.muted, marginTop: 4 }}>Loading…</Text>
-                  : standings.length === 0 ? <Text style={{ color: colors.muted, marginTop: 4 }}>Nobody yet this week.</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, marginTop: 10, letterSpacing: 0.6 }}>{t('THIS WEEK')}</Text>
+                {standings === null ? <Text style={{ color: colors.muted, marginTop: 4 }}>{t('Loading…')}</Text>
+                  : standings.length === 0 ? <Text style={{ color: colors.muted, marginTop: 4 }}>{t('Nobody yet this week.')}</Text>
                   : standings.slice(0, 3).map((r) => (
                     <Text key={r.place + r.display_name} style={{ fontSize: 15, color: colors.text, marginTop: 4, fontWeight: r.is_me ? '800' : '500' }}>
-                      #{r.place} {r.display_name}{r.is_me ? ' (you)' : ''}
+                      #{r.place} {r.display_name}{r.is_me ? t(' (you)') : ''}
                     </Text>
                   ))}
               </Card>
@@ -215,12 +216,12 @@ export default function MyMap() {
             {!showCard ? null : <Card style={{ marginBottom: 12 }}>
               {mode === 'personal' ? <Text testID="hex-total" style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{summary}</Text> : null}
               {mode === 'personal' && hexes.features.length === 0 ? (
-                <Button testID="get-flights-in" title="How to get your flights in" icon="cloud-upload" onPress={() => router.push('/get-flights-in')} />
+                <Button testID="get-flights-in" title={t('How to get your flights in')} icon="cloud-upload" onPress={() => router.push('/get-flights-in')} />
               ) : null}
               {mode !== 'personal' && optIn === false ? (
                 <View testID="opt-in-prompt">
-                  <P>You're not on the ranked and club maps yet.</P>
-                  <Button testID="join-maps" title="Put me on the ranked and club maps" icon="flag" onPress={joinMaps} />
+                  <P>{t("You're not on the ranked and club maps yet.")}</P>
+                  <Button testID="join-maps" title={t('Put me on the ranked and club maps')} icon="flag" onPress={joinMaps} />
                 </View>
               ) : null}
               {hint && optIn ? <Text testID="map-hint" style={{ fontSize: 14, color: colors.text }}>{hint}</Text> : null}

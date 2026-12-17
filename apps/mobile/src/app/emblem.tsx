@@ -14,9 +14,10 @@ import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { shopOpenForTesting } from '../lib/shopTesting';
 import { colors, space, type } from '../theme';
+import { N_, t, tMaybe } from '../lib/i18n';
 
-const GLYPH_LABEL: Record<string, string> = { ...AIRCRAFT_NAMES, initials: 'Initials' };
-const SHAPE_LABEL: Record<string, string> = { hex: 'Hex', circle: 'Round', shield: 'Shield', diamond: 'Diamond' };
+const GLYPH_LABEL: Record<string, string> = { ...AIRCRAFT_NAMES, initials: N_('Initials') };
+const SHAPE_LABEL: Record<string, string> = { hex: N_('Hex'), circle: N_('Round'), shield: N_('Shield'), diamond: N_('Diamond') };
 for (const i of SHOP_ITEMS) if (i.kind === 'shape') SHAPE_LABEL[i.value] = i.label;
 const shopValues = (kind: ShopKind) => SHOP_ITEMS.filter((i) => i.kind === kind);
 
@@ -75,18 +76,18 @@ export default function EmblemEditor() {
             <Text style={[type.title, { color: colors.text, marginTop: 12 }]}>{name}</Text>
           </View>
           <Card>
-            <H>Shape</H>
+            <H>{t('Shape')}</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {shapes.map((s) => (
-                <Pressable key={s} accessibilityRole="button" accessibilityLabel={`${SHAPE_LABEL[s]} shape`} accessibilityState={{ selected: e.shape === s }} onPress={() => pick('shape', s)} style={option(e.shape === s)}>
+                <Pressable key={s} accessibilityRole="button" accessibilityLabel={t('{name} shape', { name: tMaybe(SHAPE_LABEL[s]) })} accessibilityState={{ selected: e.shape === s }} onPress={() => pick('shape', s)} style={option(e.shape === s)}>
                   <Emblem emblem={{ ...e, shape: s }} name={name} size={52} ring={colors.card} />
-                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{SHAPE_LABEL[s]}</Text>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{tMaybe(SHAPE_LABEL[s])}</Text>
                 </Pressable>
               ))}
             </View>
           </Card>
           <Card>
-            <H>Colour</H>
+            <H>{t('Colour')}</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {colorsList.map((c, i) => (
                 <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Colour ${i + 1}`} accessibilityState={{ selected: e.color === c }} onPress={() => pick('color', c)}
@@ -95,26 +96,26 @@ export default function EmblemEditor() {
             </View>
           </Card>
           <Card>
-            <H>Aircraft</H>
+            <H>{t('Aircraft')}</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {glyphs.map((g) => (
-                <Pressable key={g} accessibilityRole="button" accessibilityLabel={`${GLYPH_LABEL[g]} symbol`} accessibilityState={{ selected: e.glyph === g }} onPress={() => pick('glyph', g)} style={[option(e.glyph === g), { width: 92 }]}>
+                <Pressable key={g} accessibilityRole="button" accessibilityLabel={t('{name} symbol', { name: tMaybe(GLYPH_LABEL[g]) })} accessibilityState={{ selected: e.glyph === g }} onPress={() => pick('glyph', g)} style={[option(e.glyph === g), { width: 92 }]}>
                   {g === 'initials'
                     ? <Emblem emblem={{ ...e, glyph: g }} name={name} size={60} ring={colors.card} />
                     : <AircraftAvatar kind={g as AircraftKind} color={e.color} size={60} animate={e.glyph === g} />}
-                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>{GLYPH_LABEL[g]}</Text>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>{tMaybe(GLYPH_LABEL[g])}</Text>
                 </Pressable>
               ))}
             </View>
             {lockedAircraft.length ? (
               <>
                 {/* The rest of the hangar: a look at each, bought with coins in the shop. */}
-                <Text style={[type.small, { color: colors.muted, fontWeight: '700', marginTop: 14, marginBottom: 6 }]}>In the shop</Text>
+                <Text style={[type.small, { color: colors.muted, fontWeight: '700', marginTop: 14, marginBottom: 6 }]}>{t('In the shop')}</Text>
                 <View testID="locked-aircraft" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {lockedAircraft.map((i) => (
-                    <Pressable key={i.id} testID={`locked-${i.value}`} accessibilityRole="button" accessibilityLabel={`${i.label}, ${i.price} coins in the shop`} onPress={() => router.navigate('/shop')} style={[option(false), { width: 92, opacity: 0.6 }]}>
+                    <Pressable key={i.id} testID={`locked-${i.value}`} accessibilityRole="button" accessibilityLabel={t('{name}, {price} coins in the shop', { name: tMaybe(i.label), price: i.price })} onPress={() => router.navigate('/shop')} style={[option(false), { width: 92, opacity: 0.6 }]}>
                       <AircraftAvatar kind={i.value as AircraftKind} color={e.color} size={52} animate={false} />
-                      <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>{GLYPH_LABEL[i.value]}</Text>
+                      <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' }}>{tMaybe(GLYPH_LABEL[i.value])}</Text>
                       <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>{i.price} coins</Text>
                     </Pressable>
                   ))}
@@ -123,25 +124,25 @@ export default function EmblemEditor() {
             ) : null}
           </Card>
           <Card>
-            <H>Finish</H>
+            <H>{t('Finish')}</H>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {finishes.map((f) => (
-                <Pressable key={f} testID={`finish-${f}`} accessibilityRole="button" accessibilityLabel={`${f === 'flat' ? 'Flat' : SHOP_ITEMS.find((i) => i.value === f)!.label} finish`} accessibilityState={{ selected: (e.finish ?? 'flat') === f }} onPress={() => pick('finish', f)} style={option((e.finish ?? 'flat') === f)}>
+                <Pressable key={f} testID={`finish-${f}`} accessibilityRole="button" accessibilityLabel={t('{name} finish', { name: f === 'flat' ? t('Flat') : tMaybe(SHOP_ITEMS.find((i) => i.value === f)!.label) })} accessibilityState={{ selected: (e.finish ?? 'flat') === f }} onPress={() => pick('finish', f)} style={option((e.finish ?? 'flat') === f)}>
                   <Emblem emblem={{ ...e, finish: f }} name={name} size={52} ring={colors.card} />
-                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{f === 'flat' ? 'Flat' : SHOP_ITEMS.find((i) => i.value === f)!.label.replace(' 3D', '')}</Text>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 }}>{f === 'flat' ? t('Flat') : tMaybe(SHOP_ITEMS.find((i) => i.value === f)!.label).replace(' 3D', '')}</Text>
                 </Pressable>
               ))}
             </View>
             {lockedCount ? (
-              <Pressable testID="emblem-to-shop" accessibilityRole="button" accessibilityLabel="Open the shop" onPress={() => router.navigate('/shop')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
-                <Text style={{ color: colors.accent, fontWeight: '700' }}>Aircraft, 3D finishes and more colours in the shop</Text>
+              <Pressable testID="emblem-to-shop" accessibilityRole="button" accessibilityLabel={t('Open the shop')} onPress={() => router.navigate('/shop')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+                <Text style={{ color: colors.accent, fontWeight: '700' }}>{t('Aircraft, 3D finishes and more colours in the shop')}</Text>
               </Pressable>
             ) : null}
           </Card>
           <View style={{ marginHorizontal: 20, marginTop: 8 }}>
             <ErrorText>{error}</ErrorText>
-            <Button testID="emblem-save" title={saving ? 'Saving…' : 'Save emblem'} icon="checkmark-circle" onPress={save} disabled={saving} />
-            <Button title="Cancel" kind="plain" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
+            <Button testID="emblem-save" title={saving ? t('Saving…') : t('Save emblem')} icon="checkmark-circle" onPress={save} disabled={saving} />
+            <Button title={t('Cancel')} kind="plain" onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
           </View>
         </Column>
       </ScrollView>
