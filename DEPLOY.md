@@ -106,7 +106,9 @@ On start-up the worker syncs the regions from `packages/core/src/config.ts`. It 
 
 1. At fr24api.flightradar24.com, log in with a Flightradar24 account and subscribe to **Explorer** (9 USD a month, no commitment; the FR24 terms allow commercial use and derived data on every plan, and forbid only flight-critical use, reselling the raw data and storing it past their limits).
 2. Copy the API token from the account page.
-3. Run `npm run deploy:worker` and answer yes to "Turn on ADS-B checks". It tests the token with one airport lookup (1 credit) and stores it on Fly as `FR24_API_TOKEN`. On another host, set `FR24_API_TOKEN` yourself.
+3. No Terminal needed: on GitHub, open the repository's Settings › Secrets and variables › Actions › New repository secret, name it `FR24_API_TOKEN` and paste the token. The next deploy (any merge to main) hands it to the worker. Or run `npm run deploy:worker` and answer yes to "Turn on ADS-B checks", which also tests the token with one airport lookup (1 credit). On another host, set `FR24_API_TOKEN` yourself.
+
+The token is on FR24's Key management page (log in at fr24api.flightradar24.com, then Key management › Create token). It's shown once, so paste it straight into GitHub.
 
 Without a token, flights are scored as usual and ADS-B checks are skipped.
 
