@@ -926,13 +926,18 @@ try {
   step('private accounts and chat: request approved from the bell; sent, delivered and seen; reaction, stickers, emoji, a shrunk photo; reported a message; a private nickname; unread dot; a group chat with seen by; Messages on the map wheel; a followed pilot\'s map on their profile; Message on every profile says which follow is missing; unfollowing stops writing');
 
   // Settings (from Profile): Auto follows the sun at the home airport; Dark applies at once and stays on Settings;
-  // the app icon picker explains it needs the installed app.
+  // the app icon picker sets the icon used for Add to Home Screen.
   await db.query(`insert into public.airports (ident, name, type, country, lat, lon) values ($1, 'E2E Field', 'small_airport', 'CA', 51.1, -114.37) on conflict (ident) do nothing`, [apt]);
   await openSettings();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByTestId('auto-note').filter({ hasText: `at ${apt}` }).waitFor({ timeout: 10000 });
   await page.getByTestId('icon-note').waitFor();
   if ((await page.locator('[data-testid^="icon-"]').count()) < 8) throw new Error('app icon choices missing');
+  // In a browser tab the pick sets the icon Add to Home Screen will use.
+  await page.getByTestId('icon-sunset').click();
+  const touch = await page.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'));
+  if (touch !== '/icons/apple-touch-icon-sunset.png') throw new Error(`touch icon not switched: ${touch}`);
+  await page.getByTestId('icon-sky').click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await page.waitForTimeout(700);
   if (!page.url().includes('/settings')) throw new Error(`appearance change left Settings: ${page.url()}`);

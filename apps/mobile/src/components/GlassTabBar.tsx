@@ -5,7 +5,9 @@
  * Material, best available first:
  * - iOS 26 and later: Apple's own Liquid Glass (expo-glass-effect), with an
  *   interactive glass bubble. Only visible on an iOS 26 device or simulator.
- * - Older iOS and the web: a system blur (expo-blur; backdrop-filter on web).
+ * - Older iOS: a system blur (expo-blur).
+ * - Web (also when installed on the Home Screen, where Apple's material isn't
+ *   available to pages): clear CSS glass with a specular rim and edge glow.
  * - Android: a frosted, nearly opaque surface (blur on Android is still
  *   experimental and costly).
  * - Reduce transparency (iOS setting): a plain opaque surface everywhere.
@@ -87,15 +89,28 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab, insets }: Bot
     );
   } else {
     surface = material === 'blur' && Platform.OS === 'web'
-      // Web: CSS glass. A strong backdrop blur with extra saturation (what makes
-      // Apple's materials look like glass rather than fog), a thin bright rim and
-      // an inner highlight along the top edge.
-      ? <View style={{
-          position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999,
-          backgroundColor: dark ? 'rgba(30,34,48,0.48)' : 'rgba(255,255,255,0.46)',
-          backdropFilter: 'blur(22px) saturate(190%)', WebkitBackdropFilter: 'blur(22px) saturate(190%)',
-          boxShadow: dark ? 'inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 0 rgba(0,0,0,0.25)' : 'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(15,40,110,0.06)',
-        } as object} />
+      // Web: CSS glass, as close to Liquid Glass as a web page can get (pages
+      // can't use Apple's material, even installed on the Home Screen). Clear
+      // rather than frosted: a lighter blur with extra saturation and brightness,
+      // a bright specular rim strongest on the top-left edge, and a soft inner
+      // glow at the edges where real glass bends the light.
+      ? <>
+          <View style={{
+            position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999,
+            backgroundColor: dark ? 'rgba(16,20,32,0.58)' : 'rgba(255,255,255,0.30)',
+            backdropFilter: dark ? 'blur(6px) saturate(170%) brightness(0.85)' : 'blur(5px) saturate(180%) brightness(1.08)',
+            boxShadow: dark
+              ? 'inset 2px 2px 1px rgba(255,255,255,0.28), inset -1.5px -1.5px 1px rgba(255,255,255,0.12), inset 0 0 24px 2px rgba(255,255,255,0.10)'
+              : 'inset 2px 2px 1px rgba(255,255,255,0.95), inset -1.5px -1.5px 1px rgba(255,255,255,0.6), inset 0 0 28px 4px rgba(255,255,255,0.75)',
+          } as object} />
+          {/* The sheen: light catching the upper half of the capsule. */}
+          <View pointerEvents="none" style={{
+            position: 'absolute', top: 0, left: 0, right: 0, height: '55%', borderTopLeftRadius: 999, borderTopRightRadius: 999,
+            backgroundImage: dark
+              ? 'linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0))'
+              : 'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0))',
+          } as object} />
+        </>
       : material === 'blur'
       ? <BlurView intensity={Platform.OS === 'web' ? 40 : 80} tint={dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999, overflow: 'hidden', backgroundColor: dark ? 'rgba(20,24,34,0.62)' : 'rgba(255,255,255,0.66)' }} />
       : <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 999, backgroundColor: material === 'solid' ? colors.card : dark ? 'rgba(24,28,38,0.96)' : 'rgba(255,255,255,0.96)' }} />;
