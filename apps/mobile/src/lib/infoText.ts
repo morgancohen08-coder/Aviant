@@ -45,7 +45,7 @@ export const INFO_SECTIONS: InfoSection[] = [
       'Nothing to do in the cockpit, and you upload once you\'re on the ground.',
       'Speed and altitude never earn you more points.',
       'There are no streaks or countdowns, so there\'s no reason to fly in poor weather or when tired.',
-      'Points taper after 4 hours of flying and stop at 5, with a 12 hour reset timer starting at the time of your last landing.',
+      'Points taper after 4 hours of flying in any 12 hours and stop at 5. Each flight stops counting 12 hours after it lands.',
       'Aviant is a game, not a navigation tool or official logbook.',
     ],
   },
