@@ -101,6 +101,7 @@ export default function Welcome() {
           </View>
           <ErrorText>{error}</ErrorText>
           <Button testID="welcome-accept" title="I understand. Let's go" icon="arrow-forward" onPress={accept} disabled={busy || !home || !agreed || name.trim().length < 2} />
+          <P muted>This is a beta. All data, coins included, is wiped when it ends, and you keep a Beta tester tag.</P>
         </Card>
         </Column>
       </ScrollView>

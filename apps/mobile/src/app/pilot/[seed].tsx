@@ -23,6 +23,7 @@ import { colors, space, type } from '../../theme';
 
 interface PublicProfile {
   bio?: string;
+  beta_tester?: boolean;
   seed: string; display_name: string; emblem: unknown; title_id: string | null; frame_id: string | null; colour_id?: string | null; is_me: boolean; following: boolean; requested?: boolean; follows_you?: boolean; private?: boolean; can_message?: boolean; club: string | null; followers?: number; following_count?: number; mutuals?: number; mutual_names?: string[]; nickname?: string | null;
   counts: { flights: number; hexes: number; airports: number; months_flown: number; regions: number; followers: number };
 }
@@ -82,6 +83,7 @@ export default function PilotProfile() {
             {p.bio ? <Text testID="public-bio" style={{ fontSize: 15, lineHeight: 21, color: colors.text, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.md }}>{p.bio}</Text> : null}
             <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center', marginTop: space.md }}>
               <Chip icon="compass" label={`Explorer level ${explorerLevel(c.hexes).level}`} />
+              {p.beta_tester ? <Chip icon="flask" label="Beta tester" /> : null}
               {p.club ? <Chip icon="shield" label={p.club} /> : null}
               {p.private ? <Chip icon="lock-closed" label="Private" /> : null}
               {p.follows_you && !p.is_me ? <Chip icon="person" label="Follows you" /> : null}

@@ -46,7 +46,7 @@ export default function ShopTab() {
           <View testID="shop-testing-notice" accessibilityRole="alert" style={{ width: '100%', maxWidth: 420, backgroundColor: colors.card, borderRadius: radius.card, padding: space.lg }}>
             <View style={{ alignItems: 'center', marginBottom: space.sm }}><Coin size={44} /></View>
             <H>Coins are off while we test</H>
-            <P>Every item in the shop is free to wear for now. Pick yours in your emblem.</P>
+            <P>Every item in the shop is free to wear for now. Pick yours in your emblem. Coins and items are wiped when the beta ends.</P>
             <Button testID="shop-testing-ok" title="OK" onPress={closeNotice} />
           </View>
         </View>
