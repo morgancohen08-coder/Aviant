@@ -62,7 +62,7 @@ async function session(name: string, opts: { width: number; height: number; dark
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await shot('0-sign-in');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('test-password-123');
+  await page.getByLabel('Password', { exact: true }).fill('test-password-123');
   await page.getByTestId('sign-in').click();
   await page.getByTestId('hex-total').waitFor({ timeout: 20000 });
   await shot('1-map-personal');

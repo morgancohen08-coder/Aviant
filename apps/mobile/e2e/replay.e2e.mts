@@ -73,7 +73,7 @@ const shot = async (name: string) => { if (SHOTS) { await mkdir(SHOTS, { recursi
 try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Password', { exact: true }).fill('e2e-password-123');
   await page.getByTestId('sign-in').click();
   await page.getByTestId('map-replay').waitFor({ timeout: 20000 });
   console.log('✓ the replay starts on the first visit since the rivals flew');
