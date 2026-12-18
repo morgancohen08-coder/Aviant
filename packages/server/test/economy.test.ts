@@ -146,6 +146,9 @@ describe.runIf(cfg)('coins, gift box, challenges and shop (local Supabase)', () 
     }
     // Switched off, the usual rule is back for the next change.
     expect((await p.client.rpc('shop_open_for_testing')).data).toBe(false);
+    // And what was worn for free is taken off at once (shape and colour kept, they were free).
+    const { data: after } = await p.client.from('profiles').select('emblem').eq('id', p.id).single();
+    expect(after!.emblem).toMatchObject({ shape: base.shape, color: base.color, glyph: 'plane', finish: 'flat' });
     expect((await p.client.from('profiles').update({ emblem: { ...base, glyph: 'trijet' } }).eq('id', p.id)).error?.message).toMatch(/shop first/);
   });
 });
